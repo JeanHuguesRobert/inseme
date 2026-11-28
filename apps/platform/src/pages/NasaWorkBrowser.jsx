@@ -1,4 +1,6 @@
 import {useEffect,useState} from 'react';
+import {useSearchParams,useNavigate,Link} from 'react-router-dom';
+import {isNasaPacketRef,nasaWorkLocation} from '../lib/jhnNavigation.js';
 import {readNasaWorkObservation} from './nasaWorkObservation.js';
 
 const terminal=new Set(['completed','failed','cancelled','blocked','unassessed']);
@@ -38,11 +40,16 @@ function Detail({item:x}){
 }
 export default function NasaWorkBrowser({token}){
   const [view,setView]=useState(null),[error,setError]=useState(null),[filter,setFilter]=useState('all');
-  const [selected,setSelected]=useState(null),[detail,setDetail]=useState(null),[detailError,setDetailError]=useState(null);
+  const [params]=useSearchParams();
+  const navigate=useNavigate();
+  const requested=params.get('work');
+  const selected=isNasaPacketRef(requested)?requested:null;
+  const setSelected=ref=>{const next=new URLSearchParams(params);if(ref)next.set('work',ref);else next.delete('work');navigate({search:next.toString(),hash:'#commissioned-work'});};
+  const [detail,setDetail]=useState(null),[detailError,setDetailError]=useState(null);
   const [revision,setRevision]=useState(0);
   useEffect(()=>{
     const controller=new AbortController();let live=true;
-    setView(null);setError(null);setSelected(null);
+    setView(null);setError(null);
     readNasaWorkObservation({token,signal:controller.signal}).then(v=>{if(live)setView(v)})
       .catch(e=>{if(live)setError(e.message)});
     return ()=>{live=false;controller.abort()};
@@ -56,7 +63,7 @@ export default function NasaWorkBrowser({token}){
     return ()=>{live=false;controller.abort()};
   },[token,selected,revision]);
   const rows=(view?.items||[]).filter(x=>filter==='all'||(filter==='closed'?terminal.has(x.work_status):!terminal.has(x.work_status)&&x.work_status!=='unknown'));
-  return <section className="mt-8 space-y-4" aria-label="Commissioned work">
+  return <section id="commissioned-work" className="mt-8 scroll-mt-32 space-y-4" aria-label="Commissioned work">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="text-2xl font-semibold">Commissioned work</h2>
       <button onClick={()=>setRevision(r=>r+1)} className="rounded border border-slate-600 px-3 py-2 text-sm">Refresh work</button>
@@ -72,14 +79,18 @@ export default function NasaWorkBrowser({token}){
           className={'rounded border border-slate-600 px-3 py-1 text-sm '+(filter===k?'bg-slate-700':'')} onClick={()=>{setFilter(k);setSelected(null)}}>{label}</button>)}
       </div>
       <p className="text-sm text-slate-400">{rows.length} displayed · {val(view.total)} observed in locality{view.total>view.items.length?' · bounded sample':''}</p>
+      {selected&&!rows.some(x=>x.packet_ref===selected)&&<article className="rounded-xl border border-slate-700 bg-slate-900/60 p-4">
+        <div className="flex justify-between gap-2"><h3 className="font-medium">Travail sélectionné</h3><button onClick={()=>setSelected(null)} className="text-emerald-300 underline">Retour à la liste</button></div>
+        {detail?.packet_ref===selected?<><p className="mt-2">{detail.purpose||detail.packet_ref}</p><Detail item={detail}/></>:<p className="mt-2 text-sm text-slate-400">{detailError||'Reading detail…'}</p>}
+      </article>}
       {rows.map(x=><article key={x.packet_ref} className="rounded-xl border border-slate-700 bg-slate-900/60 p-4">
         <button className="flex w-full flex-wrap justify-between gap-2 text-left" aria-expanded={selected===x.packet_ref}
-          onClick={()=>setSelected(s=>s===x.packet_ref?null:x.packet_ref)}>
+          onClick={()=>setSelected(selected===x.packet_ref?null:x.packet_ref)}>
           <span className="font-medium">{x.purpose||x.packet_ref}</span><span className="text-sm text-slate-400">{state(x.work_status)}</span>
         </button>
         <p className="mt-2 text-xs text-slate-400">{val(x.responsible_agent_ref)} · {val(x.created_at)}</p>
         <Budget budget={x.budget}/>
-        {selected===x.packet_ref&&(detail?.packet_ref===x.packet_ref?<Detail item={detail}/>:<p className="mt-3 text-sm text-slate-400">{detailError||'Reading detail…'}</p>)}
+        {selected===x.packet_ref&&<><div className="mt-3 flex flex-wrap gap-3 text-sm"><Link className="text-emerald-300 underline" to="/nasa#commissioned-work">Retour à la liste</Link><Link className="text-emerald-300 underline" to={nasaWorkLocation(x.packet_ref)}>Lien direct</Link></div>{detail?.packet_ref===x.packet_ref?<Detail item={detail}/>:<p className="mt-3 text-sm text-slate-400">{detailError||'Reading detail…'}</p>}</>}
       </article>)}
     </>}
   </section>;

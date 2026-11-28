@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import NasaWorkBrowser from "./NasaWorkBrowser.jsx";
 import AuthModal from "../components/common/AuthModal";
 import { useSupabase } from "../contexts/SupabaseContext";
@@ -13,6 +13,7 @@ function Metric({ label, value }) {
 
 export default function NasaPage() {
   const { session, loading } = useSupabase();
+  const {hash,search}=useLocation();
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [control, setControl] = useState(null);
   const [error, setError] = useState(null);
@@ -44,6 +45,16 @@ export default function NasaPage() {
 
   const connected = Boolean(session?.access_token);
   const accessClass = control?.access_class || null;
+  const sections=[["overview","Vue générale"],...(accessClass==="principal"?[
+    ...(control?.observer?[["infrastructure","Infrastructure"]]:[]),
+    ["commissioned-work","Travaux COP"],
+    ...(control?.cockpit?[["continuations","Continuations"]]:[]),
+  ]:[]),["boundary","Périmètre"]];
+  useEffect(()=>{
+    if(!hash)return;
+    const id=hash.slice(1);
+    if(sections.some(([key])=>key===id))document.getElementById(id)?.scrollIntoView({block:'start'});
+  },[hash,accessClass,Boolean(control?.observer),Boolean(control?.cockpit)]);
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-50">
@@ -57,7 +68,11 @@ export default function NasaPage() {
           </p>
         </header>
 
-        <section className="mt-8 grid gap-4 md:grid-cols-2">
+        <nav aria-label="Sections de La Nasa" className="mt-5 flex flex-wrap gap-2 text-sm">
+          {sections.map(([id,label])=><Link key={id} to={{hash:'#'+id,search}}
+            className="rounded border border-slate-700 px-3 py-2 text-emerald-300 hover:bg-slate-800">{label}</Link>)}
+        </nav>
+        <section id="overview" className="mt-8 scroll-mt-32 grid gap-4 md:grid-cols-2">
           <article className="rounded-xl border border-emerald-800/60 bg-emerald-950/20 p-5">
             <p className="text-xs font-semibold uppercase tracking-wide text-emerald-300">Public</p>
             <h2 className="mt-2 text-xl font-semibold">Read-only Fractanet</h2>
@@ -112,7 +127,7 @@ export default function NasaPage() {
         </section>
 
         {accessClass === "principal" && control?.observer ? (
-          <section className="mt-8 space-y-5" aria-label="Fracta2 observations">
+          <section id="infrastructure" className="mt-8 scroll-mt-32 space-y-5" aria-label="Fracta2 observations">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-2xl font-semibold">Serving FractaNode — Fracta2</h2>
               <span className="text-sm text-slate-400">
@@ -252,7 +267,7 @@ export default function NasaPage() {
         {accessClass === "principal" && session?.access_token ? <NasaWorkBrowser key={session.user?.id} token={session.access_token}/> : null}
 
         {accessClass === "principal" && control?.cockpit ? (
-          <section className="mt-8 space-y-4" aria-label="Cogentia work overview">
+          <section id="continuations" className="mt-8 scroll-mt-32 space-y-4" aria-label="Cogentia work overview">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-2xl font-semibold">Cogentia — Work and continuations</h2>
               <span className="text-sm text-slate-400">Daemon: {control.cockpit.status}</span>
@@ -312,7 +327,7 @@ export default function NasaPage() {
           </section>
         ) : null}
 
-        <section className="mt-8 rounded-xl border border-slate-800 bg-slate-900/40 p-5 text-sm text-slate-300">
+        <section id="boundary" className="mt-8 scroll-mt-32 rounded-xl border border-slate-800 bg-slate-900/40 p-5 text-sm text-slate-300">
           <h2 className="font-semibold text-slate-100">Boundary in this increment</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5">
             <li>

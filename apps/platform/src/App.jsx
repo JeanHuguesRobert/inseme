@@ -5,6 +5,7 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import { registerSW } from "virtual:pwa-register";
 import Methodologie from "./pages/Methodologie";
 import GlobalStatusIndicator from "./components/common/GlobalStatusIndicator";
+import JhnNavigation from "./components/common/JhnNavigation";
 import Audit from "./pages/Audit";
 import Kudocracy from "./pages/Kudocracy";
 import Bob from "./pages/Bob";
@@ -100,6 +101,7 @@ export function App() {
   return (
     <>
       {!oleoleFacade ? <GlobalStatusIndicator /> : null}
+      {!oleoleFacade ? <JhnNavigation /> : null}
       <Routes>
         <Route path="/" element={<HomeRoute />} />
         <Route path="/auth/reset-password" element={<ResetPasswordPage />} />

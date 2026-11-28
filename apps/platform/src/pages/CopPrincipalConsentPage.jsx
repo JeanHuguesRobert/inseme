@@ -4,7 +4,8 @@
  * fake issuer, fallback approval, or effect execution on browser errors.
  */
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {useNavigate,useParams,useSearchParams} from 'react-router-dom';
+import {Link,useNavigate,useParams,useSearchParams} from 'react-router-dom';
+import {nasaWorkLocation} from '../lib/jhnNavigation.js';
 import AuthModal from '../components/common/AuthModal';
 import {useSupabase} from '../contexts/SupabaseContext';
 import './CopPrincipalConsentPage.css';
@@ -146,6 +147,7 @@ export default function CopPrincipalConsentPage(){
         <dl><dt>Paquet</dt><dd>{receipt.packet_ref}</dd>
         <dt>Allocation</dt><dd>{receipt.allocation?.max_steps??'Déjà traitée'} Steps</dd>
         <dt>Empreinte</dt><dd><code style={{overflowWrap:'anywhere'}}>{workPlanHash}</code></dd></dl>
+        {nasaWorkLocation(receipt.packet_ref)?<Link to={nasaWorkLocation(receipt.packet_ref)}>Observer ce travail dans La Nasa</Link>:null}
       </div>:null}
     </section>:null}
     {standingDirect?<section>
