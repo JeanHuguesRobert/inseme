@@ -37,6 +37,11 @@ jobs:
           ONNXRUNTIME_NODE_INSTALL_CUDA: skip
         run: pnpm install --frozen-lockfile
 
+      - name: Signed GitHub webhook durable acknowledgement contract
+        run: |
+          pnpm --filter platform run compile:briques:jhn
+          node --test scripts/test-github-webhook-durable-handler.js
+
       - name: Build COP Core
         run: pnpm --filter @inseme/cop-core run build
 

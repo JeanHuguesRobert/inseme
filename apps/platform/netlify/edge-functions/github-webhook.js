@@ -42,7 +42,12 @@ function parseAllowlist(value) {
 async function verifyHmacSignature(rawText, signatureHeader, secret) {
   if (!signatureHeader || !secret || !rawText) return false;
   const parts = signatureHeader.trim().split("=");
-  if (parts.length !== 2 || parts[0].toLowerCase() !== "sha256") return false;
+  if (
+    parts.length !== 2 ||
+    parts[0].toLowerCase() !== "sha256" ||
+    !/^[0-9a-f]{64}$/i.test(parts[1])
+  )
+    return false;
   const expectedHex = parts[1].toLowerCase();
 
   try {
@@ -88,7 +93,10 @@ async function payloadHashSha256(payload) {
   return `sha256:${hex}`;
 }
 
-export default async (request, _context) => {
+export default async (request, _context) => handleGithubWebhook(request);
+
+// Injectable Vault loader for end-to-end handler contract tests, not HTTP input.
+export async function handleGithubWebhook(request, loadConfig = loadWebhookConfig) {
   const corsHeaders = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers":
@@ -121,7 +129,7 @@ export default async (request, _context) => {
 
   let vault;
   try {
-    vault = await loadWebhookConfig();
+    vault = await loadConfig();
   } catch (error) {
     console.error("GitHub webhook Vault configuration failed", { message: error?.message });
     return new Response(JSON.stringify({ ok: false, error: "webhook_vault_unavailable" }), {
@@ -167,6 +175,12 @@ export default async (request, _context) => {
   }
 
   const repositoryName = payload?.repository?.full_name || null;
+  if (!repositoryName && eventName !== "ping") {
+    return new Response(JSON.stringify({ ok: false, error: "missing_repository" }), {
+      status: 400,
+      headers: corsHeaders,
+    });
+  }
   const action = payload?.action || null;
   const senderLogin = payload?.sender?.login || null;
   const installationId = payload?.installation?.id ? Number(payload.installation.id) : null;
@@ -281,6 +295,18 @@ export default async (request, _context) => {
               sender: senderLogin,
               payload_hash: payloadHash,
               externalized: Boolean(artifactRef),
+              ...(eventName === "workflow_run"
+                ? {
+                    workflow_run_id: payload?.workflow_run?.id ?? null,
+                    run_attempt: payload?.workflow_run?.run_attempt ?? null,
+                    workflow_name: payload?.workflow?.name ?? payload?.workflow_run?.name ?? null,
+                    status: payload?.workflow_run?.status ?? null,
+                    conclusion: payload?.workflow_run?.conclusion ?? null,
+                    head_sha: payload?.workflow_run?.head_sha ?? null,
+                    head_branch: payload?.workflow_run?.head_branch ?? null,
+                    html_url: payload?.workflow_run?.html_url ?? null,
+                  }
+                : {}),
             },
           };
       const eventPayloadHash = await payloadHashSha256(eventPayload);
@@ -341,10 +367,12 @@ export default async (request, _context) => {
     }
   }
 
+  // A positive transport acknowledgement must mean durable custody.
+  const accepted = durable === "appended" || durable === "spooled";
   return new Response(
     JSON.stringify({
-      ok: true,
-      accepted: true,
+      ok: accepted,
+      accepted,
       delivery_id: deliveryId,
       event: eventName,
       repository: repositoryName,
@@ -355,11 +383,11 @@ export default async (request, _context) => {
       continuation,
     }),
     {
-      status: 202,
+      status: accepted ? 202 : 503,
       headers: corsHeaders,
     }
   );
-};
+}
 
 async function proposeContinuationResultEvents(supabase, observation) {
   try {
