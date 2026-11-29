@@ -9,12 +9,17 @@ const PUBLIC_NASA_URL = "https://cogentia.fractavolta.com/ops/dashboard";
 const CONTROL_ENDPOINT = "/api/nasa/control";
 
 function Metric({ label, value }) {
-  return <div><div className="text-xs text-slate-400">{label}</div><div className="mt-1 text-2xl font-semibold">{value ?? "—"}</div></div>;
+  return (
+    <div>
+      <div className="text-xs text-slate-400">{label}</div>
+      <div className="mt-1 text-2xl font-semibold">{value ?? "—"}</div>
+    </div>
+  );
 }
 
 export default function NasaPage() {
   const { session, loading } = useSupabase();
-  const {hash,search}=useLocation();
+  const { hash, search } = useLocation();
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [control, setControl] = useState(null);
   const [error, setError] = useState(null);
@@ -46,16 +51,23 @@ export default function NasaPage() {
 
   const connected = Boolean(session?.access_token);
   const accessClass = control?.access_class || null;
-  const sections=[["overview","Vue générale"],...(accessClass==="principal"?[
-    ...(control?.observer?[["infrastructure","Infrastructure"]]:[]),
-    ["commissioned-work","Travaux COP"],
-    ...(control?.cockpit?[["continuations","Continuations"]]:[]),
-  ]:[]),["boundary","Périmètre"]];
-  useEffect(()=>{
-    if(!hash)return;
-    const id=hash.slice(1);
-    if(sections.some(([key])=>key===id))document.getElementById(id)?.scrollIntoView({block:'start'});
-  },[hash,accessClass,Boolean(control?.observer),Boolean(control?.cockpit)]);
+  const sections = [
+    ["overview", "Vue générale"],
+    ...(accessClass === "principal"
+      ? [
+          ...(control?.observer ? [["infrastructure", "Infrastructure"]] : []),
+          ["commissioned-work", "Travaux COP"],
+          ...(control?.cockpit ? [["continuations", "Continuations"]] : []),
+        ]
+      : []),
+    ["boundary", "Périmètre"],
+  ];
+  useEffect(() => {
+    if (!hash) return;
+    const id = hash.slice(1);
+    if (sections.some(([key]) => key === id))
+      document.getElementById(id)?.scrollIntoView({ block: "start" });
+  }, [hash, accessClass, Boolean(control?.observer), Boolean(control?.cockpit)]);
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-50">
@@ -64,14 +76,21 @@ export default function NasaPage() {
           <p className="text-sm font-medium text-emerald-400">John · jhn.baronsmariani.org</p>
           <h1 className="mt-2 text-4xl font-semibold tracking-tight">La Nasa</h1>
           <p className="mt-3 max-w-2xl text-slate-300">
-            Principal workspace for the FractaNode serving this site. Local node status and
-            fleet observations are read-only. Operational acts remain governed separately.
+            Principal workspace for the FractaNode serving this site. Local node status and fleet
+            observations are read-only. Operational acts remain governed separately.
           </p>
         </header>
 
         <nav aria-label="Sections de La Nasa" className="mt-5 flex flex-wrap gap-2 text-sm">
-          {sections.map(([id,label])=><Link key={id} to={{hash:'#'+id,search}}
-            className="rounded border border-slate-700 px-3 py-2 text-emerald-300 hover:bg-slate-800">{label}</Link>)}
+          {sections.map(([id, label]) => (
+            <Link
+              key={id}
+              to={{ hash: "#" + id, search }}
+              className="rounded border border-slate-700 px-3 py-2 text-emerald-300 hover:bg-slate-800"
+            >
+              {label}
+            </Link>
+          ))}
         </nav>
         <section id="overview" className="mt-8 scroll-mt-32 grid gap-4 md:grid-cols-2">
           <article className="rounded-xl border border-emerald-800/60 bg-emerald-950/20 p-5">
@@ -128,30 +147,52 @@ export default function NasaPage() {
         </section>
 
         {accessClass === "principal" && control?.observer ? (
-          <section id="infrastructure" className="mt-8 scroll-mt-32 space-y-5" aria-label="Fracta2 observations">
+          <section
+            id="infrastructure"
+            className="mt-8 scroll-mt-32 space-y-5"
+            aria-label="Fracta2 observations"
+          >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-2xl font-semibold">Serving FractaNode — Fracta2</h2>
-              <span className="text-sm text-slate-400">
-                Observer: {control.observer.status}
-              </span>
+              <span className="text-sm text-slate-400">Observer: {control.observer.status}</span>
             </div>
             {control.observer.view?.node ? (
               <article className="rounded-xl border border-slate-700 bg-slate-900/60 p-5">
                 <p className="text-sm text-slate-400">
-                  {control.observer.view.node.node_id} · observed {control.observer.view.generated_at || "unknown"}
+                  {control.observer.view.node.node_id} · observed{" "}
+                  {control.observer.view.generated_at || "unknown"}
                 </p>
                 <div className="mt-4 grid gap-4 sm:grid-cols-4">
                   <Metric label="Health score" value={control.observer.view.node.health_score} />
-                  <Metric label="Probes failed" value={control.observer.view.node.probes.failed_count} />
+                  <Metric
+                    label="Probes failed"
+                    value={control.observer.view.node.probes.failed_count}
+                  />
                   <Metric label="Jobs enabled" value={control.observer.view.node.jobs.enabled} />
-                  <Metric label="COP outbox pending" value={control.observer.view.node.pending_cop_outbox} />
+                  <Metric
+                    label="COP outbox pending"
+                    value={control.observer.view.node.pending_cop_outbox}
+                  />
                 </div>
                 <h3 className="mt-6 font-semibold">Local probes</h3>
                 <div className="mt-2 space-y-1 text-sm">
                   {control.observer.view.node.probes.items.map((probe, i) => (
-                    <div className="flex justify-between gap-3 border-b border-slate-800 py-2" key={i}>
-                      <span className="min-w-0 break-all">{probe.kind} · {probe.target}</span>
-                      <span className={probe.ok === true ? "text-emerald-400" : probe.skipped ? "text-slate-400" : "text-amber-300"}>
+                    <div
+                      className="flex justify-between gap-3 border-b border-slate-800 py-2"
+                      key={i}
+                    >
+                      <span className="min-w-0 break-all">
+                        {probe.kind} · {probe.target}
+                      </span>
+                      <span
+                        className={
+                          probe.ok === true
+                            ? "text-emerald-400"
+                            : probe.skipped
+                              ? "text-slate-400"
+                              : "text-amber-300"
+                        }
+                      >
                         {probe.ok === true ? "ok" : probe.skipped ? "skipped" : "failed/unknown"}
                       </span>
                     </div>
@@ -160,10 +201,17 @@ export default function NasaPage() {
                 <h3 className="mt-6 font-semibold">Local scheduled jobs</h3>
                 <div className="mt-2 space-y-1 text-sm">
                   {control.observer.view.node.jobs.items.map((job, i) => (
-                    <div className="flex justify-between gap-3 border-b border-slate-800 py-2" key={job.id || i}>
+                    <div
+                      className="flex justify-between gap-3 border-b border-slate-800 py-2"
+                      key={job.id || i}
+                    >
                       <span className="min-w-0 break-all">{job.kind || job.id}</span>
                       <span className="text-slate-400">
-                        {job.enabled ? (job.last_ok === false ? "last run failed" : "enabled") : "disabled"}
+                        {job.enabled
+                          ? job.last_ok === false
+                            ? "last run failed"
+                            : "enabled"
+                          : "disabled"}
                       </span>
                     </div>
                   ))}
@@ -178,21 +226,30 @@ export default function NasaPage() {
               <article className="rounded-xl border border-slate-700 bg-slate-900/60 p-5">
                 <h3 className="text-lg font-semibold">Local compute evidence</h3>
                 <p className="mt-1 text-xs text-slate-400">
-                  Direct SOMA measurements from the serving node. Raw CPU load is
-                  not normalized by processor count and is not packet throughput.
+                  Direct SOMA measurements from the serving node. Raw CPU load is not normalized by
+                  processor count and is not packet throughput.
                 </p>
                 <div className="mt-4 grid gap-4 sm:grid-cols-3">
-                  <Metric label="CPU load — 1 min" value={control.observer.view.compute.cpu_load_1m?.value} />
-                  <Metric label="Memory free — GiB" value={
-                    control.observer.view.compute.memory_free?.value == null ? null :
-                      (control.observer.view.compute.memory_free.value / (1024 ** 3)).toFixed(2)
-                  } />
-                  <Metric label="Memory used — %" value={control.observer.view.compute.memory_used_percent?.value} />
+                  <Metric
+                    label="CPU load — 1 min"
+                    value={control.observer.view.compute.cpu_load_1m?.value}
+                  />
+                  <Metric
+                    label="Memory free — GiB"
+                    value={
+                      control.observer.view.compute.memory_free?.value == null
+                        ? null
+                        : (control.observer.view.compute.memory_free.value / 1024 ** 3).toFixed(2)
+                    }
+                  />
+                  <Metric
+                    label="Memory used — %"
+                    value={control.observer.view.compute.memory_used_percent?.value}
+                  />
                 </div>
                 <p className="mt-4 text-sm text-slate-400">
-                  Measured compute availability, packet-specific processing rate,
-                  queue delay, reservations and accelerator inventory are not yet
-                  exposed by this projection.
+                  Measured compute availability, packet-specific processing rate, queue delay,
+                  reservations and accelerator inventory are not yet exposed by this projection.
                 </p>
               </article>
             ) : null}
@@ -200,41 +257,51 @@ export default function NasaPage() {
               <article className="rounded-xl border border-slate-700 bg-slate-900/60 p-5">
                 <h3 className="text-lg font-semibold">Known neighbors — Fracta2 locality</h3>
                 <p className="mt-1 text-xs text-slate-400">
-                  Local ONA registry: {control.observer.view.neighbors.known_count} known,
-                  {" "}{control.observer.view.neighbors.fresh_count} fresh.
-                  Last blackboard sync: {control.observer.view.neighbors.last_blackboard_sync_at || "unknown"}.
-                  Expired attractors remain historical evidence, not live routes.
+                  Local ONA registry: {control.observer.view.neighbors.known_count} known,{" "}
+                  {control.observer.view.neighbors.fresh_count} fresh. Last blackboard sync:{" "}
+                  {control.observer.view.neighbors.last_blackboard_sync_at || "unknown"}. Expired
+                  attractors remain historical evidence, not live routes.
                 </p>
                 <div className="mt-4 divide-y divide-slate-800">
                   {control.observer.view.neighbors.nodes.length === 0 ? (
-                    <p className="py-3 text-sm text-slate-400">No currently known neighbor records.</p>
-                  ) : control.observer.view.neighbors.nodes.map((neighbor, i) => (
-                    <div className="py-3 text-sm" key={neighbor.node_id || i}>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-medium">{neighbor.hostname || neighbor.node_id}</span>
-                        <span className={neighbor.fresh ? "text-emerald-400" : "text-amber-300"}>
-                          {neighbor.fresh ? "attractor fresh" : "stale / unconfirmed"}
-                        </span>
+                    <p className="py-3 text-sm text-slate-400">
+                      No currently known neighbor records.
+                    </p>
+                  ) : (
+                    control.observer.view.neighbors.nodes.map((neighbor, i) => (
+                      <div className="py-3 text-sm" key={neighbor.node_id || i}>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-medium">
+                            {neighbor.hostname || neighbor.node_id}
+                          </span>
+                          <span className={neighbor.fresh ? "text-emerald-400" : "text-amber-300"}>
+                            {neighbor.fresh ? "attractor fresh" : "stale / unconfirmed"}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-slate-400">
+                          Capabilities: {neighbor.capabilities.join(", ") || "not declared"}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-400">
+                          Last advertisement: {neighbor.last_seen || "unknown"} · Expires:{" "}
+                          {neighbor.expires_at || "unknown"} · Direct mesh observation:{" "}
+                          {neighbor.direct_mesh_reachable === true
+                            ? "reachable"
+                            : neighbor.direct_mesh_reachable === false
+                              ? "unreachable when probed"
+                              : "not measured"}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          Routing eligibility: not evaluated (no packet, path assessment or COP
+                          admission).
+                        </p>
                       </div>
-                      <p className="mt-1 text-xs text-slate-400">
-                        Capabilities: {neighbor.capabilities.join(", ") || "not declared"}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-400">
-                        Last advertisement: {neighbor.last_seen || "unknown"} ·
-                        Expires: {neighbor.expires_at || "unknown"} ·
-                        Direct mesh observation: {neighbor.direct_mesh_reachable === true ? "reachable" :
-                          neighbor.direct_mesh_reachable === false ? "unreachable when probed" : "not measured"}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        Routing eligibility: not evaluated (no packet, path assessment or COP admission).
-                      </p>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
                 <p className="mt-4 text-xs text-slate-400">
-                  FractaRouting must compare packet-specific destination capacity,
-                  queueing, cost, path observations and stigmergic traces. This view
-                  makes no automatic dispatch and creates no routing decision.
+                  FractaRouting must compare packet-specific destination capacity, queueing, cost,
+                  path observations and stigmergic traces. This view makes no automatic dispatch and
+                  creates no routing decision.
                 </p>
               </article>
             ) : null}
@@ -243,43 +310,92 @@ export default function NasaPage() {
                 <h3 className="text-lg font-semibold">Legacy fleet probe (fixed inventory)</h3>
                 <p className="mt-1 text-xs text-slate-400">
                   Fixed inventory, separate from the local routing registry. Tailscale presence and
-                  the ONA response are independent observations. Snapshot: {control.observer.view.fleet.generated_at || "unknown"}.
+                  the ONA response are independent observations. Snapshot:{" "}
+                  {control.observer.view.fleet.generated_at || "unknown"}.
                 </p>
                 <div className="mt-4 divide-y divide-slate-800">
                   {control.observer.view.fleet.nodes.map((node, i) => {
                     const evidence = describeFleetNode(node);
-                    const tone = state => state === "positive" ? "text-emerald-400" :
-                      state === "negative" ? "text-amber-300" : "text-slate-400";
-                    return <article className="py-3 text-sm" key={node.host || i}>
-                      <h4 className="font-medium">{node.label || node.host}{node.label && node.label !== node.host &&
-                        <span className="ml-2 font-normal text-slate-400">({node.host})</span>}</h4>
-                      <dl className="mt-2 grid gap-2 sm:grid-cols-2">
-                        <div><dt className="text-xs text-slate-400">Tailscale presence</dt><dd className={tone(evidence.mesh.tone)}>{evidence.mesh.label}</dd></div>
-                        <div><dt className="text-xs text-slate-400">ONA service</dt><dd className={tone(evidence.ona.tone)}>{evidence.ona.label}</dd></div>
-                      </dl>
-                      {evidence.reason && <p className="mt-1 text-xs text-slate-400">{evidence.reason}</p>}
-                      {evidence.lastSeen && <p className="mt-1 text-xs text-slate-400">Last seen by Tailscale: <time dateTime={evidence.lastSeen}>{new Date(evidence.lastSeen).toLocaleString()}</time></p>}
-                      {evidence.meshObservedAt && <p className="mt-1 text-xs text-slate-500">Tailscale observed: <time dateTime={evidence.meshObservedAt}>{new Date(evidence.meshObservedAt).toLocaleString()}</time></p>}
-                    </article>;
+                    const tone = (state) =>
+                      state === "positive"
+                        ? "text-emerald-400"
+                        : state === "negative"
+                          ? "text-amber-300"
+                          : "text-slate-400";
+                    return (
+                      <article className="py-3 text-sm" key={node.host || i}>
+                        <h4 className="font-medium">
+                          {node.label || node.host}
+                          {node.label && node.label !== node.host && (
+                            <span className="ml-2 font-normal text-slate-400">({node.host})</span>
+                          )}
+                        </h4>
+                        <dl className="mt-2 grid gap-2 sm:grid-cols-2">
+                          <div>
+                            <dt className="text-xs text-slate-400">Tailscale presence</dt>
+                            <dd className={tone(evidence.mesh.tone)}>{evidence.mesh.label}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-slate-400">ONA service</dt>
+                            <dd className={tone(evidence.ona.tone)}>{evidence.ona.label}</dd>
+                          </div>
+                        </dl>
+                        {evidence.reason && (
+                          <p className="mt-1 text-xs text-slate-400">{evidence.reason}</p>
+                        )}
+                        {evidence.lastSeen && (
+                          <p className="mt-1 text-xs text-slate-400">
+                            Last seen by Tailscale:{" "}
+                            <time dateTime={evidence.lastSeen}>
+                              {new Date(evidence.lastSeen).toLocaleString()}
+                            </time>
+                          </p>
+                        )}
+                        {evidence.meshObservedAt && (
+                          <p className="mt-1 text-xs text-slate-500">
+                            Tailscale observed:{" "}
+                            <time dateTime={evidence.meshObservedAt}>
+                              {new Date(evidence.meshObservedAt).toLocaleString()}
+                            </time>
+                          </p>
+                        )}
+                      </article>
+                    );
                   })}
                 </div>
               </article>
             ) : null}
             <p className="text-sm text-slate-400">
               Read-only projection via John’s authenticated API. The ONA action API is not exposed.
-              On the private Fractanet mesh you can also inspect the
-              {" "}<a className="text-emerald-400 underline" href="http://fracta2:8794/" target="_blank" rel="noreferrer">native La Nasa observer</a>.
+              On the private Fractanet mesh you can also inspect the{" "}
+              <a
+                className="text-emerald-400 underline"
+                href="http://fracta2:8794/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                native La Nasa observer
+              </a>
+              .
             </p>
           </section>
         ) : null}
 
-        {accessClass === "principal" && session?.access_token ? <NasaWorkBrowser key={session.user?.id} token={session.access_token}/> : null}
+        {accessClass === "principal" && session?.access_token ? (
+          <NasaWorkBrowser key={session.user?.id} token={session.access_token} />
+        ) : null}
 
         {accessClass === "principal" && control?.cockpit ? (
-          <section id="continuations" className="mt-8 scroll-mt-32 space-y-4" aria-label="Cogentia work overview">
+          <section
+            id="continuations"
+            className="mt-8 scroll-mt-32 space-y-4"
+            aria-label="Cogentia work overview"
+          >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-2xl font-semibold">Cogentia — Work and continuations</h2>
-              <span className="text-sm text-slate-400">Daemon: {control.cockpit.status}</span>
+              <span className="text-sm text-slate-400">
+                Snapshot observation: {control.cockpit.status}
+              </span>
             </div>
             {control.cockpit.view ? (
               <article className="rounded-xl border border-slate-700 bg-slate-900/60 p-5">
@@ -288,20 +404,31 @@ export default function NasaPage() {
                   source: Cogentia daemon on Fracta2
                 </p>
                 <div className="mt-4 grid gap-4 sm:grid-cols-4">
-                  <Metric label="Alive continuations" value={control.cockpit.view.continuations.alive_count} />
+                  <Metric
+                    label="Alive continuations"
+                    value={control.cockpit.view.continuations.alive_count}
+                  />
                   <Metric label="Open issues" value={control.cockpit.view.issues.open_count} />
-                  <Metric label="Load estimate" value={control.cockpit.view.load.level || "unknown"} />
-                  <Metric label="Retrieval embedding coverage" value={
-                    control.cockpit.view.load.embedding_coverage_pct == null
-                      ? null : `${control.cockpit.view.load.embedding_coverage_pct}%`
-                  } />
+                  <Metric
+                    label="Load estimate"
+                    value={control.cockpit.view.load.level || "unknown"}
+                  />
+                  <Metric
+                    label="Retrieval embedding coverage"
+                    value={
+                      control.cockpit.view.load.embedding_coverage_pct == null
+                        ? null
+                        : `${control.cockpit.view.load.embedding_coverage_pct}%`
+                    }
+                  />
                 </div>
                 <p className="mt-4 text-xs text-slate-400">
-                  Load is an advisory scheduling indicator, not a node outage.
-                  The external Views Store is not probed by this panel.
+                  Load is an advisory scheduling indicator, not a node outage. The external Views
+                  Store is not probed by this panel.
                 </p>
                 <h3 className="mt-6 font-semibold">
-                  Active continuations — sample of {control.cockpit.view.continuations.displayed_count}
+                  Active continuations — sample of{" "}
+                  {control.cockpit.view.continuations.displayed_count}
                 </h3>
                 <div className="mt-2 divide-y divide-slate-800">
                   {control.cockpit.view.continuations.recent.map((entry, i) => (
@@ -319,24 +446,59 @@ export default function NasaPage() {
                   ))}
                 </div>
                 <p className="mt-4 text-sm text-slate-400">
-                  This is a bounded read-only sample of the existing corpus registry,
-                  not an independent task list. Mandate decisions and COP actions
-                  remain on their separately authenticated pathways.
+                  This is a bounded read-only sample of the existing corpus registry, not an
+                  independent task list. Mandate decisions and COP actions remain on their
+                  separately authenticated pathways.
                 </p>
-                <Link to="/cop/consent/continuation"
-                  className="mt-3 inline-block text-sm font-medium text-emerald-400 underline">
+                <Link
+                  to="/cop/consent/continuation"
+                  className="mt-3 inline-block text-sm font-medium text-emerald-400 underline"
+                >
                   Open John mandate and consent
                 </Link>
               </article>
             ) : (
-              <p className="rounded-xl border border-amber-700/50 p-5 text-amber-200">
-                Cogentia's local read-only snapshot is not available.
-              </p>
+              <div
+                role="status"
+                className="rounded-xl border border-amber-700/50 p-5 text-amber-200"
+              >
+                <p>
+                  Cogentia snapshot observation failed. The daemon's actual health is not
+                  established by this result.
+                </p>
+                <p className="mt-2 text-sm">
+                  {{
+                    snapshot_timeout: "Observation deadline exceeded",
+                    snapshot_http_error: "Daemon HTTP response rejected",
+                    snapshot_transport_error: "Transport request failed",
+                    snapshot_invalid_json: "Invalid JSON response",
+                    snapshot_invalid_protocol: "Unexpected snapshot protocol",
+                    cogentia_origin_not_permitted: "Configured origin refused",
+                  }[control.cockpit.error] || control.cockpit.status}
+                  {control.cockpit.http_status ? ` · HTTP ${control.cockpit.http_status}` : ""}
+                  {Number.isInteger(control.cockpit.attempts)
+                    ? ` · ${control.cockpit.attempts} attempt(s)`
+                    : ""}
+                  {Number.isInteger(control.cockpit.elapsed_ms)
+                    ? ` · ${control.cockpit.elapsed_ms} ms`
+                    : ""}
+                </p>
+                <button
+                  type="button"
+                  className="mt-3 rounded border border-slate-600 px-3 py-2 text-sm"
+                  onClick={refreshControl}
+                >
+                  Retry observation
+                </button>
+              </div>
             )}
           </section>
         ) : null}
 
-        <section id="boundary" className="mt-8 scroll-mt-32 rounded-xl border border-slate-800 bg-slate-900/40 p-5 text-sm text-slate-300">
+        <section
+          id="boundary"
+          className="mt-8 scroll-mt-32 rounded-xl border border-slate-800 bg-slate-900/40 p-5 text-sm text-slate-300"
+        >
           <h2 className="font-semibold text-slate-100">Boundary in this increment</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5">
             <li>
