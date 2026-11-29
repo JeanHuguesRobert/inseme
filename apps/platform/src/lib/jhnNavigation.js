@@ -4,6 +4,7 @@ export const JHN_NAVIGATION = Object.freeze([
   {to:'/',label:'Accueil',end:true},
   {to:'/john',label:'Conversation',end:true},
   {to:'/nasa',label:'La Nasa',end:true},
+  {to:'/presse',label:'Presse',end:true},
   {to:'/interactions',label:'Interactions',end:true},
   {to:'/cop/consent/continuation',label:'Mandats et consentements',end:true},
 ]);
@@ -15,7 +16,7 @@ export function isPersonalTwin({deploymentKind='',appProfile='',subdomain='',hos
     String(host).toLowerCase().includes('jhn-baronsmariani');
 }
 export function isJhnWorkspacePath(path){
-  return ['/','/john','/bob','/nasa','/interactions'].includes(path)||
+  return ['/','/john','/bob','/nasa','/interactions','/presse'].includes(path)||
     /^\/cop\/consent\/[^/]+\/?$/.test(path);
 }
 export function isJhnNavigationActive(to,path){

@@ -93,6 +93,12 @@ export default function JhnLandingPage() {
               to="/nasa"
               cta="Open La Nasa"
             />
+            <Card
+              title="Presse"
+              body="Dossier de presse, biographie, actualités et documents de référence."
+              to="/presse"
+              cta="Consulter le dossier"
+            />
             {signedIn ? (
               <Card
                 title="Mandat de John"

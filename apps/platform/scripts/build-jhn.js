@@ -5,6 +5,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseEnv } from "node:util";
 import { fileURLToPath } from "node:url";
+import { fetchPressProjection, writePressProjection } from "./jhn-press-projection.js";
 
 const viteCli = fileURLToPath(new URL("../node_modules/vite/bin/vite.js", import.meta.url));
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
@@ -78,6 +79,7 @@ export async function publicJhnBuildEnv({rootEnvFile=path.resolve(scriptDir,"../
 }
 async function main() {
   const publicConfig=await publicJhnBuildEnv();
+  const pressProjection=await fetchPressProjection();
   const child = spawn(process.execPath, [viteCli, "build", "--outDir", JHN_DIST], {
     env: { ...process.env, ...publicConfig, INSEME_DEPLOYMENT_PROFILE: "jhn" },
     stdio: "inherit",
@@ -90,7 +92,10 @@ async function main() {
     });
   });
   if (code !== 0) process.exitCode = code;
-  else await specializeJhnIndexHtml();
+  else {
+    await specializeJhnIndexHtml();
+    await writePressProjection(JHN_DIST, pressProjection);
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

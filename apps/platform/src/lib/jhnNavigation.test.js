@@ -10,6 +10,9 @@ test('personal Twin detection retains existing instance conditions',()=>{
 test('only workspace routes, no generic navigation to automatic consent acts',()=>{
  assert.equal(isJhnWorkspacePath('/cop/consent/work-commission'),true);
  assert.equal(isJhnWorkspacePath('/oleole'),false);
+ assert.equal(isJhnWorkspacePath('/presse'),true);
+ assert.equal(isJhnNavigationActive('/presse','/presse'),true);
+ assert.ok(JHN_NAVIGATION.some(x=>x.to==='/presse'&&x.label==='Presse'));
  assert.equal(isJhnWorkspacePath('/admin'),false);
  assert.equal(isJhnNavigationActive('/cop/consent/continuation','/cop/consent/work-commission'),true);
  assert.equal(isJhnNavigationActive('/john','/bob'),true);

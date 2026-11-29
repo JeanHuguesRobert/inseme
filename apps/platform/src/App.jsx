@@ -79,6 +79,7 @@ import FractalFeedPage from "./pages/FractalFeedPage";
 import CafeSessionPage from "./pages/CafeSessionPage";
 import HomeRoute from "./pages/HomeRoute";
 import NasaPage from "./pages/NasaPage";
+import JhnPressPage from "./pages/JhnPressPage";
 import InteractionsDeskPage from "./pages/InteractionsDeskPage";
 import CopPrincipalConsentPage from "./pages/CopPrincipalConsentPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
@@ -159,6 +160,7 @@ export function App() {
           }
         />
         <Route path="/nasa" element={<NasaPage />} />
+        <Route path="/presse" element={<JhnPressPage />} />
         <Route path="/interactions" element={<InteractionsDeskPage />} />
         <Route path="/cop/consent/:challengeId" element={<CopPrincipalConsentPage />} />
         <Route path="/ophelia-land" element={<OpheliaLandingPage />} />
