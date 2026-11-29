@@ -176,30 +176,36 @@ test("routes a declared local adapter without requiring an HTTP URL", async () =
   assert.equal(body.choices[0].message.content, "ACP synthesis");
 });
 
-
 test("does not fall back after a CPS browser result times out", async () => {
   let fallbackCalls = 0;
   const router = createRouter({
     map: [
-      {id: "browser", model: "chatgpt-browser", tier: "chatgpt-browser",
-        no_fallback_on_error: true},
-      {id: "fallback", model: "fallback-model", tier: "fallback"},
+      {
+        id: "browser",
+        model: "chatgpt-browser",
+        tier: "chatgpt-browser",
+        no_fallback_on_error: true,
+      },
+      { id: "fallback", model: "fallback-model", tier: "fallback" },
     ],
     log: () => {},
-    invokeNode: async ({node}) => {
+    invokeNode: async ({ node }) => {
       if (node.id === "browser") {
-        return new Response(JSON.stringify({error: {code: "cps_result_pending"}}), {
-          status: 504, headers: {"Content-Type": "application/json"},
+        return new Response(JSON.stringify({ error: { code: "cps_result_pending" } }), {
+          status: 504,
+          headers: { "Content-Type": "application/json" },
         });
       }
       fallbackCalls++;
-      return new Response(JSON.stringify({choices: [{message: {content: "fallback"}}]}), {
+      return new Response(JSON.stringify({ choices: [{ message: { content: "fallback" } }] }), {
         status: 200,
       });
     },
   });
-  const response = await router.route({model: "chatgpt-browser",
-    messages: [{role: "user", content: "long task"}]}, "chatgpt-browser");
+  const response = await router.route(
+    { model: "chatgpt-browser", messages: [{ role: "user", content: "long task" }] },
+    "chatgpt-browser"
+  );
   assert.equal(response.status, 504);
   assert.equal((await response.json()).error.code, "cps_result_pending");
   assert.equal(fallbackCalls, 0);
@@ -209,90 +215,240 @@ test("does not fall back on an unknown browser provider transport outcome", asyn
   let fallbackCalls = 0;
   const router = createRouter({
     map: [
-      {id: "browser", model: "chatgpt-browser", tier: "chatgpt-browser",
-        no_fallback_on_error: true},
-      {id: "fallback", model: "fallback-model", tier: "fallback"},
+      {
+        id: "browser",
+        model: "chatgpt-browser",
+        tier: "chatgpt-browser",
+        no_fallback_on_error: true,
+      },
+      { id: "fallback", model: "fallback-model", tier: "fallback" },
     ],
     log: () => {},
-    invokeNode: async ({node}) => {
+    invokeNode: async ({ node }) => {
       if (node.id === "browser") throw new Error("connection closed after dispatch");
       fallbackCalls++;
       return new Response("fallback");
     },
   });
-  const response = await router.route({model: "chatgpt-browser",
-    messages: [{role: "user", content: "long task"}]}, "chatgpt-browser");
+  const response = await router.route(
+    { model: "chatgpt-browser", messages: [{ role: "user", content: "long task" }] },
+    "chatgpt-browser"
+  );
   assert.equal(response.status, 502);
   assert.equal((await response.json()).error.code, "provider_outcome_unknown");
   assert.equal(fallbackCalls, 0);
 });
 
-
 test("keeps explicitly pinned browser provider from falling back after exhaustion", async () => {
   let fallbackCalls = 0;
   const router = createRouter({
     map: [
-      {id: "browser", model: "chatgpt-browser", tier: "chatgpt-browser",
-        no_fallback_on_error: true},
-      {id: "fallback", model: "other", tier: "fallback"},
+      {
+        id: "browser",
+        model: "chatgpt-browser",
+        tier: "chatgpt-browser",
+        no_fallback_on_error: true,
+      },
+      { id: "fallback", model: "other", tier: "fallback" },
     ],
     log: () => {},
     invokeNode: async () => {
       fallbackCalls++;
-      return new Response(JSON.stringify({choices:[{message:{content:"wrong model"}}]}),
-        {status:200});
+      return new Response(JSON.stringify({ choices: [{ message: { content: "wrong model" } }] }), {
+        status: 200,
+      });
     },
   });
   router.registry.markExhausted("browser", "provider temporarily unavailable");
   await assert.rejects(
-    router.route({model:"chatgpt-browser",messages:[{role:"user",content:"hello"}]},
-      "chatgpt-browser"),
+    router.route(
+      { model: "chatgpt-browser", messages: [{ role: "user", content: "hello" }] },
+      "chatgpt-browser"
+    ),
     /All magistral nodes exhausted or unavailable/
   );
   assert.equal(fallbackCalls, 0);
 });
 
-
 test("forwards a stable retry key only to the pinned browser provider", async () => {
   const router = createRouter({
-    map: [{id:"browser",url:"http://127.0.0.1:8798/v1/chat/completions",
-      model:"chatgpt-browser",tier:"chatgpt-browser",no_fallback_on_error:true}],
-    log:()=>{},
-    invokeNode:async ({headers})=>{
-      assert.equal(headers["X-Client-Request-Id"],"client-123");
-      return new Response(JSON.stringify({choices:[{message:{content:"ok"}}]}),
-        {status:200,headers:{"Content-Type":"application/json"}});
+    map: [
+      {
+        id: "browser",
+        url: "http://127.0.0.1:8798/v1/chat/completions",
+        model: "chatgpt-browser",
+        tier: "chatgpt-browser",
+        no_fallback_on_error: true,
+      },
+    ],
+    log: () => {},
+    invokeNode: async ({ headers }) => {
+      assert.equal(headers["X-Client-Request-Id"], "client-123");
+      return new Response(JSON.stringify({ choices: [{ message: { content: "ok" } }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
     },
   });
-  const response=await router.route({model:"chatgpt-browser",
-    _client_request_id:"client-123",messages:[{role:"user",content:"test"}]},
-  "chatgpt-browser");
-  assert.equal(response.status,200);
+  const response = await router.route(
+    {
+      model: "chatgpt-browser",
+      _client_request_id: "client-123",
+      messages: [{ role: "user", content: "test" }],
+    },
+    "chatgpt-browser"
+  );
+  assert.equal(response.status, 200);
 });
 
-test("forwards generic continuation lineage without an MCP Cogentia dependency",async()=>{
-  let observed={};
-  await withMockServer((req,res)=>{
-    observed.chain=req.headers["x-continuation-call-chain"];
-    observed.legacy=req.headers["x-cogentia-call-chain"];
-    let data="";
-    req.on("data",chunk=>{data+=chunk});
-    req.on("end",()=>{
-      observed.body=JSON.parse(data);
-      res.writeHead(200,{"Content-Type":"application/json"});
-      res.end(JSON.stringify({choices:[{message:{content:"ok"}}]}));
-    });
-  },async url=>{
-    const router=createRouter({map:[{id:"browser",url,model:"claude-browser",
-      tier:"fast",no_fallback_on_error:true}],log:()=>{}});
-    const response=await router.route({
-      model:"fast",messages:[{role:"user",content:"Q"}],
-      _continuation_call_chain:"caller,claude-browser",
-      _client_request_id:"req-generic"});
-    assert.equal(response.status,200);
-    assert.equal(observed.chain,"caller,claude-browser");
-    assert.equal(observed.legacy,undefined);
-    assert.equal(observed.body._continuation_call_chain,undefined);
-    assert.equal(observed.body._client_request_id,undefined);
+test("forwards generic continuation lineage without an MCP Cogentia dependency", async () => {
+  let observed = {};
+  await withMockServer(
+    (req, res) => {
+      observed.chain = req.headers["x-continuation-call-chain"];
+      observed.legacy = req.headers["x-cogentia-call-chain"];
+      let data = "";
+      req.on("data", (chunk) => {
+        data += chunk;
+      });
+      req.on("end", () => {
+        observed.body = JSON.parse(data);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ choices: [{ message: { content: "ok" } }] }));
+      });
+    },
+    async (url) => {
+      const router = createRouter({
+        map: [
+          { id: "browser", url, model: "claude-browser", tier: "fast", no_fallback_on_error: true },
+        ],
+        log: () => {},
+      });
+      const response = await router.route({
+        model: "fast",
+        messages: [{ role: "user", content: "Q" }],
+        _continuation_call_chain: "caller,claude-browser",
+        _client_request_id: "req-generic",
+      });
+      assert.equal(response.status, 200);
+      assert.equal(observed.chain, "caller,claude-browser");
+      assert.equal(observed.legacy, undefined);
+      assert.equal(observed.body._continuation_call_chain, undefined);
+      assert.equal(observed.body._client_request_id, undefined);
+    }
+  );
+});
+
+test("strict tier never invokes a fallback when the required tier is absent or exhausted", async () => {
+  const calls = [];
+  const map = [
+    { id: "paid", model: "paid-fixture", tier: "fallback", url: "https://example.invalid" },
+  ];
+  const router = createRouter({
+    map,
+    log: () => {},
+    invokeNode: async ({ node }) => {
+      calls.push(node.id);
+      return new Response(JSON.stringify({ choices: [{ message: { content: "fixture" } }] }), {
+        status: 200,
+      });
+    },
   });
+  const payload = { model: "free-fixture", messages: [{ role: "user", content: "fixture" }] };
+  await assert.rejects(
+    router.route(payload, "free-only", { strictTier: true }),
+    /All magistral nodes exhausted or unavailable/
+  );
+  assert.deepEqual(calls, []);
+  router.addNode({
+    id: "free",
+    model: "free-fixture",
+    tier: "free-only",
+    adapter: "fixture",
+    no_fallback_on_error: true,
+  });
+  router.registry.markExhausted("free", "fixture exhausted");
+  await assert.rejects(
+    router.route(payload, "free-only", { strictTier: true }),
+    /All magistral nodes exhausted or unavailable/
+  );
+  assert.deepEqual(calls, []);
+  router.registry.enable("free");
+  const res = await router.route(payload, "free-only", { strictTier: true });
+  assert.equal(res.status, 200);
+  assert.deepEqual(calls, ["free"]);
+});
+
+test("strict tier preserves a pinned provider error rather than calling a different tier", async () => {
+  const calls = [];
+  const router = createRouter({
+    map: [
+      {
+        id: "free",
+        model: "free-fixture",
+        tier: "free-only",
+        adapter: "fixture",
+        no_fallback_on_error: true,
+      },
+      { id: "paid", model: "paid-fixture", tier: "fallback", url: "https://example.invalid" },
+    ],
+    log: () => {},
+    invokeNode: async ({ node }) => {
+      calls.push(node.id);
+      return new Response(JSON.stringify({ error: { code: "daily_quota_exhausted" } }), {
+        status: 429,
+      });
+    },
+  });
+  const response = await router.route({ model: "free-fixture" }, "free-only", { strictTier: true });
+  assert.equal(response.status, 429);
+  assert.equal((await response.json()).error.code, "daily_quota_exhausted");
+  assert.deepEqual(calls, ["free"]);
+});
+
+test("host-owned accounting receipt replaces provisional fiat estimate", async () => {
+  let calls = 0;
+  const router = createRouter({
+    map: [
+      {
+        id: "governed",
+        tier: "free-only",
+        model: "fixture",
+        adapter: "fixture",
+        no_fallback_on_error: true,
+      },
+    ],
+    log: () => {},
+    invokeNode: async () => {
+      calls++;
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: "ok" } }],
+          usage: { prompt_tokens: 166, completion_tokens: 107, neurons: 4.8078 },
+          receipt_ref: "cop:event:fixture",
+        })
+      );
+    },
+  });
+  const receiptAccounting = ({ data }) => data.receipt_ref;
+  const response = await router.route({ model: "fixture" }, "free-only", {
+    strictTier: true,
+    receiptAccounting,
+  });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("X-COP-Accounting-Receipt"), "cop:event:fixture");
+  assert.equal(body._cop_provisional_cost_usd, undefined);
+  assert.equal(router.trafficLog.getEntries()[0].accountingStatus, "recorded_externally");
+  assert.equal(router.trafficLog.getEntries()[0].provisionalCostUsd, undefined);
+  const denied = await router.route({ model: "fixture" }, "free-only", {
+    strictTier: true,
+    receiptAccounting: () => null,
+  });
+  assert.equal(denied.status, 502);
+  assert.equal(calls, 2);
+  await assert.rejects(
+    router.route({ stream: true }, "free-only", { strictTier: true, receiptAccounting })
+  );
+  assert.equal(calls, 2);
 });

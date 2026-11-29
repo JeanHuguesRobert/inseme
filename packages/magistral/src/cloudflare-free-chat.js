@@ -1,0 +1,343 @@
+/**
+ * Cloudflare Workers Free native chat/function calling transport.
+ * Execute only inside an independently admitted host operation. The host
+ * owns work identity, disclosure, reservation, receipt and settlement.
+ * No generic API key export, model selection, fallback, or retries.
+ */
+export const CF_FREE_CHAT_MODEL = "@cf/zai-org/glm-4.7-flash";
+const API = "https://api.cloudflare.com/client/v4";
+const obj = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+const keys = (x, allowed) => obj(x) && Object.keys(x).every((k) => allowed.includes(k));
+const text = (v, max) => typeof v === "string" && v.trim().length > 0 && v.length <= max;
+const fail = (outcome, code, extra = {}) => ({ ok: false, outcome, code, ...extra });
+const usageOf = (u) =>
+  Object.fromEntries(
+    Object.entries(u ?? {}).filter(
+      ([k, v]) =>
+        ["prompt_tokens", "completion_tokens", "total_tokens", "neurons"].includes(k) &&
+        typeof v === "number" &&
+        Number.isFinite(v) &&
+        v >= 0
+    )
+  );
+
+/** Only the bounded, non-streaming native tool-choice contract needed by
+ * a mediator. All input originates from an approved host projection. */
+function validate(request) {
+  if (
+    !keys(request, ["messages", "tools", "tool_choice", "max_tokens"]) ||
+    request.tool_choice !== "auto" ||
+    !Number.isSafeInteger(request.max_tokens) ||
+    request.max_tokens < 1 ||
+    request.max_tokens > 1024 ||
+    !Array.isArray(request.messages) ||
+    request.messages.length < 1 ||
+    request.messages.length > 12 ||
+    !request.messages.every(
+      (m) =>
+        keys(m, ["role", "content"]) &&
+        ["system", "user", "assistant"].includes(m.role) &&
+        text(m.content, 12000)
+    ) ||
+    !Array.isArray(request.tools) ||
+    request.tools.length < 1 ||
+    request.tools.length > 8 ||
+    !request.tools.every(
+      (t) =>
+        keys(t, ["type", "function"]) &&
+        t.type === "function" &&
+        keys(t.function, ["name", "description", "parameters"]) &&
+        /^[a-zA-Z0-9_-]{1,64}$/.test(t.function.name || "") &&
+        text(t.function.description, 4000) &&
+        obj(t.function.parameters)
+    ) ||
+    new Set(request.tools.map((t) => t.function.name)).size !== request.tools.length
+  )
+    return false;
+  try {
+    return JSON.stringify(request).length <= 24000;
+  } catch {
+    return false;
+  }
+}
+
+export async function runCloudflareFreeChat({ vault, request, fetchImpl = fetch } = {}) {
+  if (!validate(request)) return fail("refused", "invalid_chat_request");
+  if (typeof vault?.withSecret !== "function" || typeof fetchImpl !== "function")
+    return fail("refused", "provider_unconfigured");
+  let attempted = false;
+  try {
+    return await vault.withSecret("jhn-vault:cloudflare_api_key", async (secret) => {
+      if (!text(secret, 4096)) return fail("refused", "credential_unavailable");
+      return vault.withSecret("jhn-vault:cloudflare_account_id", async (account) => {
+        if (typeof account !== "string" || !/^[a-f0-9]{32}$/i.test(account))
+          return fail("refused", "account_unconfigured");
+        const base = API + "/accounts/" + account;
+        const headers = { Authorization: "Bearer " + secret, Accept: "application/json" };
+        const get = async (path) => {
+          const res = await fetchImpl(base + path, {
+            method: "GET",
+            headers,
+            redirect: "error",
+            signal: AbortSignal.timeout(12000),
+          });
+          if (!res.ok) return { ok: false };
+          const b = await res.json().catch(() => null);
+          return { ok: b?.success === true, result: b?.result };
+        };
+        // Same live entitlement criterion as the existing Free embedding
+        // recipe: no successful complete account-level evidence, no POST.
+        const [token, subs, settings] = await Promise.all([
+          get("/tokens/verify"),
+          get("/subscriptions"),
+          get("/workers/account-settings"),
+        ]);
+        if (
+          !token.ok ||
+          token.result?.status !== "active" ||
+          !subs.ok ||
+          !Array.isArray(subs.result) ||
+          subs.result.length !== 0 ||
+          !settings.ok ||
+          !settings.result
+        )
+          return fail("refused", "free_plan_unverified");
+        attempted = true;
+        const res = await fetchImpl(base + "/ai/v1/chat/completions", {
+          method: "POST",
+          headers: { ...headers, "Content-Type": "application/json" },
+          redirect: "error",
+          signal: AbortSignal.timeout(30000),
+          body: JSON.stringify({
+            ...request,
+            model: CF_FREE_CHAT_MODEL,
+            temperature: 0,
+            stream: false,
+          }),
+        });
+        const body = await res.json().catch(() => null);
+        if (!res.ok) {
+          const codes = Array.isArray(body?.errors) ? body.errors.map((e) => e?.code) : [];
+          const retry = res.headers?.get("Retry-After");
+          const outcome =
+            res.status === 429
+              ? codes.includes(3036)
+                ? "daily_quota_exhausted"
+                : codes.includes(3040)
+                  ? "capacity_unavailable"
+                  : "rate_limited"
+              : res.status >= 500
+                ? "uncertain"
+                : "refused";
+          return fail(outcome, "provider_http_" + res.status, {
+            ...(/^\d{1,6}$/.test(retry || "")
+              ? { retry_after_seconds: Math.min(86400, Number(retry)) }
+              : {}),
+          });
+        }
+        const data = body?.choices ? body : body?.result;
+        const usage = usageOf(data?.usage);
+        // Do not invent usage, even when inference has returned successfully.
+        if (!Number.isFinite(usage.neurons) || !Number.isFinite(usage.total_tokens))
+          return fail("uncertain", "usage_unconfirmed", { usage });
+        const c = data?.choices?.[0],
+          m = c?.message;
+        if (
+          data?.choices?.length !== 1 ||
+          !obj(m) ||
+          !["stop", "tool_calls", "length"].includes(c.finish_reason)
+        )
+          return fail("invalid_provider_result", "invalid_choice", { usage });
+        const choice = { finish_reason: c.finish_reason, message: { role: "assistant" } };
+        if (typeof m.content === "string") choice.message.content = m.content;
+        else if (m.content === null) choice.message.content = null;
+        if (m.tool_calls !== undefined) {
+          if (
+            !Array.isArray(m.tool_calls) ||
+            m.tool_calls.length > 8 ||
+            !m.tool_calls.every(
+              (t) =>
+                t?.type === "function" &&
+                text(t.id, 200) &&
+                text(t.function?.name, 64) &&
+                text(t.function?.arguments, 40000)
+            )
+          )
+            return fail("invalid_provider_result", "invalid_tool_calls", { usage });
+          choice.message.tool_calls = m.tool_calls.map((t) => ({
+            id: t.id,
+            type: "function",
+            function: { name: t.function.name, arguments: t.function.arguments },
+          }));
+        }
+        // Provider result is untrusted data. Do not return arbitrary provider
+        // fields, credentials, account identifiers or hidden reasoning.
+        const projected = JSON.stringify(choice);
+        if (projected.length > 48000 || projected.includes(secret) || projected.includes(account))
+          return fail("invalid_provider_result", "unsafe_provider_result", { usage });
+        return {
+          ok: true,
+          provider: "cloudflare_workers_free",
+          model: CF_FREE_CHAT_MODEL,
+          free_plan_verified: true,
+          choice,
+          usage,
+        };
+      });
+    });
+  } catch {
+    return attempted
+      ? fail("uncertain", "provider_outcome_unknown")
+      : fail("provider_unavailable", "provider_preflight_unavailable");
+  }
+}
+
+export const CF_FREE_CHAT_TIER = "cloudflare-free";
+export const CF_FREE_CHAT_NODE = Object.freeze({
+  id: "cloudflare-free-glm",
+  model: CF_FREE_CHAT_MODEL,
+  tier: CF_FREE_CHAT_TIER,
+  adapter: "cloudflare_free_chat",
+  url: "https://api.cloudflare.com",
+  no_fallback_on_error: true,
+});
+const nodeMatches = (node) => Object.entries(CF_FREE_CHAT_NODE).every(([k, v]) => node?.[k] === v);
+const reply = (body, status) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+const knownOutcomes = new Set([
+  "daily_quota_exhausted",
+  "capacity_unavailable",
+  "rate_limited",
+  "uncertain",
+  "refused",
+  "provider_unavailable",
+  "invalid_provider_result",
+]);
+
+/** Adapter at Magistral's existing invokeNode port. The caller of the
+ * supplied operation is the trusted COP host, not an HTTP model client.
+ * It must return a durably recorded usage receipt before any successful
+ * proposal can escape this boundary. */
+export function createCloudflareFreeChatInvoker({ invokeAdmitted, otherwise } = {}) {
+  return async function invokeNode(input) {
+    if (input.node?.adapter !== "cloudflare_free_chat") {
+      if (typeof otherwise === "function") return otherwise(input);
+      return reply(fail("provider_unavailable", "provider_not_configured"), 503);
+    }
+    if (!nodeMatches(input.node) || typeof invokeAdmitted !== "function")
+      return reply(fail("refused", "free_route_unconfigured"), 403);
+    const { messages, tools, tool_choice, max_tokens } = input.payload || {};
+    const request = { messages, tools, tool_choice, max_tokens };
+    if (!validate(request) || input.payload?.stream === true)
+      return reply(fail("refused", "invalid_chat_request"), 400);
+    let result;
+    try {
+      result = await invokeAdmitted(request);
+    } catch {
+      return reply(fail("uncertain", "admitted_outcome_unknown"), 502);
+    }
+    if (result?.ok !== true) {
+      const outcome = knownOutcomes.has(result?.outcome) ? result.outcome : "provider_unavailable";
+      return reply(
+        {
+          ok: false,
+          outcome,
+          ...(Number.isSafeInteger(result?.retry_after_seconds) && result.retry_after_seconds >= 0
+            ? { retry_after_seconds: Math.min(86400, result.retry_after_seconds) }
+            : {}),
+        },
+        ["daily_quota_exhausted", "capacity_unavailable", "rate_limited"].includes(outcome)
+          ? 429
+          : outcome === "uncertain"
+            ? 502
+            : outcome === "refused"
+              ? 403
+              : 503
+      );
+    }
+    // This is an attestation from a trusted injected host operation, never a
+    // field accepted from the external model or the Cloudflare response.
+    if (
+      result.provider !== "cloudflare_workers_free" ||
+      result.model !== CF_FREE_CHAT_MODEL ||
+      result.free_plan_verified !== true ||
+      !text(result.receipt_ref, 300) ||
+      !Number.isFinite(result.usage?.neurons) ||
+      result.usage.neurons < 0 ||
+      !obj(result.choice)
+    )
+      return reply(fail("uncertain", "admitted_receipt_unconfirmed"), 502);
+    return reply(
+      {
+        model: CF_FREE_CHAT_MODEL,
+        choices: [result.choice],
+        usage: usageOf(result.usage),
+        _cloudflare_receipt_ref: result.receipt_ref,
+      },
+      200
+    );
+  };
+}
+
+/** Host-side Judgment port. No general fallback, even when the node is
+ * missing, disabled or misconfigured. Reuse the existing router and its
+ * registry; do not introduce a second selection or quota mechanism. */
+export function createCloudflareFreeJudgmentPort(router) {
+  if (typeof router?.route !== "function" || typeof router?.getMap !== "function")
+    throw TypeError("magistral_router_required");
+  return async (request) => {
+    if (!validate(request)) return fail("refused", "invalid_chat_request");
+    const nodes = router.getMap().filter((n) => n.tier === CF_FREE_CHAT_TIER);
+    if (nodes.length !== 1 || !nodeMatches(nodes[0]))
+      return fail("provider_unavailable", "free_route_unconfigured");
+    let response;
+    try {
+      response = await router.route(
+        { ...request, model: CF_FREE_CHAT_MODEL, stream: false },
+        CF_FREE_CHAT_TIER,
+        {
+          strictTier: true,
+          receiptAccounting: ({ node, data }) =>
+            nodeMatches(node) && data?.model === CF_FREE_CHAT_MODEL
+              ? data._cloudflare_receipt_ref
+              : null,
+        }
+      );
+    } catch {
+      return fail("provider_unavailable", "free_route_unavailable");
+    }
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+      const outcome = knownOutcomes.has(body?.outcome)
+        ? body.outcome
+        : response.status >= 500
+          ? "uncertain"
+          : "refused";
+      return fail(
+        outcome,
+        "magistral_http_" + response.status,
+        Number.isSafeInteger(body?.retry_after_seconds) && body.retry_after_seconds >= 0
+          ? { retry_after_seconds: Math.min(86400, body.retry_after_seconds) }
+          : {}
+      );
+    }
+    if (
+      body?.model !== CF_FREE_CHAT_MODEL ||
+      body.choices?.length !== 1 ||
+      !Number.isFinite(body.usage?.neurons) ||
+      body.usage.neurons < 0 ||
+      !text(body._cloudflare_receipt_ref, 300) ||
+      response.headers.get("X-COP-Accounting-Receipt") !== body._cloudflare_receipt_ref
+    )
+      return fail("uncertain", "admitted_receipt_unconfirmed");
+    return {
+      ok: true,
+      choice: body.choices[0],
+      usage: usageOf(body.usage),
+      receipt_ref: body._cloudflare_receipt_ref,
+    };
+  };
+}

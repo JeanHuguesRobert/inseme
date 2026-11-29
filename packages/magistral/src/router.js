@@ -334,14 +334,33 @@ export function createRouter({
    * @param {string} tier - The desired tier ('fast', 'strong', etc.).
    * @returns {Promise<Response>}
    */
-  async function route(payload, tier = "fast") {
+  async function route(
+    payload,
+    tier = "fast",
+    { strictTier = false, receiptAccounting = null } = {}
+  ) {
+    if (
+      receiptAccounting !== null &&
+      (typeof receiptAccounting !== "function" ||
+        !strictTier ||
+        !invokeNode ||
+        payload.stream === true)
+    )
+      throw new Error("Receipt accounting requires a strict, non-streaming host adapter route.");
+    // Host policy may require a tier even if its nodes are absent or exhausted.
+    // Apply that restriction before planning; never silently broaden the map.
+    // Ordinary routing retains its existing fallback behavior.
+    const eligibleMap = strictTier
+      ? (Array.isArray(map) ? map : []).filter((n) => normalizeTier(n.tier) === normalizeTier(tier))
+      : map;
     // A designated non-fallback provider is a pinned execution target.
     // Even when disabled/exhausted, never silently replace its possibly
     // in-flight continuation with another model.
-    const pinned = (Array.isArray(map) ? map : []).filter(n =>
-      n.no_fallback_on_error === true && (n.tier === tier || n.model === payload.model));
-    const planned = buildRoutingSequence(map, tier, registry);
-    const sequence = pinned.length ? planned.filter(n => pinned.includes(n)) : planned;
+    const pinned = (Array.isArray(eligibleMap) ? eligibleMap : []).filter(
+      (n) => n.no_fallback_on_error === true && (n.tier === tier || n.model === payload.model)
+    );
+    const planned = buildRoutingSequence(eligibleMap, tier, registry);
+    const sequence = pinned.length ? planned.filter((n) => pinned.includes(n)) : planned;
     const reqId = `req_${Date.now().toString(36)}`;
 
     if (sequence.length === 0) {
@@ -358,13 +377,19 @@ export function createRouter({
       // Preserve client retry identity for durable CPS-backed providers.
       // The provider enforces idempotent assignment using this reference.
       const clientId = payload._client_request_id;
-      if (node.no_fallback_on_error === true &&
-          typeof clientId === "string" && /^[a-zA-Z0-9_.:-]{1,128}$/.test(clientId)) {
+      if (
+        node.no_fallback_on_error === true &&
+        typeof clientId === "string" &&
+        /^[a-zA-Z0-9_.:-]{1,128}$/.test(clientId)
+      ) {
         headers["X-Client-Request-Id"] = clientId;
       }
       const callChain = payload._continuation_call_chain || payload._cogentia_call_chain;
-      if (node.no_fallback_on_error === true &&
-          typeof callChain === "string" && /^[a-zA-Z0-9_,.:/-]{1,256}$/.test(callChain)) {
+      if (
+        node.no_fallback_on_error === true &&
+        typeof callChain === "string" &&
+        /^[a-zA-Z0-9_,.:/-]{1,256}$/.test(callChain)
+      ) {
         headers["X-Continuation-Call-Chain"] = callChain;
         // Preserve the pre-existing Cogentia integration during adoption.
         if (payload._cogentia_call_chain === callChain)
@@ -453,6 +478,39 @@ export function createRouter({
           // Capture preview (first 200 chars of content)
           const content = data.choices?.[0]?.message?.content || "";
           logEntry.preview = content.slice(0, 200);
+
+          // The trusted caller can require an already-recorded COP receipt.
+          // Do not fabricate a second provisional fiat spending entry.
+          if (receiptAccounting) {
+            let receipt;
+            try {
+              receipt = await receiptAccounting({ node, data });
+            } catch {}
+            if (
+              typeof receipt !== "string" ||
+              !/^cop:event:[a-zA-Z0-9_.:-]{1,256}$/.test(receipt)
+            ) {
+              logEntry.accountingStatus = "receipt_unconfirmed";
+              trafficLog.append(logEntry);
+              return new Response(
+                JSON.stringify({
+                  ok: false,
+                  outcome: "uncertain",
+                  code: "accounting_receipt_unconfirmed",
+                }),
+                {
+                  status: 502,
+                  headers: { "Content-Type": "application/json" },
+                }
+              );
+            }
+            logEntry.accountingStatus = "recorded_externally";
+            logEntry.accountingReceiptRef = receipt;
+            trafficLog.append(logEntry);
+            const resHeaders = new Headers(res.headers);
+            resHeaders.set("X-COP-Accounting-Receipt", receipt);
+            return new Response(JSON.stringify(data), { status: res.status, headers: resHeaders });
+          }
 
           // Strict Cognitive Packet Accounting Trace
           const providerName =
@@ -668,9 +726,16 @@ export function createRouter({
         // transport outcome is not proof of failure: never silently send the
         // same work to another provider.
         if (node.no_fallback_on_error === true) {
-          return new Response(JSON.stringify({error:{type:"server_error",
-            code:"provider_outcome_unknown",message:"Provider outcome unknown; reconcile before retry"}}),
-            {status:502,headers:{"Content-Type":"application/json"}});
+          return new Response(
+            JSON.stringify({
+              error: {
+                type: "server_error",
+                code: "provider_outcome_unknown",
+                message: "Provider outcome unknown; reconcile before retry",
+              },
+            }),
+            { status: 502, headers: { "Content-Type": "application/json" } }
+          );
         }
       }
     }
