@@ -1,3 +1,4 @@
+import { parseNativeBudgetDimension, nativeWindowOpen } from "./native-budget-dimension.js";
 /**
  * Reference execution-budget reservation ledger.
  *
@@ -17,6 +18,12 @@ const DIMENSIONS = Object.freeze([
   "max_external_effects",
 ]);
 
+const knownDimension = (d) => DIMENSIONS.includes(d) || Boolean(parseNativeBudgetDimension(d));
+const nativeActive = (limits) =>
+  activeHardDimensions(limits).some((d) => parseNativeBudgetDimension(d));
+const sameVector = (a, b) =>
+  Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]);
+
 function normalizeForecasts(value = []) {
   if (!Array.isArray(value)) throw new TypeError("forecasts must be an array");
   return structuredClone(value);
@@ -29,7 +36,12 @@ function requireText(value, name) {
 
 export function activeHardDimensions(limits) {
   if (!limits || typeof limits !== "object" || Array.isArray(limits)) return [];
-  return DIMENSIONS.filter((dimension) => Object.hasOwn(limits, dimension));
+  return [
+    ...DIMENSIONS.filter((dimension) => Object.hasOwn(limits, dimension)),
+    ...Object.keys(limits)
+      .filter((d) => parseNativeBudgetDimension(d))
+      .sort(),
+  ];
 }
 
 function denseZero() {
@@ -65,15 +77,15 @@ function normalizeGrantLimits(value, name) {
     throw new TypeError(`${name} is required`);
   }
   for (const key of Object.keys(value)) {
-    if (!DIMENSIONS.includes(key)) {
+    if (!knownDimension(key)) {
       throw new TypeError(`${name}.${key} is not a known execution-budget dimension`);
     }
   }
   const out = {};
-  for (const dimension of DIMENSIONS) {
+  for (const dimension of activeHardDimensions(value)) {
     if (!Object.hasOwn(value, dimension)) continue;
     const amount = value[dimension];
-    if (!Number.isInteger(amount) || amount < 0) {
+    if (!Number.isSafeInteger(amount) || amount < 0) {
       throw new TypeError(`${name}.${dimension} must be a non-negative integer`);
     }
     out[dimension] = amount;
@@ -103,7 +115,7 @@ function normalizeExactVector(value, name, template) {
     };
   }
   for (const key of Object.keys(value)) {
-    if (!DIMENSIONS.includes(key)) {
+    if (!knownDimension(key)) {
       return {
         ok: false,
         error: "unknown_hard_dimension",
@@ -131,7 +143,7 @@ function normalizeExactVector(value, name, template) {
       };
     }
     const amount = value[dimension];
-    if (!Number.isInteger(amount) || amount < 0) {
+    if (!Number.isSafeInteger(amount) || amount < 0) {
       return {
         ok: false,
         error: "invalid_hard_dimension",
@@ -165,7 +177,7 @@ function rejectedVector(parsed, snapshot) {
  * Create one budget ledger. Calls are synchronous so reserve is atomic within
  * this reference process; a persistent adapter must preserve that invariant.
  */
-export function createMemoryExecutionBudgetLedger({ budget_id, limits } = {}) {
+export function createMemoryExecutionBudgetLedger({ budget_id, limits, now = Date.now } = {}) {
   requireText(budget_id, "budget_id");
   const maximum = normalizeGrantLimits(limits, "limits");
   const active = activeHardDimensions(maximum);
@@ -194,6 +206,8 @@ export function createMemoryExecutionBudgetLedger({ budget_id, limits } = {}) {
       const requested = parsed.vector;
       const existingId = idempotency.get(idempotency_key);
       if (existingId) {
+        if (nativeActive(maximum) && !sameVector(reservations.get(existingId).demand, requested))
+          return { ok: false, error: "native_reservation_retry_mismatch", snapshot: snapshot() };
         return {
           ok: true,
           duplicate: true,
@@ -205,6 +219,8 @@ export function createMemoryExecutionBudgetLedger({ budget_id, limits } = {}) {
         return { ok: false, error: "budget_version_conflict", snapshot: snapshot() };
       }
 
+      if (active.some((d) => !nativeWindowOpen(d, now())))
+        return { ok: false, error: "native_budget_window_closed", snapshot: snapshot() };
       const next = add(add(reserved, settled, active), requested, active);
       const exceeded = exceeds(next, maximum, active);
       if (exceeded) {
@@ -357,7 +373,9 @@ function projectEventLedger({ budget_id, limits, events, require_authority_grant
     }
     const reservation = reservations.get(payload.reservation_id);
     if (!reservation || reservation.status !== "reserved") continue;
-    if (event.event_type === "ExecutionBudgetSettlement") {
+    if (event.event_type === "ExecutionBudgetUsageUnknown") {
+      reservation.usage_unknown = payload.evidence_ref;
+    } else if (event.event_type === "ExecutionBudgetSettlement") {
       const usage = readActive(payload.usage, effectiveLimits, "settlement.usage");
       reservation.status = "settled";
       reservation.settled = usage;
@@ -470,6 +488,7 @@ export function createEventSourcedExecutionBudgetLedger({
   limits,
   event_context = {},
   require_authority_grant = false,
+  now = Date.now,
 } = {}) {
   requireText(budget_id, "budget_id");
   const fallbackLimits = limits ? normalizeGrantLimits(limits, "limits") : denseZero();
@@ -487,8 +506,8 @@ export function createEventSourcedExecutionBudgetLedger({
     if (cached && version === cachedVersion) return cached;
     const projection = store.budgetProjection?.(topic);
     if (projection && projection.snapshot.version === version) {
-      cached=projection;
-      cachedVersion=version;
+      cached = projection;
+      cachedVersion = version;
       return projection;
     }
     const state = projectEventLedger({
@@ -498,7 +517,7 @@ export function createEventSourcedExecutionBudgetLedger({
       require_authority_grant,
     });
     if (typeof store.topicCommitment === "function") {
-      if (state.snapshot.has_grant) store.seedBudgetProjection?.(topic,state);
+      if (state.snapshot.has_grant) store.seedBudgetProjection?.(topic, state);
       cached = store.budgetProjection?.(topic) || state;
       cachedVersion = state.snapshot.version;
     }
@@ -507,28 +526,45 @@ export function createEventSourcedExecutionBudgetLedger({
 
   function applyLocal(event) {
     if (!cached || cachedVersion !== event.topic.seq - 1) return;
-    const snap=cached.snapshot, active=activeHardDimensions(snap.limits);
-    const payload=event.payload;
+    const snap = cached.snapshot,
+      active = activeHardDimensions(snap.limits);
+    const payload = event.payload;
     if (event.event_type === "ExecutionBudgetReservation") {
-      const reservation=structuredClone(payload.reservation);
-      cached.reservations.set(reservation.reservation_id,reservation);
-      snap.reserved=add(snap.reserved,reservation.demand,active);
-    } else if (event.event_type === "ExecutionBudgetSettlement" || event.event_type === "ExecutionBudgetRelease") {
-      const reservation=cached.reservations.get(payload.reservation_id);
-      if (!reservation || reservation.status!=="reserved") {cached=null;return;}
-      snap.reserved=subtract(snap.reserved,reservation.demand,active);
+      const reservation = structuredClone(payload.reservation);
+      cached.reservations.set(reservation.reservation_id, reservation);
+      snap.reserved = add(snap.reserved, reservation.demand, active);
+    } else if (event.event_type === "ExecutionBudgetUsageUnknown") {
+      const reservation = cached.reservations.get(payload.reservation_id);
+      if (!reservation || reservation.status !== "reserved") {
+        cached = null;
+        return;
+      }
+      reservation.usage_unknown = payload.evidence_ref;
+    } else if (
+      event.event_type === "ExecutionBudgetSettlement" ||
+      event.event_type === "ExecutionBudgetRelease"
+    ) {
+      const reservation = cached.reservations.get(payload.reservation_id);
+      if (!reservation || reservation.status !== "reserved") {
+        cached = null;
+        return;
+      }
+      snap.reserved = subtract(snap.reserved, reservation.demand, active);
       if (event.event_type === "ExecutionBudgetSettlement") {
-        reservation.status="settled";
-        reservation.settled=structuredClone(payload.usage);
-        snap.settled=add(snap.settled,payload.usage,active);
-      } else reservation.status="released";
-    } else {cached=null;return;}
-    snap.version=event.topic.seq;
-    snap.available=subtract(snap.limits,add(snap.reserved,snap.settled,active),active);
-    cachedVersion=snap.version;
+        reservation.status = "settled";
+        reservation.settled = structuredClone(payload.usage);
+        snap.settled = add(snap.settled, payload.usage, active);
+      } else reservation.status = "released";
+    } else {
+      cached = null;
+      return;
+    }
+    snap.version = event.topic.seq;
+    snap.available = subtract(snap.limits, add(snap.reserved, snap.settled, active), active);
+    cachedVersion = snap.version;
   }
   function append(event_type, expected_version, idempotency_key, payload) {
-    const result=store.append({
+    const result = store.append({
       ...event_context,
       event_type,
       topic: { id: topic, seq: expected_version + 1 },
@@ -538,9 +574,10 @@ export function createEventSourcedExecutionBudgetLedger({
       payload: { budget_id, ...payload },
     });
     if (result.ok && !result.duplicate && result.event) {
-      const persisted=store.budgetProjection?.(topic);
-      if (persisted && persisted.snapshot.version===result.event.topic.seq) {
-        cached=persisted;cachedVersion=persisted.snapshot.version;
+      const persisted = store.budgetProjection?.(topic);
+      if (persisted && persisted.snapshot.version === result.event.topic.seq) {
+        cached = persisted;
+        cachedVersion = persisted.snapshot.version;
       } else applyLocal(result.event);
     }
     return result;
@@ -562,6 +599,12 @@ export function createEventSourcedExecutionBudgetLedger({
       const requested = parsed.vector;
       const existing = state.reservations.get(`reservation:${budget_id}:${idempotency_key}`);
       if (existing) {
+        if (nativeActive(state.snapshot.limits) && !sameVector(existing.demand, requested))
+          return {
+            ok: false,
+            error: "native_reservation_retry_mismatch",
+            snapshot: state.snapshot,
+          };
         return {
           ok: true,
           duplicate: true,
@@ -573,6 +616,8 @@ export function createEventSourcedExecutionBudgetLedger({
         return conflict(state.snapshot);
       }
       const active = activeHardDimensions(state.snapshot.limits);
+      if (active.some((d) => !nativeWindowOpen(d, now())))
+        return { ok: false, error: "native_budget_window_closed", snapshot: state.snapshot };
       const next = add(
         add(state.snapshot.reserved, state.snapshot.settled, active),
         requested,
@@ -620,7 +665,11 @@ export function createEventSourcedExecutionBudgetLedger({
       if (!parsed.ok) return rejectedVector(parsed, state.snapshot);
       const observed = parsed.vector;
       const active = activeHardDimensions(state.snapshot.limits);
-      const prior = store.eventByIdempotency?.(appendKey) ?? (store.eventByIdempotency ? null : listTopicEvents(store, topic).find(event => event.idempotency_key === appendKey));
+      const prior =
+        store.eventByIdempotency?.(appendKey) ??
+        (store.eventByIdempotency
+          ? null
+          : listTopicEvents(store, topic).find((event) => event.idempotency_key === appendKey));
       if (prior) {
         const priorUsage = readActive(
           prior.payload.usage,
@@ -628,6 +677,11 @@ export function createEventSourcedExecutionBudgetLedger({
           "settlement.usage"
         );
         const demand = readActive(reservation.demand, state.snapshot.limits, "reservation.demand");
+        if (
+          nativeActive(demand) &&
+          (prior.payload.reservation_id !== reservation_id || !sameVector(priorUsage, observed))
+        )
+          return { ok: false, error: "native_settlement_retry_mismatch", snapshot: state.snapshot };
         return {
           ok: true,
           duplicate: true,
@@ -652,6 +706,15 @@ export function createEventSourcedExecutionBudgetLedger({
           snapshot: state.snapshot,
         };
       }
+      if (
+        reservation.usage_unknown &&
+        (typeof evidence?.evidence_ref !== "string" || !evidence.evidence_ref)
+      )
+        return {
+          ok: false,
+          error: "native_reconciliation_evidence_required",
+          snapshot: state.snapshot,
+        };
       const result = append("ExecutionBudgetSettlement", expected_version, appendKey, {
         reservation_id,
         usage: observed,
@@ -673,6 +736,27 @@ export function createEventSourcedExecutionBudgetLedger({
       };
     },
 
+    markUsageUnknown({ reservation_id, expected_version, evidence_ref } = {}) {
+      requireText(evidence_ref, "evidence_ref");
+      const state = current(),
+        r = state.reservations.get(reservation_id);
+      if (!r || r.status !== "reserved" || !nativeActive(r.demand))
+        return { ok: false, error: "native_reservation_not_active", snapshot: state.snapshot };
+      if (r.usage_unknown)
+        return r.usage_unknown === evidence_ref
+          ? { ok: true, duplicate: true, snapshot: state.snapshot }
+          : { ok: false, error: "native_unknown_retry_mismatch", snapshot: state.snapshot };
+      if (expected_version !== state.snapshot.version) return conflict(state.snapshot);
+      const result = append(
+        "ExecutionBudgetUsageUnknown",
+        expected_version,
+        "execution-budget:unknown:" + budget_id + ":" + reservation_id,
+        { reservation_id, evidence_ref }
+      );
+      if (!result.ok) return conflict(current().snapshot);
+      return { ok: true, duplicate: !!result.duplicate, snapshot: current().snapshot };
+    },
+
     release({ reservation_id, expected_version, idempotency_key } = {}) {
       requireText(reservation_id, "reservation_id");
       const key = idempotency_key || `release:${reservation_id}`;
@@ -681,7 +765,11 @@ export function createEventSourcedExecutionBudgetLedger({
       const reservation = state.reservations.get(reservation_id);
       if (!reservation)
         return { ok: false, error: "unknown_reservation", snapshot: state.snapshot };
-      if (store.eventByIdempotency ? store.eventByIdempotency(appendKey) : listTopicEvents(store, topic).some((event) => event.idempotency_key === appendKey)) {
+      if (
+        store.eventByIdempotency
+          ? store.eventByIdempotency(appendKey)
+          : listTopicEvents(store, topic).some((event) => event.idempotency_key === appendKey)
+      ) {
         return {
           ok: true,
           duplicate: true,
@@ -695,6 +783,12 @@ export function createEventSourcedExecutionBudgetLedger({
       if (!Number.isInteger(expected_version) || expected_version !== state.snapshot.version) {
         return conflict(state.snapshot);
       }
+      if (reservation.usage_unknown)
+        return {
+          ok: false,
+          error: "native_usage_requires_reconciliation",
+          snapshot: state.snapshot,
+        };
       const result = append("ExecutionBudgetRelease", expected_version, appendKey, {
         reservation_id,
       });

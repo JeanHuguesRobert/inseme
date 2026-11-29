@@ -14,6 +14,56 @@ import {
   appendPacketSpending,
 } from "@inseme/cop-kernel/accounting/packetAccounting";
 
+import { normalizeResourceAssessment } from "@inseme/cop-core/src/resource-assessment.js";
+
+function isCloudflareNode(node) {
+  try {
+    const url = new URL(node.url);
+    return url.protocol === "https:" && url.hostname === "api.cloudflare.com";
+  } catch {
+    return false;
+  }
+}
+
+// Preserve provider-observed units separately from provisional fiat valuation.
+// Missing, invalid or unrepresentable observations never mean zero.
+export function assessCloudflareUsage(usage) {
+  const base = { resource_type: "compute/cloudflare_neurons", method: "workers_ai_response_usage" };
+  const n = usage?.neurons;
+  if (typeof n === "number" && Number.isFinite(n) && n >= 0) {
+    const m = String(n).match(/^(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i);
+    if (m) {
+      const fraction = m[2] || "";
+      const scale = fraction.length - Number(m[3] || 0);
+      if (scale <= 18 && scale >= -308) {
+        const coefficient = BigInt(m[1] + fraction) * (scale < 0 ? 10n ** BigInt(-scale) : 1n);
+        return normalizeResourceAssessment({
+          ...base,
+          status: "measured",
+          quantity: {
+            coefficient: coefficient.toString(),
+            scale: Math.max(0, scale),
+            unit: "neurons",
+          },
+        });
+      }
+    }
+  }
+  return normalizeResourceAssessment({
+    ...base,
+    status: "not_estimated",
+    reason: "provider_neurons_missing_invalid_or_unrepresentable",
+  });
+}
+
+function recordCloudflareUsage(entry, usage) {
+  const next = assessCloudflareUsage(usage);
+  if (
+    next.status === "measured" ||
+    !entry.resource_assessments?.some((a) => a.status === "measured")
+  )
+    entry.resource_assessments = [next];
+}
 export const MAGISTRAL_PROTOCOL = "MAGISTRAL-v1";
 export const DEFAULT_EXHAUSTION_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -433,6 +483,8 @@ export function createRouter({
         error: null,
       };
 
+      if (isCloudflareNode(node)) recordCloudflareUsage(logEntry);
+
       try {
         const res = invokeNode
           ? await invokeNode({ node, payload: nodePayload, headers })
@@ -475,6 +527,10 @@ export function createRouter({
             logEntry.promptTokens = data.usage.prompt_tokens;
             logEntry.completionTokens = data.usage.completion_tokens;
           }
+          if (isCloudflareNode(node)) {
+            recordCloudflareUsage(logEntry, data.usage);
+            data._cop_resource_assessments = logEntry.resource_assessments;
+          }
           // Capture preview (first 200 chars of content)
           const content = data.choices?.[0]?.message?.content || "";
           logEntry.preview = content.slice(0, 200);
@@ -513,8 +569,9 @@ export function createRouter({
           }
 
           // Strict Cognitive Packet Accounting Trace
-          const providerName =
-            node.adapter === "acp_stdio"
+          const providerName = isCloudflareNode(node)
+            ? "cloudflare"
+            : node.adapter === "acp_stdio"
               ? "codex-acp"
               : node.url?.includes("openai.com")
                 ? "openai"
@@ -615,6 +672,8 @@ export function createRouter({
                   if (trimmed.startsWith("data: ") && trimmed !== "data: [DONE]") {
                     try {
                       const json = JSON.parse(trimmed.slice(6));
+                      if (isCloudflareNode(node) && json.usage)
+                        recordCloudflareUsage(logEntry, json.usage);
                       if (json.usage) {
                         logEntry.promptTokens = json.usage.prompt_tokens;
                         logEntry.completionTokens = json.usage.completion_tokens;
@@ -640,8 +699,9 @@ export function createRouter({
               logEntry.preview = previewBuffer.slice(0, 200);
 
               // Strict Cognitive Packet Accounting Trace for Stream
-              const providerName =
-                node.adapter === "acp_stdio"
+              const providerName = isCloudflareNode(node)
+                ? "cloudflare"
+                : node.adapter === "acp_stdio"
                   ? "codex-acp"
                   : node.url?.includes("openai.com")
                     ? "openai"

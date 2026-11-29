@@ -185,7 +185,10 @@ export async function runCloudflareFreeChat({ vault, request, fetchImpl = fetch 
         };
       });
     });
-  } catch {
+  } catch (error) {
+    if (error?.code === "COP_NATIVE_POOL_EXHAUSTED")
+      return fail("daily_quota_exhausted", "native_pool_exhausted");
+    if (error?.code === "COP_NATIVE_POOL_REFUSED") return fail("refused", "native_pool_refused");
     return attempted
       ? fail("uncertain", "provider_outcome_unknown")
       : fail("provider_unavailable", "provider_preflight_unavailable");
