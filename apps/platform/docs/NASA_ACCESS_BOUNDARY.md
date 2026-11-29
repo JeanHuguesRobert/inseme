@@ -163,3 +163,15 @@ No public or authenticated write operation has been deployed by this increment.
 The public dashboard remains a projection; the Principal's John workspace now also
 shows a bounded private Fracta2 observer. Authenticated write/action transport remains
 out of scope.
+
+## FBF CI observation projection (prepared)
+
+The existing Principal-only observer also reads the fixed loopback
+`GET /node/fbf` endpoint. Its allowlisted, bounded projection exposes the
+status of the Inseme and Operium CI observers, durable anomaly identifiers,
+review or historical correction states, and verified source links.
+An unavailable registry or a not-yet-observed scan is distinct from an empty
+anomaly list. Commissionment remains unknown until a canonical COP work
+binding is available. No raw CI logs, credentials, grants, mutation endpoint,
+or new delegate/public disclosure is introduced. This source change is not
+proof of production deployment.

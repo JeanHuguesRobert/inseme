@@ -17,6 +17,128 @@ function Metric({ label, value }) {
   );
 }
 
+const FBF_STATES = {
+  needs_review: "À qualifier",
+  recurrence_needs_review: "Récidive — à qualifier",
+  historically_corrected: "Correction historique vérifiée",
+};
+
+function NasaFbfPanel({ view }) {
+  return (
+    <section id="fbf" className="mt-8 scroll-mt-32 space-y-4" aria-label="Fix Bugs First">
+      <h2 className="text-2xl font-semibold">Fix Bugs First — Anomalies CI</h2>
+      {!view ? (
+        <p role="status" className="rounded-xl border border-amber-700/50 p-5 text-amber-200">
+          Registre FBF indisponible ou non déployé. Aucun état de santé ne peut en être déduit.
+        </p>
+      ) : (
+        <article className="rounded-xl border border-slate-700 bg-slate-900/60 p-5">
+          <p className="text-sm text-slate-400">
+            Journal COP local d’ONA · {view.generated_at || "date inconnue"}
+          </p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-4">
+            <Metric label="Anomalies enregistrées" value={view.total} />
+            <Metric label="À qualifier" value={view.needs_review} />
+            <Metric label="Correction vérifiée" value={view.corrected} />
+            <Metric label="Commissionnement (non raccordé)" value={view.commissioned} />
+          </div>
+          <h3 className="mt-6 font-semibold">Observateurs</h3>
+          <div className="divide-y divide-slate-800">
+            {view.scans.map((scan) => {
+              const job = view.jobs.find(
+                (j) => j.job_id === "fbf:ci:" + scan.repository.split("/").at(-1)
+              );
+              return (
+                <div className="py-3 text-sm" key={scan.repository}>
+                  <p className="font-medium">{scan.repository}</p>
+                  <p className="text-slate-400">
+                    {scan.status === "not_observed"
+                      ? "Aucune observation durable"
+                      : scan.status === "incomplete"
+                        ? "Observation incomplète"
+                        : `${scan.verified_count} / ${scan.run_count} exécutions vérifiées · ${scan.pending_count} en cours`}
+                    {" · "}
+                    {job?.enabled === true
+                      ? "Activé"
+                      : job?.enabled === false
+                        ? "Désactivé"
+                        : "État inconnu"}
+                    {" · "}
+                    {job?.last_ok === true
+                      ? "Dernier cycle réussi"
+                      : job?.last_ok === false
+                        ? "Dernier cycle en échec"
+                        : "Aucun cycle vérifié"}
+                  </p>
+                  <p className="text-xs text-slate-400">
+                    Dernier cycle : {job?.last_run_at || "—"} · Prochain : {job?.next_run_at || "—"}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+          <h3 className="mt-6 font-semibold">
+            Registre durable ({view.anomalies.length} affichées / {view.total ?? "?"})
+          </h3>
+          {view.anomalies.length === 0 ? (
+            <p className="mt-2 text-sm text-slate-400">
+              Aucune anomalie enregistrée dans ce registre. Périmètre : CI Inseme et Operium.
+            </p>
+          ) : (
+            <div className="mt-2 divide-y divide-slate-800">
+              {view.anomalies.map((a) => (
+                <div key={a.id} className="py-3 text-sm">
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <span className="font-medium break-all">{a.code}</span>
+                    <span
+                      className={
+                        a.state === "historically_corrected" ? "text-emerald-300" : "text-amber-300"
+                      }
+                    >
+                      {FBF_STATES[a.state]}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-slate-400">
+                    {a.repository} · {a.occurrences} exécution(s) distincte(s) · dernière preuve{" "}
+                    {a.last_evidence_at || "—"}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-3 text-emerald-300">
+                    <a
+                      className="underline"
+                      href={`https://github.com/${a.repository}/actions/runs/${a.run_id}`}
+                    >
+                      CI observée
+                    </a>
+                    {a.packet ? (
+                      <a className="underline" href={a.packet}>
+                        Paquet cognitif
+                      </a>
+                    ) : (
+                      <span className="text-slate-400">Paquet non identifié</span>
+                    )}
+                    {a.verification_run ? (
+                      <a
+                        className="underline"
+                        href={`https://github.com/${a.repository}/actions/runs/${a.verification_run}`}
+                      >
+                        Preuve de correction
+                      </a>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="mt-4 text-xs text-slate-400">
+            Observation en lecture seule. Une disparition de la fenêtre CI ne clôt pas une anomalie.
+            Le commissionnement reste distinct.
+          </p>
+        </article>
+      )}
+    </section>
+  );
+}
+
 export default function NasaPage() {
   const { session, loading } = useSupabase();
   const { hash, search } = useLocation();
@@ -56,6 +178,7 @@ export default function NasaPage() {
     ...(accessClass === "principal"
       ? [
           ...(control?.observer ? [["infrastructure", "Infrastructure"]] : []),
+          ["fbf", "FBF — Anomalies"],
           ["commissioned-work", "Travaux COP"],
           ...(control?.cockpit ? [["continuations", "Continuations"]] : []),
         ]
@@ -380,6 +503,8 @@ export default function NasaPage() {
             </p>
           </section>
         ) : null}
+
+        {accessClass === "principal" ? <NasaFbfPanel view={control?.observer?.view?.fbf} /> : null}
 
         {accessClass === "principal" && session?.access_token ? (
           <NasaWorkBrowser key={session.user?.id} token={session.access_token} />

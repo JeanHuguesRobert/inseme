@@ -6,37 +6,44 @@
 const LOCAL_OBSERVER = "http://127.0.0.1:8794";
 const timeoutMs = 7000; // Fleet observation can take several seconds across the mesh.
 
-const bounded = (value, max = 160) =>
-  typeof value === "string" ? value.slice(0, max) : null;
-const count = (value) => Number.isSafeInteger(value) && value >= 0 ? value : null;
-const flag = (value) => typeof value === "boolean" ? value : null;
+const bounded = (value, max = 160) => (typeof value === "string" ? value.slice(0, max) : null);
+const count = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : null);
+const flag = (value) => (typeof value === "boolean" ? value : null);
 
 /**
  * A discovered peer is a time-bounded local observation, never a route grant.
  * Keep all network addresses and private attractor metadata server-side.
  */
 export function projectNasaNeighbors(peers, node, fleet, now = new Date()) {
-  if (!node || !peers || peers.schema !== "operium.node.peers.v1" ||
-      peers.node_id !== node.node_id) return null;
+  if (!node || !peers || peers.schema !== "operium.node.peers.v1" || peers.node_id !== node.node_id)
+    return null;
   const nodeList = Array.isArray(peers.peers) ? peers.peers : [];
   const fleetList = Array.isArray(fleet?.nodes) ? fleet.nodes : [];
   const nowMs = now.getTime();
-  const neighbors = nodeList.slice(0, 32).map(p => {
+  const neighbors = nodeList.slice(0, 32).map((p) => {
     const lastSeenMs = Date.parse(String(p.last_seen || ""));
     const ttlSeconds = Number(p.ttl_seconds);
     const ageMs = nowMs - lastSeenMs;
-    const fresh = p.fresh === true && Number.isFinite(ageMs) && ageMs >= 0 &&
-      Number.isFinite(ttlSeconds) && ttlSeconds > 0 &&
+    const fresh =
+      p.fresh === true &&
+      Number.isFinite(ageMs) &&
+      ageMs >= 0 &&
+      Number.isFinite(ttlSeconds) &&
+      ttlSeconds > 0 &&
       ageMs <= ttlSeconds * 1000;
-    const pathObservation = fleetList.find(f => f.host === p.hostname) || null;
+    const pathObservation = fleetList.find((f) => f.host === p.hostname) || null;
     const capabilities = (Array.isArray(p.capabilities) ? p.capabilities : [])
-      .filter(v => typeof v === "string").slice(0, 16).map(v => bounded(v, 80));
+      .filter((v) => typeof v === "string")
+      .slice(0, 16)
+      .map((v) => bounded(v, 80));
     return {
       node_id: bounded(p.node_id, 120),
       hostname: bounded(p.hostname, 120),
       last_seen: bounded(p.last_seen, 40),
-      expires_at: Number.isFinite(lastSeenMs) && Number.isFinite(ttlSeconds) &&
-        ttlSeconds > 0 ? new Date(lastSeenMs + ttlSeconds * 1000).toISOString() : null,
+      expires_at:
+        Number.isFinite(lastSeenMs) && Number.isFinite(ttlSeconds) && ttlSeconds > 0
+          ? new Date(lastSeenMs + ttlSeconds * 1000).toISOString()
+          : null,
       fresh,
       claimed_status: bounded(p.status, 40),
       capabilities,
@@ -57,22 +64,26 @@ export function projectNasaNeighbors(peers, node, fleet, now = new Date()) {
     last_blackboard_sync_at: bounded(peers.last_blackboard_sync_at, 40),
     known_count: nodeList.length,
     displayed_count: neighbors.length,
-    fresh_count: neighbors.filter(n => n.fresh).length,
+    fresh_count: neighbors.filter((n) => n.fresh).length,
     nodes: neighbors,
   };
 }
 
 export function projectNasaComputeEvidence(soma, node) {
-  if (!node || !soma || soma.id !== node.node_id ||
-      soma.schema !== "soma.object.v0") return null;
+  if (!node || !soma || soma.id !== node.node_id || soma.schema !== "soma.object.v0") return null;
   const attrs = soma.attributes || {};
   function metric(key) {
     const a = attrs[key];
-    if (!a || a.source !== node.node_id || a.quality !== "measured" ||
-        typeof a.value !== "number" || !Number.isFinite(a.value) ||
-        a.value < 0) return null;
-    return { value: a.value, unit: bounded(a.unit, 20),
-      observed_at: bounded(a.observed_at, 40) };
+    if (
+      !a ||
+      a.source !== node.node_id ||
+      a.quality !== "measured" ||
+      typeof a.value !== "number" ||
+      !Number.isFinite(a.value) ||
+      a.value < 0
+    )
+      return null;
+    return { value: a.value, unit: bounded(a.unit, 20), observed_at: bounded(a.observed_at, 40) };
   }
   return {
     schema: "inseme.nasa.local_compute_evidence.v1",
@@ -90,84 +101,196 @@ export function projectNasaComputeEvidence(soma, node) {
   };
 }
 
-export function projectLocalNasaStatus(node, fleet, peers = null, soma = null, now = new Date()) {
+// Separate allowlisted projection: never expose raw logs, credentials or grants.
+export function projectNasaFbf(value) {
+  if (
+    value?.schema !== "operium.fbf-ci-view/v1" ||
+    !Array.isArray(value.anomalies) ||
+    !Array.isArray(value.scans) ||
+    !Array.isArray(value.jobs)
+  )
+    return null;
+  const repos = new Set(["JeanHuguesRobert/inseme", "JeanHuguesRobert/operium"]);
+  const codes = new Set([
+    "ONNX_CUDA_DOWNLOAD_404",
+    "workflow_failure_needs_diagnosis",
+    "semantic_ci_failure",
+    "receipt_unverified",
+    "workflow_non_success_needs_review",
+  ]);
+  const states = new Set(["needs_review", "historically_corrected", "recurrence_needs_review"]);
+  const iso = (x) =>
+    typeof x === "string" && Number.isFinite(Date.parse(x)) ? bounded(x, 40) : null;
+  const validId = (x) => Number.isSafeInteger(x) && x > 0;
+  const anomalies = value.anomalies
+    .slice(0, 50)
+    .filter(
+      (a) =>
+        a &&
+        repos.has(a.repository) &&
+        codes.has(a.code) &&
+        states.has(a.state) &&
+        typeof a.anomaly_id === "string" &&
+        /^[a-f0-9]{64}$/.test(a.anomaly_id) &&
+        validId(a.run_id)
+    )
+    .map((a) => ({
+      id: a.anomaly_id,
+      repository: a.repository,
+      code: a.code,
+      state: a.state,
+      run_id: a.run_id,
+      attempt: count(a.attempt),
+      occurrences: count(a.occurrences),
+      first_observed_at: iso(a.first_observed_at),
+      last_evidence_at: iso(a.last_evidence_at),
+      packet:
+        a.repository === "JeanHuguesRobert/inseme" &&
+        a.code === "ONNX_CUDA_DOWNLOAD_404" &&
+        a.packet === "https://github.com/JeanHuguesRobert/inseme/issues/199"
+          ? a.packet
+          : null,
+      verification_run: validId(a.verification_run) ? a.verification_run : null,
+    }));
+  return {
+    schema: "inseme.nasa.fbf.v1",
+    generated_at: iso(value.generated_at),
+    total: count(value.total),
+    needs_review: count(value.needs_review),
+    corrected: count(value.corrected),
+    commissioned: null,
+    anomalies,
+    jobs: value.jobs
+      .slice(0, 2)
+      .filter((j) => j && ["fbf:ci:inseme", "fbf:ci:operium"].includes(j.job_id))
+      .map((j) => ({
+        job_id: j.job_id,
+        enabled: flag(j.enabled),
+        last_ok: flag(j.last_ok),
+        last_run_at: iso(j.last_run_at),
+        next_run_at: iso(j.next_run_at),
+      })),
+    scans: value.scans
+      .slice(0, 2)
+      .filter(
+        (s) =>
+          s &&
+          repos.has(s.repository) &&
+          ["not_observed", "observed", "incomplete"].includes(s.status)
+      )
+      .map((s) => ({
+        repository: s.repository,
+        status: s.status,
+        changed_at: iso(s.changed_at),
+        run_count: count(s.run_count),
+        verified_count: count(s.verified_count),
+        pending_count: count(s.pending_count),
+      })),
+  };
+}
+
+export function projectLocalNasaStatus(
+  node,
+  fleet,
+  peers = null,
+  soma = null,
+  now = new Date(),
+  fbf = null
+) {
   return {
     schema: "inseme.nasa.fractanode_view.v1",
     observer: "fracta2-local-ona",
     generated_at: bounded(node?.generated_at || fleet?.generated_at, 40),
-    node: node ? {
-      node_id: bounded(node.node_id),
-      hostname: bounded(node.hostname),
-      ok: flag(node.ok),
-      health_score: count(node.health_score),
-      uptime_seconds: count(node.uptime_seconds),
-      peer_count_fresh: count(node.peer_count_fresh),
-      probes: {
-        applicable_count: count(node.probes?.applicable_count),
-        failed_count: count(node.probes?.failed_count),
-        last_at: bounded(node.probes?.last_at, 40),
-        items: (Array.isArray(node.probes?.items) ? node.probes.items : []).slice(0, 16).map(p => ({
-          kind: bounded(p.probe_kind),
-          target: bounded(p.target),
-          ok: flag(p.ok),
-          skipped: flag(p.skipped),
-        })),
-      },
-      jobs: {
-        total: count(node.jobs?.total),
-        enabled: count(node.jobs?.enabled),
-        failed_last_run: count(node.jobs?.failed_last_run),
-        items: (Array.isArray(node.jobs?.items) ? node.jobs.items : []).slice(0, 20).map(j => ({
-          id: bounded(j.job_id),
-          kind: bounded(j.kind),
-          enabled: flag(j.enabled),
-          last_ok: flag(j.last_ok),
-          last_run_at: bounded(j.last_run_at, 40),
-          next_run_at: bounded(j.next_run_at, 40),
-        })),
-      },
-      pending_cop_outbox: count(node.sqlite_stats?.cop_outbox_pending),
-    } : null,
+    node: node
+      ? {
+          node_id: bounded(node.node_id),
+          hostname: bounded(node.hostname),
+          ok: flag(node.ok),
+          health_score: count(node.health_score),
+          uptime_seconds: count(node.uptime_seconds),
+          peer_count_fresh: count(node.peer_count_fresh),
+          probes: {
+            applicable_count: count(node.probes?.applicable_count),
+            failed_count: count(node.probes?.failed_count),
+            last_at: bounded(node.probes?.last_at, 40),
+            items: (Array.isArray(node.probes?.items) ? node.probes.items : [])
+              .slice(0, 16)
+              .map((p) => ({
+                kind: bounded(p.probe_kind),
+                target: bounded(p.target),
+                ok: flag(p.ok),
+                skipped: flag(p.skipped),
+              })),
+          },
+          jobs: {
+            total: count(node.jobs?.total),
+            enabled: count(node.jobs?.enabled),
+            failed_last_run: count(node.jobs?.failed_last_run),
+            items: (Array.isArray(node.jobs?.items) ? node.jobs.items : [])
+              .slice(0, 20)
+              .map((j) => ({
+                id: bounded(j.job_id),
+                kind: bounded(j.kind),
+                enabled: flag(j.enabled),
+                last_ok: flag(j.last_ok),
+                last_run_at: bounded(j.last_run_at, 40),
+                next_run_at: bounded(j.next_run_at, 40),
+              })),
+          },
+          pending_cop_outbox: count(node.sqlite_stats?.cop_outbox_pending),
+        }
+      : null,
+    fbf: projectNasaFbf(fbf),
     neighbors: projectNasaNeighbors(peers, node, fleet, now),
     compute: projectNasaComputeEvidence(soma, node),
-    fleet: fleet ? {
-      generated_at: bounded(fleet.generated_at, 40),
-      nodes: (Array.isArray(fleet.nodes) ? fleet.nodes : []).slice(0, 25).map(n => ({
-        host: bounded(n.host),
-        label: bounded(n.label),
-        online: flag(n.online),
-        health_score: count(n.health_score),
-        observation_state: bounded(n.observation_state),
-        mesh_control_online: flag(n.mesh_control_online),
-        mesh_control_observed_at: bounded(n.mesh_control_observed_at, 40),
-        mesh_control_last_seen: bounded(n.mesh_control_last_seen, 40),
-        // Never disclose arbitrary exception strings (may include private URLs).
-        observation_error: n.error === "probe_deadline" ? "probe_deadline" :
-          typeof n.error === "string" && n.error ? "probe_failed" : null,
-        http_status: count(n.http_status),
-      })),
-    } : null,
+    fleet: fleet
+      ? {
+          generated_at: bounded(fleet.generated_at, 40),
+          nodes: (Array.isArray(fleet.nodes) ? fleet.nodes : []).slice(0, 25).map((n) => ({
+            host: bounded(n.host),
+            label: bounded(n.label),
+            online: flag(n.online),
+            health_score: count(n.health_score),
+            observation_state: bounded(n.observation_state),
+            mesh_control_online: flag(n.mesh_control_online),
+            mesh_control_observed_at: bounded(n.mesh_control_observed_at, 40),
+            mesh_control_last_seen: bounded(n.mesh_control_last_seen, 40),
+            // Never disclose arbitrary exception strings (may include private URLs).
+            observation_error:
+              n.error === "probe_deadline"
+                ? "probe_deadline"
+                : typeof n.error === "string" && n.error
+                  ? "probe_failed"
+                  : null,
+            http_status: count(n.http_status),
+          })),
+        }
+      : null,
   };
 }
 
 export async function readLocalNasaObserver(origin, fetchImpl = fetch) {
   if (!origin) return { status: "not_configured", view: null };
-  if (origin !== LOCAL_OBSERVER) return { status: "refused", error: "observer_origin_not_permitted", view: null };
+  if (origin !== LOCAL_OBSERVER)
+    return { status: "refused", error: "observer_origin_not_permitted", view: null };
   const readJson = async (path) => {
     const response = await fetchImpl(LOCAL_OBSERVER + path, {
-      method: "GET", headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(timeoutMs), cache: "no-store",
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(timeoutMs),
+      cache: "no-store",
     });
     if (!response.ok) throw new Error("observer_response_unavailable");
     const json = await response.json();
     if (!json || typeof json !== "object") throw new Error("observer_response_invalid");
     return json;
   };
-  const [nodeResult, fleetResult, peerResult, somaResult] = await Promise.allSettled([
+  const [nodeResult, fleetResult, peerResult, somaResult, fbfResult] = await Promise.allSettled([
     readJson("/node/status"),
     readJson("/cgi-bin/fleet"),
     readJson("/node/peers?fresh=0"),
     readJson("/soma/object"),
+    readJson("/node/fbf"),
   ]);
   const node = nodeResult.status === "fulfilled" ? nodeResult.value : null;
   const fleet = fleetResult.status === "fulfilled" ? fleetResult.value : null;
@@ -176,6 +299,13 @@ export async function readLocalNasaObserver(origin, fetchImpl = fetch) {
   const full = node && fleet && peers?.node_id === node.node_id && soma?.id === node.node_id;
   return {
     status: full ? "available" : node || fleet ? "degraded" : "unavailable",
-    view: projectLocalNasaStatus(node, fleet, peers, soma),
+    view: projectLocalNasaStatus(
+      node,
+      fleet,
+      peers,
+      soma,
+      new Date(),
+      fbfResult.status === "fulfilled" ? fbfResult.value : null
+    ),
   };
 }
