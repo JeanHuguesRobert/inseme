@@ -140,6 +140,11 @@ export function projectLocalNasaStatus(node, fleet, peers = null, soma = null, n
         observation_state: bounded(n.observation_state),
         mesh_control_online: flag(n.mesh_control_online),
         mesh_control_observed_at: bounded(n.mesh_control_observed_at, 40),
+        mesh_control_last_seen: bounded(n.mesh_control_last_seen, 40),
+        // Never disclose arbitrary exception strings (may include private URLs).
+        observation_error: n.error === "probe_deadline" ? "probe_deadline" :
+          typeof n.error === "string" && n.error ? "probe_failed" : null,
+        http_status: count(n.http_status),
       })),
     } : null,
   };

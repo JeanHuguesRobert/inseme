@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import NasaWorkBrowser from "./NasaWorkBrowser.jsx";
+import { describeFleetNode } from "./nasaFleetPresentation.js";
 import AuthModal from "../components/common/AuthModal";
 import { useSupabase } from "../contexts/SupabaseContext";
 
@@ -241,18 +242,26 @@ export default function NasaPage() {
               <article className="rounded-xl border border-slate-700 bg-slate-900/60 p-5">
                 <h3 className="text-lg font-semibold">Legacy fleet probe (fixed inventory)</h3>
                 <p className="mt-1 text-xs text-slate-400">
-                  This older five-host probe is supplementary, not the local routing registry.
-                  Unknown state is not an outage. Snapshot: {control.observer.view.fleet.generated_at || "unknown"}.
+                  Fixed inventory, separate from the local routing registry. Tailscale presence and
+                  the ONA response are independent observations. Snapshot: {control.observer.view.fleet.generated_at || "unknown"}.
                 </p>
                 <div className="mt-4 divide-y divide-slate-800">
-                  {control.observer.view.fleet.nodes.map((node, i) => (
-                    <div className="flex items-center justify-between gap-3 py-3 text-sm" key={node.host || i}>
-                      <span className="font-medium">{node.label || node.host}<span className="ml-2 text-slate-500">{node.host}</span></span>
-                      <span className={node.online === true ? "text-emerald-400" : node.online === false ? "text-amber-300" : "text-slate-400"}>
-                        {node.online === true ? "online" : node.online === false ? "offline reported" : "unknown"}
-                      </span>
-                    </div>
-                  ))}
+                  {control.observer.view.fleet.nodes.map((node, i) => {
+                    const evidence = describeFleetNode(node);
+                    const tone = state => state === "positive" ? "text-emerald-400" :
+                      state === "negative" ? "text-amber-300" : "text-slate-400";
+                    return <article className="py-3 text-sm" key={node.host || i}>
+                      <h4 className="font-medium">{node.label || node.host}{node.label && node.label !== node.host &&
+                        <span className="ml-2 font-normal text-slate-400">({node.host})</span>}</h4>
+                      <dl className="mt-2 grid gap-2 sm:grid-cols-2">
+                        <div><dt className="text-xs text-slate-400">Tailscale presence</dt><dd className={tone(evidence.mesh.tone)}>{evidence.mesh.label}</dd></div>
+                        <div><dt className="text-xs text-slate-400">ONA service</dt><dd className={tone(evidence.ona.tone)}>{evidence.ona.label}</dd></div>
+                      </dl>
+                      {evidence.reason && <p className="mt-1 text-xs text-slate-400">{evidence.reason}</p>}
+                      {evidence.lastSeen && <p className="mt-1 text-xs text-slate-400">Last seen by Tailscale: <time dateTime={evidence.lastSeen}>{new Date(evidence.lastSeen).toLocaleString()}</time></p>}
+                      {evidence.meshObservedAt && <p className="mt-1 text-xs text-slate-500">Tailscale observed: <time dateTime={evidence.meshObservedAt}>{new Date(evidence.meshObservedAt).toLocaleString()}</time></p>}
+                    </article>;
+                  })}
                 </div>
               </article>
             ) : null}

@@ -125,3 +125,14 @@ test("SOMA evidence is source-matched and never manufactures compute capacity", 
     "system.memory.free": { value: 234, quality: "measured", source: "resource://other" } } };
   assert.equal(projectNasaComputeEvidence(mismatched, node).memory_free, null);
 });
+
+test('fleet projection preserves independent Tailscale presence, last seen and bounded probe cause',()=>{
+ const v=projectLocalNasaStatus(node,{nodes:[{host:'rpi3-view',online:null,mesh_control_online:false,mesh_control_last_seen:'2026-11-07T17:58:12.1Z',error:'probe_deadline',http_status:0},{host:'other',online:false,error:'private https://internal/path',http_status:503}]});
+ assert.equal(v.fleet.nodes[0].online,null);
+ assert.equal(v.fleet.nodes[0].mesh_control_online,false);
+ assert.equal(v.fleet.nodes[0].mesh_control_last_seen,'2026-11-07T17:58:12.1Z');
+ assert.equal(v.fleet.nodes[0].observation_error,'probe_deadline');
+ assert.equal(v.fleet.nodes[1].observation_error,'probe_failed');
+ assert.equal(v.fleet.nodes[1].http_status,503);
+ assert.ok(!JSON.stringify(v).includes('https://internal/path'));
+});
