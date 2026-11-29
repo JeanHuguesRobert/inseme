@@ -24,7 +24,8 @@ export default function CopPrincipalConsentPage() {
   const creating = challengeId === "continuation" || repositoryCreating;
   // Owner-authenticated direct activation: no expiring challenge or
   // second confirmation. A deliberate POST is the Principal's one act.
-  const standingDirect = challengeId === "standing";
+  const nativeResourceDirect = challengeId === "native-resource";
+  const standingDirect = challengeId === "standing" || nativeResourceDirect;
   const workDirect = challengeId === "work-commission";
   const [searchParams] = useSearchParams();
   const workPlanHash = searchParams.get("plan") || "";
@@ -109,16 +110,20 @@ export default function CopPrincipalConsentPage() {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/cop/principal-consent/standing-apply", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: "{}",
-        cache: "no-store",
-      });
+      const response = await fetch(
+        "/api/cop/principal-consent/" +
+          (nativeResourceDirect ? "native-resource-apply" : "standing-apply"),
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: "{}",
+          cache: "no-store",
+        }
+      );
       const data = await response.json().catch(() => ({}));
       if (
         !response.ok ||
@@ -228,7 +233,9 @@ export default function CopPrincipalConsentPage() {
         {workDirect
           ? "Commissionnement d’un travail COP"
           : standingDirect
-            ? "Mandat permanent JHN"
+            ? nativeResourceDirect
+              ? "Financement quotidien des ressources natives"
+              : "Mandat permanent JHN"
             : "Consentement COP — Principal JHN"}
       </h1>
       {!standingDirect && !workDirect ? (
@@ -325,11 +332,19 @@ export default function CopPrincipalConsentPage() {
       ) : null}
       {standingDirect ? (
         <section>
-          <p>
-            Activation du mandat permanent JHN et de son amendement préparé par le serveur. Votre
-            session Supabase identifie le Principal. Aucun challenge, lien d'expiration ou deuxième
-            approbation n'est nécessaire.
-          </p>
+          {nativeResourceDirect ? (
+            <p>
+              Ratification de la politique permanente Cloudflare Free : 10 000 Neurons par jour UTC,
+              partagés entre Judgment et Embeddings, sans dépense monétaire ni nouvelle capacité.
+              Votre session Supabase identifie le Principal. Aucun crédit n'est créé par cette page.
+            </p>
+          ) : (
+            <p>
+              Activation du mandat permanent JHN et de son amendement préparé par le serveur. Votre
+              session Supabase identifie le Principal. Aucun challenge, lien d'expiration ou
+              deuxième approbation n'est nécessaire.
+            </p>
+          )}
           {!loading && !token ? (
             <div role="status">
               <p>
@@ -348,7 +363,7 @@ export default function CopPrincipalConsentPage() {
           {!!token && error ? (
             <p role="alert">
               Session Supabase non reconnue ou opération indisponible : le mandat n'a pas été
-              validé.
+              validé. {nativeResourceDirect ? error : ""}
               <button type="button" disabled={busy} onClick={activateStanding}>
                 Réessayer
               </button>
@@ -366,7 +381,9 @@ export default function CopPrincipalConsentPage() {
                 <dd>{receipt.mandate_version}</dd>
                 <dt>Exécution autorisée</dt>
                 <dd>
-                  Mode normal sur Fracta2 et le ThinkPad, selon le mandat COP.
+                  {nativeResourceDirect
+                    ? "Politique native ratifiée ; financement et admission restent soumis à COP."
+                    : "Mode normal sur Fracta2 et le ThinkPad, selon le mandat COP."}
                   {receipt.mandate_version === "v8"
                     ? " Périmètre administratif super sur Fracta2 ratifié ; chaque acte reste soumis à son admission COP."
                     : " "}
