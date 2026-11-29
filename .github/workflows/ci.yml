@@ -32,6 +32,9 @@ jobs:
           deno-version: v2.x
 
       - name: Install dependencies
+        env:
+          # CPU runner: retain ONNX Runtime, skip optional GPU binary download.
+          ONNXRUNTIME_NODE_INSTALL_CUDA: skip
         run: pnpm install --frozen-lockfile
 
       - name: Build COP Core
