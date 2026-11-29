@@ -30,6 +30,8 @@
  * - inseme research/ and sandbox/cop-continuation-bac-a-sable for practical usage patterns.
  */
 
+import { COP_VERSION } from "./message.js";
+
 // Cross-environment UUID (node crypto, web crypto, or fallback).
 // Avoids top-level "import from 'crypto'" which breaks browser bundlers (Vite etc).
 function getRandomUUID() {
@@ -378,7 +380,7 @@ export function buildContinuationResumeMessage(params = {}) {
   }
 
   return {
-    cop_version: "0.1",
+    cop_version: COP_VERSION,
     message_id: getRandomUUID(),
     correlation_id: continuation.correlationId || continuation.continuationId,
     from: from || "cop-scheduler",
