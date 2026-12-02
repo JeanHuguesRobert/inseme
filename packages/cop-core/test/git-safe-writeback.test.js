@@ -141,7 +141,7 @@ describe(
       expect(indexContent).toContain("data.txt");
     });
 
-    it("handles merge conflict by aborting rebase, branching to fallback, and emitting continuation", async () => {
+    it("handles merge conflict on main without creating a branch and emits continuation", async () => {
       // 1. Peer modifies README.md
       fs.writeFileSync(path.join(peerDir, "README.md"), "# Concurrent conflict from peer\n");
       run("git", ["add", "README.md"], peerDir);
@@ -166,13 +166,15 @@ describe(
       expect(result.ok).toBe(false);
       expect(result.action).toBe("conflict_diverged");
       expect(result.error).toBe("rebase_conflict");
-      expect(result.fallbackBranch).toBe("bot/sync-run-404-test");
+      expect(result.fallbackBranch).toBeUndefined();
+      expect(run("git", ["branch", "--show-current"], localDir)).toBe("main");
 
       // Continuation packet must be emitted
       expect(result.continuation).toBeDefined();
       expect(result.continuation.schema).toBe("cop.continuation-request/v1");
       expect(result.continuation.reason).toBe("git_rebase_conflict");
-      expect(result.continuation.fallback_branch).toBe("bot/sync-run-404-test");
+      expect(result.continuation.commit_sha).toBeTruthy();
+      expect(result.continuation.fallback_branch).toBeUndefined();
 
       // Main must remain untouched on remote
       run("git", ["fetch", "origin", "main"], localDir);

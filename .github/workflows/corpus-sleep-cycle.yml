@@ -45,11 +45,15 @@ jobs:
 
     steps:
       - name: Checkout Inseme
+        id: checkout_inseme
+        continue-on-error: true
         uses: actions/checkout@v4
         with:
           path: inseme
 
       - name: Checkout Cogentia
+        id: checkout_cogentia
+        continue-on-error: true
         uses: actions/checkout@v4
         with:
           repository: JeanHuguesRobert/cogentia
@@ -57,27 +61,45 @@ jobs:
           token: ${{ github.token }}
 
       - name: Install pnpm
+        id: install_pnpm
+        continue-on-error: true
         uses: pnpm/action-setup@v4
         with:
           version: 10.28.2
 
       - name: Setup Node.js
+        id: setup_node
+        continue-on-error: true
         uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: inseme/pnpm-lock.yaml
+          cache-dependency-path: |
+            inseme/pnpm-lock.yaml
+            cogentia/pnpm-lock.yaml
 
       - name: Install Inseme dependencies
+        id: install_inseme
+        continue-on-error: true
         working-directory: inseme
         run: pnpm install --frozen-lockfile
 
+      - name: Install Cogentia dependencies
+        id: install_cogentia
+        continue-on-error: true
+        if: steps.install_inseme.outcome == 'success'
+        working-directory: cogentia
+        run: pnpm install --frozen-lockfile
+
       - name: Build COP Core
+        id: build_core
+        continue-on-error: true
         working-directory: inseme
         run: pnpm --filter @inseme/cop-core run build
 
       - name: Run Corpus Sleep Cycle Harness
         id: sleep_cycle
+        if: steps.checkout_inseme.outcome == 'success' && steps.checkout_cogentia.outcome == 'success' && steps.install_pnpm.outcome == 'success' && steps.setup_node.outcome == 'success' && steps.install_inseme.outcome == 'success' && steps.install_cogentia.outcome == 'success' && steps.build_core.outcome == 'success'
         continue-on-error: true
         env:
           INPUT_BUDGET_MIN: ${{ github.event_name == 'push' && '1' || inputs.budget_minutes || '20' }}
@@ -119,6 +141,16 @@ jobs:
         run: |
           RUN_URL="$SERVER_URL/$REPOSITORY/actions/runs/$RUN_ID"
           OUTCOME="${{ steps.sleep_cycle.outcome }}"
+          PHASE="sleep_cycle"
+          for entry in "checkout_inseme:${{ steps.checkout_inseme.outcome }}" "checkout_cogentia:${{ steps.checkout_cogentia.outcome }}" "install_pnpm:${{ steps.install_pnpm.outcome }}" "setup_node:${{ steps.setup_node.outcome }}" "install_inseme:${{ steps.install_inseme.outcome }}" "install_cogentia:${{ steps.install_cogentia.outcome }}" "build_core:${{ steps.build_core.outcome }}"; do
+            if [ "${entry#*:}" = failure ]; then PHASE="${entry%%:*}"; OUTCOME=failure; break; fi
+          done
+          if [ -s sleep-cycle-report.json ]; then
+            OUTCOME=$(jq -r '.status // "error"' sleep-cycle-report.json) || OUTCOME=invalid_report
+            WRITEBACK=$(jq -r '.writeBack.action // "not_attempted"' sleep-cycle-report.json) || WRITEBACK=unknown
+          else
+            WRITEBACK=not_attempted
+          fi
 
           # Only the provider/control channel may fail this job. The harness
           # outcome is reported in the durable receipt, with stderr as an artifact.
@@ -126,6 +158,8 @@ jobs:
             '## Corpus Sleep Cycle Execution Receipt' \
             '' \
             "- **Status**: $OUTCOME" \
+            "- **Phase**: $PHASE" \
+            "- **Write-back**: $WRITEBACK" \
             "- **Run URL**: $RUN_URL" \
             '- **Concurrency Group**: compute-background' \
             '- **Evidence Schema**: cop.preemption-receipt/v1' \

@@ -1,6 +1,6 @@
 /**
  * Autonomous, conflict-free Git write-back mechanism for background compute workflows.
- * Implements optimistic fetch-rebase-verify-push with non-collision fallback branch isolation.
+ * Implements optimistic fetch-rebase-verify-push with main-first continuation on conflict.
  *
  * Source doctrine: cogentia/instructions/AGENTS.workspace.md §3
  * Tracking issue: inseme#115 (GitHub Compute Fabric 2/5)
@@ -36,7 +36,7 @@ function sleep(ms) {
 }
 
 /**
- * Executes safe autonomous git write-back with optimistic rebase and non-collision branch fallback.
+ * Executes safe autonomous git write-back with optimistic rebase and main-first continuation on conflict.
  *
  * @param {object} options
  * @param {string} [options.cwd] - Working directory
@@ -49,8 +49,6 @@ function sleep(ms) {
  * @param {number} [options.maxRetries=3] - Number of rebase/push retries
  * @param {number} [options.backoffBaseMs=200] - Base backoff delay in ms
  * @param {Function} [options.regenerate] - Optional callback to re-derive files after rebase
- * @param {string} [options.fallbackBranchPrefix="bot/sync"] - Prefix for conflict fallback branch
- * @param {string} [options.runId] - Unique run id or identifier for fallback branch
  * @param {Function} [options.gitExec] - Injected git runner (for tests/mocking)
  */
 export async function gitSafeWriteback(options = {}) {
@@ -63,8 +61,6 @@ export async function gitSafeWriteback(options = {}) {
   const paths = options.paths || ["."];
   const maxRetries = Math.max(1, options.maxRetries ?? 3);
   const backoffBaseMs = Math.max(10, options.backoffBaseMs ?? 200);
-  const fallbackBranchPrefix = options.fallbackBranchPrefix || "bot/sync";
-  const runId = options.runId || `${Date.now()}`;
   const git = options.gitExec || defaultGitExec;
   const regenerate = typeof options.regenerate === "function" ? options.regenerate : null;
 
@@ -107,11 +103,18 @@ export async function gitSafeWriteback(options = {}) {
   }
   const localHead = revCheck.stdout;
 
+  let lastPushError = null;
   // 2. Fetch and Rebase loop
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     const fetchRes = git(["fetch", remote, branch], { cwd });
     if (!fetchRes.ok) {
-      // Remote might be offline or branch not yet pushed; handle gracefully
+      return {
+        ok: false,
+        action: "fetch_failed",
+        error: "git_fetch_failed",
+        details: fetchRes.stderr,
+        commitSha: localHead,
+      };
     }
 
     const rebaseRes = git(["rebase", `${remote}/${branch}`], { cwd, env });
@@ -119,30 +122,18 @@ export async function gitSafeWriteback(options = {}) {
       // Conflict detected!
       git(["rebase", "--abort"], { cwd });
 
-      // Fallback branch creation
-      const fallbackBranch = `${fallbackBranchPrefix}-${runId}`;
-      const branchRes = git(["checkout", "-b", fallbackBranch], { cwd });
-      let pushFallbackRes = { ok: false };
-      if (branchRes.ok) {
-        pushFallbackRes = git(["push", "-u", remote, fallbackBranch], { cwd });
-      }
-
-      const continuationReceipt = {
-        schema: "cop.continuation-request/v1",
-        reason: "git_rebase_conflict",
-        target_branch: branch,
-        fallback_branch: fallbackBranch,
-        commit_sha: localHead,
-        fallback_pushed: pushFallbackRes.ok,
-        timestamp: new Date().toISOString(),
-      };
-
       return {
         ok: false,
         action: "conflict_diverged",
         error: "rebase_conflict",
-        fallbackBranch,
-        continuation: continuationReceipt,
+        details: rebaseRes.stderr,
+        continuation: {
+          schema: "cop.continuation-request/v1",
+          reason: "git_rebase_conflict",
+          target_branch: branch,
+          commit_sha: localHead,
+          timestamp: new Date().toISOString(),
+        },
         attempt,
       };
     }
@@ -178,7 +169,21 @@ export async function gitSafeWriteback(options = {}) {
       };
     }
 
-    // Push failed (race condition: another commit landed on upstream branch)
+    lastPushError = pushRes.stderr || pushRes.message;
+    if (
+      /403|permission denied|not authorized|authentication failed|write access/i.test(
+        lastPushError || ""
+      )
+    ) {
+      return {
+        ok: false,
+        action: "authorization_failed",
+        error: "git_push_denied",
+        details: lastPushError,
+        commitSha: localHead,
+      };
+    }
+    // Retry a possible upstream race
     if (attempt < maxRetries) {
       const jitter = Math.floor(Math.random() * 50);
       const delay = backoffBaseMs * Math.pow(2, attempt - 1) + jitter;
@@ -186,22 +191,16 @@ export async function gitSafeWriteback(options = {}) {
     }
   }
 
-  // All retries exhausted without clean push -> fallback branch
-  const fallbackBranch = `${fallbackBranchPrefix}-${runId}`;
-  git(["checkout", "-b", fallbackBranch], { cwd });
-  const pushFallback = git(["push", "-u", remote, fallbackBranch], { cwd });
-
   return {
     ok: false,
     action: "retries_exhausted",
     error: "push_retries_exhausted",
-    fallbackBranch,
+    details: lastPushError,
     continuation: {
       schema: "cop.continuation-request/v1",
       reason: "push_retries_exhausted",
       target_branch: branch,
-      fallback_branch: fallbackBranch,
-      fallback_pushed: pushFallback.ok,
+      commit_sha: localHead,
       timestamp: new Date().toISOString(),
     },
     attempts: maxRetries,

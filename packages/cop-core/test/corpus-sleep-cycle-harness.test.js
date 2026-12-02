@@ -31,7 +31,14 @@ describe("Corpus Sleep Cycle CI Harness (Issue #116)", { timeout: 30000 }, () =>
   });
 
   it("executes a dry-run sleep cycle and generates structured preemption evidence", async () => {
+    const scripts = path.join(tmpDir, "scripts");
+    fs.mkdirSync(scripts);
+    fs.writeFileSync(
+      path.join(scripts, "run-corpus-sleep-cycle.js"),
+      'console.log(JSON.stringify({status:"completed",candidate_signals:7,metrics:{coverage:{unique_pairs_sampled:2}}}));'
+    );
     const res = await runCorpusSleepHarness({
+      root: tmpDir,
       budgetMs: 3000,
       maxPairs: 2,
       dryRun: true,
@@ -43,5 +50,16 @@ describe("Corpus Sleep Cycle CI Harness (Issue #116)", { timeout: 30000 }, () =>
     expect(res.evidence).toBeDefined();
     expect(res.evidence.schema).toBe("cop.preemption-receipt/v1");
     expect(res.evidence.tier).toBe("background_preemptible");
+    expect(res.evidence.details.pairs_evaluated).toBe(2);
+    expect(res.evidence.details.candidate_signals).toBe(7);
+  });
+  it("never attempts write-back after a crashed engine", async () => {
+    const scripts = path.join(tmpDir, "scripts");
+    fs.mkdirSync(scripts);
+    fs.writeFileSync(path.join(scripts, "run-corpus-sleep-cycle.js"), "process.exit(1);");
+    const res = await runCorpusSleepHarness({ root: tmpDir, budgetMs: 3000 });
+    expect(res.ok).toBe(false);
+    expect(res.writeBack).toBeNull();
+    expect(res.evidence.outcome).toBe("failed");
   });
 });

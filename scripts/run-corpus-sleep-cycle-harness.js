@@ -86,8 +86,12 @@ export async function runCorpusSleepHarness(options = {}) {
         details: { execution_skipped: true, reason: "sleep_cycle_script_not_found" },
       });
       return {
-        ok: true, status: "completed_partial", evidence,
-        sleepOutput: null, writeBack: null, cogentiaDir: null,
+        ok: true,
+        status: "completed_partial",
+        evidence,
+        sleepOutput: null,
+        writeBack: null,
+        cogentiaDir: null,
         execution_skipped: true,
       };
     }
@@ -140,7 +144,8 @@ export async function runCorpusSleepHarness(options = {}) {
     phase: sleepOutput?.phases?.slice(-1)[0]?.name || "sleep_cycle_execution",
     outcome: sleepOutput?.status || (exitError ? "failed" : "completed"),
     details: {
-      pairs_evaluated: sleepOutput?.candidate_signals ?? null,
+      pairs_evaluated: sleepOutput?.metrics?.coverage?.unique_pairs_sampled ?? null,
+      candidate_signals: sleepOutput?.candidate_signals ?? null,
       metrics: sleepOutput?.metrics ?? null,
       error: exitError ? exitError.message : null,
     },
@@ -148,7 +153,14 @@ export async function runCorpusSleepHarness(options = {}) {
 
   // 5. Autonomous safe write-back if changes exist in cogentiaDir
   let writeBackResult = null;
-  if (!dryRun && writeBack && fs.existsSync(cogentiaDir)) {
+  if (
+    !dryRun &&
+    writeBack &&
+    !exitError &&
+    ["completed", "completed_partial", "preempted"].includes(sleepOutput?.status) &&
+    !sleepOutput?.attention_required &&
+    fs.existsSync(cogentiaDir)
+  ) {
     writeBackResult = await gitSafeWriteback({
       cwd: cogentiaDir,
       branch: options.branch || "main",
