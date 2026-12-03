@@ -37,6 +37,10 @@ permissions:
   contents: write
   issues: write
 
+# Hosted CPU runners: keep ONNX Runtime, omit optional CUDA binaries.
+env:
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+
 jobs:
   corpus-sleep-cycle:
     name: Corpus Sleep Cycle & Consolidation

@@ -7,6 +7,10 @@ on:
     paths:
       - ".github/workflows/cc-pdf-emergency-deploy.yml"
 
+# Hosted CPU runners: keep ONNX Runtime, omit optional CUDA binaries.
+env:
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+
 jobs:
   deploy:
     runs-on: ubuntu-latest

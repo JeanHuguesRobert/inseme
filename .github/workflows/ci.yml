@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+# Hosted CPU runners: keep ONNX Runtime, omit optional CUDA binaries.
+env:
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+
 jobs:
   test:
     name: Build & Test (Strict Accounting Enforcement)
@@ -14,6 +18,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Check CPU-only ONNX workflow policy
+        run: python3 scripts/ops/check-ci-onnx-cpu.py
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -32,9 +39,6 @@ jobs:
           deno-version: v2.x
 
       - name: Install dependencies
-        env:
-          # CPU runner: retain ONNX Runtime, skip optional GPU binary download.
-          ONNXRUNTIME_NODE_INSTALL_CUDA: skip
         run: pnpm install --frozen-lockfile
 
       - name: Signed GitHub webhook durable acknowledgement contract

@@ -12,6 +12,10 @@ permissions:
   contents: read
   actions: read
 
+# Hosted CPU runners: keep ONNX Runtime, omit optional CUDA binaries.
+env:
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+
 jobs:
   consume:
     runs-on: ubuntu-latest
