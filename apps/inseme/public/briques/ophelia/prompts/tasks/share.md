@@ -5,11 +5,10 @@ affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Co
 date: '2026-09-15'
 last_modified_at: '2026-09-15'
 version: '0.1'
-status: working-paper
+status: published
 license: CC BY-SA 4.0
-language: fr
-document_role: archive
-document_kind: software-doc
+language: en
+document_role: operational
 update_policy: UP-DEFAULT-REVIEWED
 provenance:
   origin_type: repository

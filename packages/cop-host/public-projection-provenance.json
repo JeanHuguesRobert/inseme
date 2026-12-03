@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "sources": {
+    "actes": "packages/brique-actes/public",
+    "fil": "packages/brique-fil/public",
+    "democracy": "packages/brique-kudocracy/public",
+    "ophelia": "packages/brique-ophelia/public",
+    "wiki": "packages/brique-wiki/public"
+  }
+}

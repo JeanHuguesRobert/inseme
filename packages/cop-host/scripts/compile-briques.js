@@ -13,11 +13,11 @@ import {
   existsSync,
   rmSync,
   readFileSync,
-  cpSync as fsCpSync,
   symlinkSync as fsSymlinkSync,
 } from "fs";
 import { platform } from "os";
 import { loadBriqueProfile, selectBriqueCapabilities } from "../src/brique-profile.js";
+import { syncPublicProjection } from "../src/public-projection-sync.js";
 import { auditPublicProjections } from "../src/public-projection-audit.js";
 
 /**
@@ -42,11 +42,6 @@ const mkdirSync = (path, options) => {
 const symlinkSync = (target, path, type) => {
   const safePath = validatePath(path, "SYMLINK");
   return fsSymlinkSync(target, safePath, type);
-};
-
-const cpSync = (src, dest, options) => {
-  const safeDest = validatePath(dest, "COPY");
-  return fsCpSync(src, safeDest, options);
 };
 
 import { Contract } from "../src/lib/contract.js";
@@ -100,7 +95,8 @@ function readCliOption(name) {
 const selectedHostApp = readCliOption("--app");
 const profileArgument = readCliOption("--profile");
 const isProjectionAudit = process.argv.includes("--check-projections");
-const isReportOnly = process.argv.includes("--report") || isProjectionAudit;
+const isProvenanceOnly = process.argv.includes("--write-projection-provenance");
+const isReportOnly = process.argv.includes("--report") || isProjectionAudit || isProvenanceOnly;
 const auditBrique = readCliOption("--brique");
 const profilePath = profileArgument
   ? resolve(
@@ -593,17 +589,37 @@ export const config = {
             console.warn(
               `⚠️ Unable to create symbolic link (${err.message}). Falling back to copy.`
             );
-            cpSync(briquePublicDir, appPublicGenDir, { recursive: true });
+            syncPublicProjection(briquePublicDir, appPublicGenDir);
           }
+        } else {
+          syncPublicProjection(briquePublicDir, appPublicGenDir);
         }
       }
     }
   }
 
+  if (isProvenanceOnly || (!isReportOnly && !BRIQUE_PROFILE)) {
+    if (BRIQUE_PROFILE) throw new Error("Projection provenance requires the full brique inventory");
+    const sources = Object.fromEntries(
+      briques
+        .filter((b) => existsSync(join(b._briqueDir, "public")))
+        .map((b) => [b.id, relative(ROOT, join(b._briqueDir, "public")).replace(/\\/g, "/")])
+    );
+    writeIfChanged(
+      join(ROOT, "packages/cop-host/public-projection-provenance.json"),
+      JSON.stringify({ version: 1, sources }, null, 2) + "\n"
+    );
+    if (isProvenanceOnly) return;
+  }
   if (isProjectionAudit) {
-    const reports = hostApps.map(appName => auditPublicProjections({
-      root: ROOT, appName, selectedBriques: briques, briqueId: auditBrique
-    }));
+    const reports = hostApps.map((appName) =>
+      auditPublicProjections({
+        root: ROOT,
+        appName,
+        selectedBriques: briques,
+        briqueId: auditBrique,
+      })
+    );
     console.log(JSON.stringify({ mode: "read_only", reports }, null, 2));
     return;
   }
@@ -735,9 +751,10 @@ export const config = {
     }
   }
 
-  if (!isProjectionAudit) console.log(
-    "   Note: No brique is currently marked 'active' (massive refactoring still in progress).\n"
-  );
+  if (!isProjectionAudit)
+    console.log(
+      "   Note: No brique is currently marked 'active' (massive refactoring still in progress).\n"
+    );
 
   // Report skipped handlers, taking maturity status into account
   if (skippedHandlers.size > 0) {
