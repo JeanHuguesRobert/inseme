@@ -112,6 +112,8 @@ export async function runCorpusSleepHarness(options = {}) {
     sleepScript,
     "--json",
     "--skip-repo-sync",
+    // Portable audit worker: canonical consolidation belongs to its owning locality.
+    "--skip-consolidation",
     "--budget-ms",
     String(budgetMs),
     "--max-pairs",

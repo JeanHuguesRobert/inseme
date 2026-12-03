@@ -35,7 +35,7 @@ describe("Corpus Sleep Cycle CI Harness (Issue #116)", { timeout: 30000 }, () =>
     fs.mkdirSync(scripts);
     fs.writeFileSync(
       path.join(scripts, "run-corpus-sleep-cycle.js"),
-      'console.log(JSON.stringify({status:"completed",candidate_signals:7,metrics:{coverage:{unique_pairs_sampled:2}}}));'
+      'if (!process.argv.includes("--skip-consolidation") || !process.argv.includes("--skip-repo-sync")) process.exit(1); console.log(JSON.stringify({status:"completed",candidate_signals:7,metrics:{coverage:{unique_pairs_sampled:2}}}));'
     );
     const res = await runCorpusSleepHarness({
       root: tmpDir,
