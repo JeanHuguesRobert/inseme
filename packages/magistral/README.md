@@ -2,7 +2,7 @@
 title: 🌀 MAGISTRAL Protocol
 author: unknown
 date: '2026-06-12'
-last_modified_at: '2026-08-23'
+last_modified_at: '2026-12-04'
 document_role: source
 document_kind: documentation
 visibility: public
@@ -27,6 +27,16 @@ status: working-paper
 # 🌀 MAGISTRAL Protocol
 
 > **Agnostic Arbitration Layer for Large Language Models.**
+
+## Judgment Fabric and Compute Fabric (architecture direction)
+
+Magistral mobilizes capabilities across Fractanet, with COP governance and CPS continuity. The two Fabrics describe roles: Judgment supplies cognitive assessment and program creation or revision; Compute executes programs and deterministic operations. The same provider may supply both. Prefer a single Judgment producing a reusable program over repeated cognitive calls for each deterministic operation.
+
+Candidate Judgment routes include model APIs (OpenAI, Anthropic, Gemini and other providers), Cloudflare Workers AI, local inference, authorized hosted-browser assistants (ChatGPT, Claude, BYX), coding agents via CLI/ACP/MCP, cooperating twins and human arbitration. Distinguish provider, model, session, interface and locality. Select only eligible routes according to competence, availability, cost/quota, data locality, confidentiality, independence, resumability and effective mandate. Browser mediation is not API equivalence and must respect provider access conditions; returned Judgment is not authority for an Act.
+
+Compute placement favors resident Fracta2 for Super Agile iteration, GitHub Actions for intermittent validation, Cloudflare distributed capabilities as an investigation target, and Netlify as an interchangeable deployment target. Keep programs, receipts, continuation identity and object custody portable. Do not equate provider availability with verified integration or a deployment mandate.
+
+See the canonical [Learning Computer](https://github.com/JeanHuguesRobert/barons-Mariani/blob/main/research/the_network_is_the_learning_computer.md) and [Packet/Continuation Machine](https://github.com/JeanHuguesRobert/cogentia/blob/main/research/packet_continuation_machine.md). Existing routes have different implementation and validation states; this section is not a claim that all routes are operational.
 
 ## Object Memory (experimental, local and zero-billing)
 
