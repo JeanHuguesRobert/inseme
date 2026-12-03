@@ -106,6 +106,7 @@ jobs:
         if: steps.checkout_inseme.outcome == 'success' && steps.checkout_cogentia.outcome == 'success' && steps.install_pnpm.outcome == 'success' && steps.setup_node.outcome == 'success' && steps.install_inseme.outcome == 'success' && steps.install_cogentia.outcome == 'success' && steps.build_core.outcome == 'success'
         continue-on-error: true
         env:
+          COGENTIA_SLEEP_STATE_ROOT: ${{ github.workspace }}/sleep-cycle-state
           INPUT_BUDGET_MIN: ${{ github.event_name == 'push' && '1' || inputs.budget_minutes || '20' }}
           INPUT_MAX_PAIRS: ${{ github.event_name == 'push' && '1' || inputs.max_pairs || '50' }}
           INPUT_DRY_RUN: ${{ github.event_name == 'push' || inputs.dry_run || false }}
@@ -133,6 +134,8 @@ jobs:
           path: |
             sleep-cycle-report.json
             sleep-cycle-stderr.log
+            sleep-cycle-state/.cogentia/sleep_cycle_review_queue.jsonl
+          include-hidden-files: true
           retention-days: 14
 
       - name: Publish Sleep Cycle Receipt
@@ -167,7 +170,7 @@ jobs:
             "- **Run URL**: $RUN_URL" \
             '- **Concurrency Group**: compute-background' \
             '- **Evidence Schema**: cop.preemption-receipt/v1' \
-            '- **Diagnostics**: sleep-cycle-report and sleep-cycle-stderr workflow artifacts' \
+            '- **Diagnostics**: sleep-cycle-report artifact includes the isolated review queue when produced' \
             '- **Reference**: inseme#116 (GitHub Compute Fabric 3/5)')
 
           gh api "repos/$REPOSITORY/issues/116/comments" -f body="$BODY"
