@@ -1,7 +1,9 @@
 # Netlify evaluates these paths from the monorepo root, even though this file
 # lives in apps/platform. Keep every build artifact path root-relative.
 [build]
-  command = "pnpm install --frozen-lockfile=false && pnpm --filter platform run compile:briques:jhn && pnpm --filter platform run build:jhn"
+  # Git publication is not a deployment request. Explicit CLI deploys remain available.
+  ignore = "exit 0"
+  command = "pnpm install --frozen-lockfile && pnpm --filter platform run compile:briques:jhn && pnpm --filter platform run build:jhn"
   publish = "apps/platform/dist-jhn"
   functions = "apps/platform/netlify/profiles/jhn/functions"
   edge_functions = "apps/platform/netlify/profiles/jhn/edge-functions"
@@ -9,7 +11,7 @@
 [build.environment]
   NODE_OPTIONS = "--max-old-space-size=4096"
   NODE_VERSION = "24"
-  PNPM_VERSION = "10.28.2"
+  PNPM_VERSION = "12.26.0"
 
 [dev]
   command = "node scripts/check-tunnel.js && pnpm --filter platform exec vite"

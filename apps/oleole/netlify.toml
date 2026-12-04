@@ -3,16 +3,16 @@
 # Or full CI build from monorepo root with base = apps/oleole
 
 [build]
-  command = "cd ../.. && pnpm install --frozen-lockfile=false && pnpm --filter @inseme/app-oleole run build"
+  command = "cd ../.. && pnpm install --frozen-lockfile && pnpm --filter @inseme/app-oleole run build"
   publish = "dist"
   edge_functions = "netlify/edge-functions"
   # Prefer intentional CLI deploys; skip Git continuous builds by default
-  ignore = "node ../../scripts/netlify-ignore-auto-build.js"
+  ignore = "exit 0"
 
 [build.environment]
   NODE_OPTIONS = "--max-old-space-size=4096"
   NODE_VERSION = "24"
-  PNPM_VERSION = "10.28.2"
+  PNPM_VERSION = "12.26.0"
   SECRETS_SCAN_OMIT_KEYS = "SUPABASE_SERVICE_ROLE_KEY"
 
 [dev]

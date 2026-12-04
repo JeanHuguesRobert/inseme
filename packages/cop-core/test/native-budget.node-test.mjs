@@ -4,6 +4,7 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {DatabaseSync} from 'node:sqlite';
 import {createSqliteCopEventStore as open} from '../src/sqlite-cop-event-store.js';
 import {createEventSourcedExecutionBudgetLedger as ledger,recordExecutionBudgetGrant as grant} from '../src/execution-budget.js';
@@ -60,7 +61,7 @@ test('independent processes contend for the same native budget, one wins',async(
    "const [file,d,key,start]=process.argv.slice(1);const s=open(file);const l=ledger({store:s,budget_id:'race',require_authority_grant:true,now:()=>Number(start)+1});",
    "let r=l.reserve({idempotency_key:key,expected_version:l.snapshot().version,demand:{[d]:700000}});if(r.error==='budget_version_conflict')r=l.reserve({idempotency_key:key,expected_version:l.snapshot().version,demand:{[d]:700000}});console.log(JSON.stringify({ok:r.ok,error:r.error}));s.close();"
   ].join('');
-  const run=key=>new Promise((resolve,reject)=>{const p=spawn(process.execPath,['--input-type=module','-e',code,file,d,key,String(start)]);let out='',err='';p.stdout.on('data',x=>out+=x);p.stderr.on('data',x=>err+=x);p.on('error',reject);p.on('close',status=>status===0?resolve(JSON.parse(out)):reject(Error(err)));});
+  const run=key=>new Promise((resolve,reject)=>{const p=spawn(process.execPath,['--input-type=module','-e',code,file,d,key,String(start)],{cwd:fileURLToPath(new URL('../../../',import.meta.url))});let out='',err='';p.stdout.on('data',x=>out+=x);p.stderr.on('data',x=>err+=x);p.on('error',reject);p.on('close',status=>status===0?resolve(JSON.parse(out)):reject(Error(err)));});
   const results=await Promise.all([run('one'),run('two')]);assert.equal(results.filter(r=>r.ok).length,1);assert.equal(results.filter(r=>r.error==='budget_exhausted').length,1);
   a=open(file);const l=ledger({store:a,budget_id:'race',require_authority_grant:true,now:()=>start+1});assert.equal(l.snapshot().reserved[d],700000);
  }finally{a?.close();rmSync(dir,{recursive:true,force:true});}

@@ -2,10 +2,6 @@ name: Emergency deploy JHN CC PDF
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/cc-pdf-emergency-deploy.yml"
 
 # Hosted CPU runners: keep ONNX Runtime, omit optional CUDA binaries.
 env:
@@ -13,6 +9,7 @@ env:
 
 jobs:
   deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -30,15 +27,15 @@ jobs:
 
       - uses: pnpm/action-setup@v4
         with:
-          version: 10.28.2
+          version: 12.26.0
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: '26.14.0'
           cache: pnpm
 
       - name: Install
-        run: pnpm install --frozen-lockfile=false
+        run: pnpm install --frozen-lockfile
 
       - name: Build JHN
         run: pnpm --filter platform run build:jhn

@@ -2,16 +2,22 @@ packages:
   - apps/*
   - packages/*
 
-onlyBuiltDependencies:
-  - '@parcel/watcher'
-  - '@scarf/scarf'
-  - core-js
-  - esbuild
-  - netlify-cli
-  - ngrok
-  - onnxruntime-node
-  - protobufjs
-  - sharp
-  - sqlite3
-  - supabase
-  - unix-dgram
+allowBuilds:
+  "@parcel/watcher": true
+  "@scarf/scarf": true
+  "core-js": true
+  "esbuild": true
+  "netlify-cli": true
+  "ngrok": true
+  "onnxruntime-node": true
+  "protobufjs": true
+  "sharp": true
+  "sqlite3": true
+  "supabase": true
+  "unix-dgram": true
+
+overrides:
+  http-proxy-middleware: "3.0.7"
+  multiparty: "4.3.1"
+  sharp: "0.35.4"
+  workbox-build: "7.4.1"

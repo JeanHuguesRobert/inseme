@@ -1,7 +1,8 @@
 {
-  "nodeModulesDir": "auto",
+  "nodeModulesDir": "manual",
   "imports": {
     "@inseme/cop-kernel/accounting/packetAccounting": "../cop-kernel/src/accounting/packetAccounting.js",
-    "@inseme/cop-core": "../cop-core/dist/index.js"
+    "@inseme/cop-core": "../cop-core/dist/index.js",
+    "@inseme/cop-core/": "../cop-core/"
   }
 }

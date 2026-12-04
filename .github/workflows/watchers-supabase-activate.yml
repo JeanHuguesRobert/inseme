@@ -1,11 +1,6 @@
 name: Activate Watchers Supabase migration
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "apps/platform/supabase/migrations/20261007143000_artifact_access_trace.sql"
-      - ".github/workflows/watchers-supabase-activate.yml"
   workflow_dispatch:
 
 permissions:
@@ -14,6 +9,7 @@ permissions:
 
 jobs:
   migrate:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     name: Apply only Watchers migration to JHN Supabase
     runs-on: ubuntu-latest
     timeout-minutes: 10

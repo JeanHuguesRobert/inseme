@@ -144,7 +144,7 @@ maturity across every surface.
 ### Prerequisites
 
 - **Node.js 24** (the root `.node-version` is canonical; applications require `>=24 <25`);
-- **pnpm 10.28.2** (declared by the root `packageManager` field);
+- **pnpm 12.26.0** (declared by the root `packageManager` field);
 - Netlify CLI for local function/edge-function backends;
 - Supabase CLI only when working on local database migrations or services.
 
