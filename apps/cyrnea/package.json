@@ -44,7 +44,7 @@
     "loglayer": "^9.4.0",
     "lucide-react": "^0.577.0",
     "minimist": "^1.2.8",
-    "netlify-cli": "^27.9.0",
+    "netlify-cli": "^27.23.0",
     "openai": "^7.23.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.0",
