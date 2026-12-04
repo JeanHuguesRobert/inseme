@@ -12,7 +12,6 @@ allowBuilds:
   "onnxruntime-node": true
   "protobufjs": true
   "sharp": true
-  "sqlite3": true
   "supabase": true
   "unix-dgram": true
 

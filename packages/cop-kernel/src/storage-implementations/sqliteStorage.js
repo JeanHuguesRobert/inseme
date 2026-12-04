@@ -1,47 +1,77 @@
-import sqlite3 from "sqlite3";
-import { open } from "sqlite";
-import { SQLITE_SCHEMA, CURRENT_SCHEMA_VERSION, checkTableSchema } from "./sqliteSchema.js";
+import { DatabaseSync } from "node:sqlite";
+import { SQLITE_SCHEMA, CURRENT_SCHEMA_VERSION } from "./sqliteSchema.js";
 
 export function createNodeSqliteStorage(options) {
   const { ERROR_CODES } = options;
+  const filename = options.filename ?? "cop_kernel.db";
   let db;
+  function initializeDb() {
+    const native = new DatabaseSync(filename);
+    db = {
+      exec: (sql) => native.exec(sql),
+      run: (sql, ...params) =>
+        native
+          .prepare(sql)
+          .run(...(params.length === 1 && Array.isArray(params[0]) ? params[0] : params)),
+      get: (sql, ...params) => {
+        const row = native.prepare(sql).get(...params);
+        return row === undefined ? undefined : { ...row };
+      },
+      all: (sql, ...params) =>
+        native
+          .prepare(sql)
+          .all(...params)
+          .map((row) => ({ ...row })),
+      close: () => native.close(),
+    };
+    try {
+      native.exec("BEGIN IMMEDIATE");
+      initializeSchema();
+      native.exec("COMMIT");
+    } catch (error) {
+      if (native.isTransaction) native.exec("ROLLBACK");
+      native.close();
+      throw error;
+    }
+  }
+  function checkTableSchema(db, tableName, expectedColumns) {
+    const columns = new Set(db.all(`PRAGMA table_info(${tableName})`).map((row) => row.name));
+    for (const column of expectedColumns) {
+      if (!columns.has(column)) throw new Error(`Schema mismatch: ${tableName}.${column}`);
+    }
+  }
 
-  async function initializeDb() {
-    db = await open({
-      filename: "cop_kernel.db",
-      driver: sqlite3.Database,
-    });
-
+  function initializeSchema() {
     // Gestion du versionnement du schéma
-    await db.exec(SQLITE_SCHEMA.schemaVersion);
+    db.exec(SQLITE_SCHEMA.schemaVersion);
 
     // Vérifier la version actuelle du schéma
-    const currentVersionRow = await db.get(
+    const currentVersionRow = db.get(
       `SELECT version FROM schema_version ORDER BY version DESC LIMIT 1`
     );
     const currentDbVersion = currentVersionRow ? currentVersionRow.version : 0;
 
     if (currentDbVersion < CURRENT_SCHEMA_VERSION) {
       // Appliquer le schéma centralisé
-      await db.exec(SQLITE_SCHEMA.logicalAgents);
-      await db.exec(SQLITE_SCHEMA.tasks);
-      await db.exec(SQLITE_SCHEMA.steps);
-      await db.exec(SQLITE_SCHEMA.debugLogs);
-      await db.exec(SQLITE_SCHEMA.events);
+      db.exec(SQLITE_SCHEMA.logicalAgents);
+      db.exec(SQLITE_SCHEMA.tasks);
+      db.exec(SQLITE_SCHEMA.steps);
+      db.exec(SQLITE_SCHEMA.debugLogs);
+      db.exec(SQLITE_SCHEMA.events);
 
       // Mettre à jour la version du schéma
-      await db.run(`INSERT INTO schema_version (version, applied_at) VALUES (?, ?)`, [
+      db.run(`INSERT INTO schema_version (version, applied_at) VALUES (?, ?)`, [
         CURRENT_SCHEMA_VERSION,
         new Date().toISOString(),
       ]);
     }
 
     // Vérifier les schémas des tables
-    await checkTableSchema(db, "logicalAgents", ["logical_agent_id", "logical_agent_name", "status"]);
-    await checkTableSchema(db, "tasks", ["id", "status", "version"]);
-    await checkTableSchema(db, "steps", ["id", "task_id", "status", "output"]);
-    await checkTableSchema(db, "debugLogs", ["id", "message", "level", "timestamp"]);
-    await checkTableSchema(db, "events", ["id", "type", "payload", "timestamp"]);
+    checkTableSchema(db, "logicalAgents", ["logical_agent_id", "logical_agent_name", "status"]);
+    checkTableSchema(db, "tasks", ["id", "status", "version"]);
+    checkTableSchema(db, "steps", ["id", "task_id", "status", "output"]);
+    checkTableSchema(db, "debugLogs", ["id", "message", "level", "timestamp"]);
+    checkTableSchema(db, "events", ["id", "type", "payload", "timestamp"]);
 
     // Artifacts and fileStorage are not supported in this implementation
   }
@@ -67,7 +97,10 @@ export function createNodeSqliteStorage(options) {
       },
       async getById(logical_agent_id) {
         try {
-          const row = await db.get(`SELECT * FROM logicalAgents WHERE logical_agent_id = ?`, logical_agent_id);
+          const row = await db.get(
+            `SELECT * FROM logicalAgents WHERE logical_agent_id = ?`,
+            logical_agent_id
+          );
           if (row) {
             return { ok: true, identity: row };
           } else {
@@ -290,7 +323,7 @@ export function createNodeSqliteStorage(options) {
       await db.close();
       try {
         const fs = await import("node:fs/promises");
-        await fs.unlink("cop_kernel.db");
+        if (filename !== ":memory:") await fs.unlink(filename);
       } catch (error) {}
       await initializeDb();
       return { ok: true };

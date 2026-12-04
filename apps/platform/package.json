@@ -114,8 +114,6 @@
     "recharts": "^3.10.1",
     "remark-gfm": "^4.0.1",
     "serialize-error": "^13.0.1",
-    "sqlite": "^5.1.1",
-    "sqlite3": "^6.0.1",
     "supabase": "^2.117.0",
     "swr": "^2.5.1",
     "tau-prolog": "^0.3.4",
