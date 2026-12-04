@@ -159,6 +159,22 @@ pnpm install
 
 Installation runs the repository's Git-hook setup through the root `prepare` script.
 
+### Deno remote-module locks
+
+PNPM owns the workspace NPM dependency graph. The root and the Cyrnea, Inseme
+and Platform `deno.lock` files retain remote URL integrity hashes, not a second
+resolution of the application manifests. Refresh their metadata from the owning
+directory with Deno 2.9.6:
+
+```bash
+DENO_NO_PACKAGE_JSON=1 deno install --lockfile-only --node-modules-dir=manual --lock=deno.lock --frozen-lockfile=false
+```
+
+Use the same environment setting when maintaining these remote-only locks.
+Do not apply this policy to Magistral's separate Deno lock, which contains
+explicit Deno-managed npm specifiers. Do not discard remote integrity hashes.
+
+
 ### Run applications
 
 ```bash

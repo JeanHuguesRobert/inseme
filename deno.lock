@@ -414,25 +414,5 @@
     "https://esm.sh/webidl-conversions@3.0.1?target=denonext": "4e20318d50528084616c79d7b3f6e7f0fe7b6d09013bd01b3974d7448d767e29",
     "https://esm.sh/whatwg-url@5.0.0/denonext/whatwg-url.mjs": "29b16d74ee72624c915745bbd25b617cfd2248c6af0f5120d131e232a9a9af79",
     "https://esm.sh/whatwg-url@5.0.0?target=denonext": "f001a2cadf81312d214ca330033f474e74d81a003e21e8c5d70a1f46dc97b02d"
-  },
-  "workspace": {
-    "packageJson": {
-      "dependencies": [
-        "npm:@eslint/js@^9.39.2",
-        "npm:@supabase/supabase-js@^2.90.1",
-        "npm:dotenv@^17.2.3",
-        "npm:eslint-plugin-react-hooks@^5.2.0",
-        "npm:eslint-plugin-react-refresh@~0.4.26",
-        "npm:eslint-plugin-react@^7.37.5",
-        "npm:eslint@^9.39.2",
-        "npm:glob@^11.0.1",
-        "npm:globals@^15.15.0",
-        "npm:lint-staged@^16.2.7",
-        "npm:node-fetch@3",
-        "npm:prettier@^3.7.4",
-        "npm:turbo@^2.7.3",
-        "npm:undici@^7.18.2"
-      ]
-    }
   }
 }
