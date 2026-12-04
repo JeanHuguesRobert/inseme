@@ -27,7 +27,7 @@
     "dotenv": "^18.0.3",
     "framer-motion": "^13.4.3",
     "geoportal-extensions-leaflet": "^2.4.3",
-    "glob": "^13.0.6",
+    "glob": "^14.0.6",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",
     "leaflet": "^1.9.4",
