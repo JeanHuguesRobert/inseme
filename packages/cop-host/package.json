@@ -39,7 +39,7 @@
     "lucide-react": "^0.577.0",
     "minimist": "^1.2.8",
     "qrcode": "^1.5.4",
-    "react-router-dom": "^7.18.4",
+    "react-router-dom": "^7.18.5",
     "serialize-error": "^13.0.1",
     "undici": "^8.11.2"
   },

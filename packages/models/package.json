@@ -21,6 +21,6 @@
     "kokoro-js": "^1.2.1",
     "node-fetch": "^3.3.2",
     "onnxruntime-node": "^1.30.0",
-    "ws": "^8.21.3"
+    "ws": "^8.23.0"
   }
 }

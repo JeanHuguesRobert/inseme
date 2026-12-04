@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@inseme/cop-host": "workspace:*",
-    "dompurify": "^3.4.16",
+    "dompurify": "^3.5.0",
     "lucide-react": "^0.577.0",
     "marked": "^18.0.14",
     "react-markdown": "^10.1.0",
