@@ -1,0 +1,43 @@
+// Isolated SQL recipe: install @electric-sql/pglite@0.6.1 in a scratch directory;
+// pass its dist/index.js absolute path via PGLITE_MODULE. No production connection.
+const {PGlite} = await import(process.env.PGLITE_MODULE || '@electric-sql/pglite');
+import {readFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const db = new PGlite();
+try {
+ await db.exec('create role anon; create role authenticated; create role service_role bypassrls;');
+ await db.exec(await readFile(new URL('../supabase/migrations/20261204195730_living_book_registry.sql',import.meta.url),'utf8'));
+ const scalar=async(q,p=[])=>Object.values((await db.query(q,p)).rows[0])[0];
+ await db.exec('set role service_role');
+ const e=await scalar("select living_book_registry.create_edition('capable')");
+ assert.equal(await scalar("select living_book_registry.create_edition('capable')"),e);
+ const code=await scalar("select code from living_book_registry.codes where object_id=$1",[e]);
+ assert.match(code,/^3[A-Z0-9]{2}-[A-Z0-9]{3}-[A-Z0-9]{3}$/);
+ assert.equal(await scalar("select living_book_registry.revise_edition($1,0,$2)",[e,{unknown:{keep:true},title:'Capable'}]),1);
+ assert.equal(await scalar("select living_book_registry.revise_edition($1,1,$2)",[e,{title:'Capable v2',unknown:{additional:null}}]),2);
+ assert.deepEqual(await scalar("select packet->'unknown' from living_book_registry.editions where edition_id=$1",[e]),{keep:true,additional:null});
+ await assert.rejects(scalar("select living_book_registry.revise_edition($1,1,$2)",[e,{title:'stale'}]));
+ const ev={sha256:'a'.repeat(64)};
+ const next=await scalar("select living_book_registry.freeze_edition($1,2,$2)",[e,ev]);
+ assert.notEqual(next,e);
+ assert.equal(await scalar("select living_book_registry.freeze_edition($1,2,$2)",[e,ev]),next);
+ await assert.rejects(scalar("select living_book_registry.freeze_edition($1,2,$2)",[e,{sha256:'b'.repeat(64)}]));
+ await assert.rejects(scalar("select living_book_registry.revise_edition($1,2,$2)",[e,{title:'bad'}]));
+ assert.equal(await scalar("select living_book_registry.current_edition('capable')"),next);
+ assert.equal(await scalar("select object_id from living_book_registry.resolve_3code($1)",[code]),e);
+ assert.notEqual(await scalar("select code from living_book_registry.codes where object_id=$1",[next]),code);
+ assert.equal(await scalar("select count(*)::int from living_book_registry.editions where book_id='capable'"),2);
+ assert.equal(await scalar("select count(*)::int from living_book_registry.edition_revisions where edition_id=$1",[e]),3);
+ await db.exec('reset role');
+ await db.exec("create sequence living_book_registry.test_draw_seq;");
+ await db.exec("create or replace function living_book_registry.draw_code() returns text language sql volatile as $$ select case when nextval('living_book_registry.test_draw_seq')=1 then '"+code+"' else '3ZZ-ZZZ-ZZZ' end $$;");
+ const second=await scalar("select living_book_registry.create_edition('fixture-other')");
+ assert.equal(await scalar("select code from living_book_registry.codes where object_id=$1",[second]),'3ZZ-ZZZ-ZZZ');
+ assert.equal(await scalar("select last_value::int from living_book_registry.test_draw_seq"),2);
+ await db.exec('set role anon');
+ await assert.rejects(db.query("select living_book_registry.current_edition('capable')"));
+ await db.exec('reset role');
+ console.log('PASS service_role operations and anon denial');
+ console.log('PASS forced collision and redraw; recursive patch retains unknown nested keys and explicit null');
+ console.log('PASS creation, idempotence, revisions, optimistic locking, unknown-field preservation, freeze, replay, conflicting evidence, immutability, successor, historical resolution, local history');
+} finally {await db.close();}
