@@ -38,6 +38,9 @@ jobs:
         with:
           deno-version: v2.9.6
 
+      - name: Check Deno remote-only integrity locks
+        run: node scripts/ops/check-deno-remote-locks.mjs
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 

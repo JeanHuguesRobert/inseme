@@ -172,7 +172,8 @@ DENO_NO_PACKAGE_JSON=1 deno install --lockfile-only --node-modules-dir=manual --
 
 Use the same environment setting when maintaining these remote-only locks.
 Do not apply this policy to Magistral's separate Deno lock, which contains
-explicit Deno-managed npm specifiers. Do not discard remote integrity hashes.
+explicit Deno-managed npm specifiers. Do not discard remote integrity hashes. The CI runs
+`node scripts/ops/check-deno-remote-locks.mjs` to enforce this separation.
 
 
 ### Run applications
