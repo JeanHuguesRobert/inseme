@@ -50,7 +50,8 @@ export async function runCorpusSleepHarness(options = {}) {
   const maxPairs = options.maxPairs || 50;
   const force = options.force !== false;
   const dryRun = Boolean(options.dryRun);
-  const writeBack = options.writeBack !== false;
+  const publishedCacheMode = Boolean(options.registryPath && options.cacheRoot);
+  const writeBack = options.writeBack !== false && !publishedCacheMode;
   const explicitRoot = options.root || null;
 
   // 1. Verify concurrency configuration adherence
@@ -111,7 +112,7 @@ export async function runCorpusSleepHarness(options = {}) {
   const sleepArgs = [
     sleepScript,
     "--json",
-    "--skip-repo-sync",
+
     // Portable audit worker: canonical consolidation belongs to its owning locality.
     "--skip-consolidation",
     "--budget-ms",
@@ -119,6 +120,19 @@ export async function runCorpusSleepHarness(options = {}) {
     "--max-pairs",
     String(maxPairs),
   ];
+  if (publishedCacheMode) {
+    sleepArgs.push(
+      "--registry",
+      path.resolve(options.registryPath),
+      "--published-cache-root",
+      path.resolve(options.cacheRoot),
+      "--published-cache-only",
+      "--repo-sync-force",
+      "--no-cop-evidence"
+    );
+  } else {
+    sleepArgs.push("--skip-repo-sync");
+  }
   if (force) sleepArgs.push("--force");
 
   let sleepOutput = null;
@@ -205,6 +219,10 @@ async function main() {
       options.maxPairs = parseInt(args[++i], 10);
     } else if (arg === "--root" && args[i + 1]) {
       options.root = args[++i];
+    } else if (arg === "--registry" && args[i + 1]) {
+      options.registryPath = args[++i];
+    } else if (arg === "--published-cache-root" && args[i + 1]) {
+      options.cacheRoot = args[++i];
     } else if (arg === "--dry-run") {
       options.dryRun = true;
     } else if (arg === "--no-write-back") {

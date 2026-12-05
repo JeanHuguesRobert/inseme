@@ -34,7 +34,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
   issues: write
 
 # Hosted CPU runners: keep ONNX Runtime, omit optional CUDA binaries.
@@ -54,6 +54,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: inseme
+          persist-credentials: false
 
       - name: Checkout Cogentia
         id: checkout_cogentia
@@ -63,6 +64,26 @@ jobs:
           repository: JeanHuguesRobert/cogentia
           path: cogentia
           token: ${{ github.token }}
+          persist-credentials: false
+
+      - name: Acquire canonical registry
+        id: registry
+        uses: actions/checkout@v4
+        with:
+          repository: JeanHuguesRobert/JeanHuguesRobert
+          path: corpus-registry
+          sparse-checkout: .cogentia.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # The cache is disposable; every run refreshes canonical refs. Unique
+      # immutable keys allow new objects to be retained after a warm restore.
+      - name: Restore public Corpus object cache
+        uses: actions/cache/restore@v4
+        with:
+          path: corpus-object-cache
+          key: corpus-public-git-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: corpus-public-git-v1-
 
       - name: Install pnpm
         id: install_pnpm
@@ -107,7 +128,7 @@ jobs:
         continue-on-error: true
         env:
           COGENTIA_SLEEP_STATE_ROOT: ${{ github.workspace }}/sleep-cycle-state
-          INPUT_BUDGET_MIN: ${{ github.event_name == 'push' && '1' || inputs.budget_minutes || '20' }}
+          INPUT_BUDGET_MIN: ${{ github.event_name == 'push' && '3' || inputs.budget_minutes || '20' }}
           INPUT_MAX_PAIRS: ${{ github.event_name == 'push' && '1' || inputs.max_pairs || '50' }}
           INPUT_DRY_RUN: ${{ github.event_name == 'push' || inputs.dry_run || false }}
         run: |
@@ -121,10 +142,20 @@ jobs:
             --budget-ms "$BUDGET_MS" \
             --max-pairs "$INPUT_MAX_PAIRS" \
             --root ./cogentia \
+            --registry ./corpus-registry/.cogentia.json \
+            --published-cache-root ./corpus-object-cache \
+            --no-write-back \
             $DRY_RUN_FLAG \
             --json > sleep-cycle-report.json 2>sleep-cycle-stderr.log
 
           cat sleep-cycle-report.json
+
+      - name: Save public Corpus object cache
+        if: steps.sleep_cycle.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: corpus-object-cache
+          key: corpus-public-git-v1-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload Sleep Cycle Report & Evidence
         if: always()

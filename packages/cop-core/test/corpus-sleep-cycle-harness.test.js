@@ -53,6 +53,30 @@ describe("Corpus Sleep Cycle CI Harness (Issue #116)", { timeout: 30000 }, () =>
     expect(res.evidence.details.pairs_evaluated).toBe(2);
     expect(res.evidence.details.candidate_signals).toBe(7);
   });
+  it("uses public cache mode without attempting canonical write-back", async () => {
+    const scripts = path.join(tmpDir, "scripts");
+    fs.mkdirSync(scripts);
+    fs.writeFileSync(
+      path.join(scripts, "run-corpus-sleep-cycle.js"),
+      `
+      const args = process.argv.slice(2);
+      for (const flag of ["--skip-consolidation", "--registry", "--published-cache-root", "--published-cache-only", "--repo-sync-force", "--no-cop-evidence"]) {
+        if (!args.includes(flag)) process.exit(1);
+      }
+      if (args.includes("--skip-repo-sync")) process.exit(2);
+      console.log(JSON.stringify({status:"completed"}));
+    `
+    );
+    const res = await runCorpusSleepHarness({
+      root: tmpDir,
+      budgetMs: 3000,
+      registryPath: path.join(tmpDir, "registry.json"),
+      cacheRoot: path.join(tmpDir, "cache"),
+      writeBack: true,
+    });
+    expect(res.ok).toBe(true);
+    expect(res.writeBack).toBeNull();
+  });
   it("never attempts write-back after a crashed engine", async () => {
     const scripts = path.join(tmpDir, "scripts");
     fs.mkdirSync(scripts);
