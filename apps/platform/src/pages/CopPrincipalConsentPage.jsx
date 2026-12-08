@@ -9,6 +9,7 @@ import { nasaWorkLocation } from "../lib/jhnNavigation.js";
 import AuthModal from "../components/common/AuthModal";
 import { useSupabase } from "../contexts/SupabaseContext";
 import "./CopPrincipalConsentPage.css";
+import { shouldApplyOwnedClose } from "./ownedCloseConsent.js";
 import {
   validateWorkCommissionReceipt,
   staleWorkPlan,
@@ -29,6 +30,8 @@ export default function CopPrincipalConsentPage() {
   const workDirect = challengeId === "work-commission";
   const [searchParams] = useSearchParams();
   const workPlanHash = searchParams.get("plan") || "";
+  const ownedCloseHash = searchParams.get("approve-owned-close") || "";
+  const ownedCloseAttempted = useRef(null);
   const validWorkPlan = SHA.test(workPlanHash);
   const workAttempted = useRef(null);
   const { session, loading } = useSupabase();
@@ -185,8 +188,20 @@ export default function CopPrincipalConsentPage() {
     workAttempted.current = workPlanHash;
     void commissionWork();
   }, [workDirect, validWorkPlan, workPlanHash, loading, token]);
-  async function decide(decision) {
-    if (!request || request.status !== "pending" || !token || busy || !validId) return;
+  async function decide(decision, ownedClose = false) {
+    if (!request || !token || busy || !validId) return;
+    if (
+      ownedClose
+        ? !shouldApplyOwnedClose({
+            challengeId,
+            hash: ownedCloseHash,
+            request,
+            authenticated: !!token,
+            busy,
+          })
+        : request.status !== "pending"
+    )
+      return;
     setBusy(true);
     setError("");
     try {
@@ -197,7 +212,11 @@ export default function CopPrincipalConsentPage() {
           "Content-Type": "application/json",
           Accept: "application/json",
         },
-        body: JSON.stringify({ payload_hash: request.payload_hash, decision }),
+        body: JSON.stringify({
+          payload_hash: request.payload_hash,
+          decision,
+          ...(ownedClose ? { intent: "owned-close" } : {}),
+        }),
         cache: "no-store",
       });
       const data = await response.json().catch(() => ({}));
@@ -227,6 +246,21 @@ export default function CopPrincipalConsentPage() {
       setBusy(false);
     }
   }
+  // The explicit link binds the exact proposal already requested by the owner.
+  // A generic historical link never submits a decision by itself.
+  const ownedCloseReady = shouldApplyOwnedClose({
+    challengeId,
+    hash: ownedCloseHash,
+    request,
+    authenticated: !!token,
+    busy,
+  });
+  useEffect(() => {
+    const key = challengeId + ":" + ownedCloseHash;
+    if (!ownedCloseReady || ownedCloseAttempted.current === key) return;
+    ownedCloseAttempted.current = key;
+    void decide("approve", true);
+  }, [ownedCloseReady, challengeId, ownedCloseHash]);
   return (
     <main style={{ maxWidth: 720, margin: "2rem auto", padding: "1rem" }}>
       <h1>
@@ -513,7 +547,7 @@ export default function CopPrincipalConsentPage() {
               {statusLabel} <small>(COP : {request.status})</small>
             </dd>
           </dl>
-          {request.status === "pending" ? (
+          {request.status === "pending" && !SHA.test(ownedCloseHash) ? (
             <section className="cop-consent-decision" aria-label="Décision sur le mandat">
               <h2>Votre décision</h2>
               <p>
@@ -544,6 +578,20 @@ export default function CopPrincipalConsentPage() {
               </div>
             </section>
           ) : null}
+          {SHA.test(ownedCloseHash) && ["pending", "approved"].includes(request.status) ? (
+            <section aria-label="Application du consentement exact">
+              <p role="status">
+                {busy
+                  ? "Enregistrement du consentement…"
+                  : "Application du consentement exact de fermeture des onglets."}
+              </p>
+              {error && ownedCloseReady ? (
+                <button type="button" onClick={() => decide("approve", true)}>
+                  Réessayer l’application
+                </button>
+              ) : null}
+            </section>
+          ) : null}
           {consentComplete ? (
             <section
               className="cop-consent-resolved"
@@ -558,7 +606,7 @@ export default function CopPrincipalConsentPage() {
               </p>
             </section>
           ) : null}
-          {request.status === "approved" ? (
+          {request.status === "approved" && !SHA.test(ownedCloseHash) ? (
             <p className="cop-consent-resolved" role="status">
               Approbation enregistrée. L’application éventuelle de l’amendement doit être confirmée
               séparément ; aucune nouvelle décision n’est attendue sur cette demande.
