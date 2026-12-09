@@ -6,6 +6,7 @@ visibility: public
 lifecycle_state: active
 language: en
 date: '2026-11-21'
+last_modified_at: '2026-12-09'
 ---
 
 # Hosted Cogentia Personal Twin onboarding
@@ -116,6 +117,21 @@ for the multi-agent capability gateway. Acceptance includes two users with
 different hosted Twins on the same infrastructure, and two independent
 client installations for one user. These are intended acceptance cases,
 not a claim that the multi-user OAuth service is deployed.
+
+## Coming of age and optional emancipation
+
+The first hosted alpha/beta Twins are intended to be able to acquire their
+own durable infrastructure progressively. The existing `personal_twin_maturity`
+projection already distinguishes `principal_claim`, `dedicated_supabase`
+and `github_memory`. Keep these independent; do not treat an OAuth login,
+a newly created account, or an infrastructure allocation as a completed
+coming-of-age event. The proposed milestone requires verified effective
+control and continuity by the Twin's own Principal, normally through an
+own Supabase project and GitHub memory repository. See the [refined
+fractal typology and acceptance proposal](provisional-twins-multi-instance.md#7-majority-emancipation-and-hosting--9-december-2026).
+No hosted experimental Twin has yet undergone that transition (Principal's
+observation, 2026-12-09). Do not require it for the first multi-user MCP
+trial or claim it has been implemented merely because the fields exist.
 
 ## Implementation
 

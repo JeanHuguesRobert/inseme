@@ -10,6 +10,7 @@ issue: https://github.com/JeanHuguesRobert/inseme/issues/57
 license: CC BY-SA 4.0
 affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Corsica
 date: '2026-09-15'
+last_modified_at: '2026-12-09'
 status: working-paper
 review:
   status: unreviewed
@@ -204,7 +205,69 @@ defined in Cogentia research:
 
 ---
 
-## 6. Security, RLS & Multi-Tenancy
+## 7. Majority, emancipation and hosting — 9 December 2026
+
+The Principal recalls the previously discussed **coming-of-age event**:
+acquiring increased independence through resources of one's own, typically
+a Supabase project and a GitHub account or organization under the control of
+the represented person's Principal. No transition of a hosted experimental
+Twin through this event has yet occurred, according to the Principal.
+The founding Twin's existing independence is not evidence of such a transition.
+
+The following vocabulary is an editorial proposal to refine the existing
+model, not new database status values or automatic authority grants.
+
+| Qualification | Independent property |
+| --- | --- |
+| Provisional | Subject represented; Principal not yet claimed. |
+| Claimed | Verified Principal bound to the existing semantic identity. |
+| Hosted | Uses infrastructure or services supplied by another Twin. |
+| Major (of age) | Foundational data and memory resources under its own Principal's effective control; coming-of-age event attested. |
+| Autonomous | Can maintain continuity independently of its initial host. |
+| Founding | Historical role in establishing a hosting lineage or ecosystem. |
+
+These properties are not mutually exclusive and do not replace L0–L4,
+H0–H3, domain maturity profiles, or effective mandates. Alpha/beta status
+is an independent field-trial designation. A claimed hosted Twin may
+remain hosted indefinitely. A major Twin may still purchase, borrow or
+share compute and inference with John or other hosts. Independence is
+not a requirement to stop cooperating. Founding status confers no authority
+over other Principals.
+
+### Proposed coming-of-age acceptance event
+
+The human Principal chooses the transition. A candidate milestone is
+verified control by that Principal of the canonical persistence and memory
+resources, initially a dedicated Supabase project and GitHub memory
+repository under their own account or organization. Account creation
+alone does not demonstrate control or continuity. Verify access/recovery,
+complete transfer or independently usable export of the relevant authorized
+state, preservation of identity and provenance, and an actual read/write
+and restore or continuity exercise. Account credentials remain with their
+proper holders; hosting and delegated access are separate decisions.
+
+Record the transition as an attributable lifecycle event with references
+to the Twin, decision, resource-control and continuity evidence. Reuse the
+existing COP journal and instance projections rather than add a second
+registry. Preserve TwinRoot, legitimate mandates, memory and relational
+history; distinguish changes in execution bindings or resource budgets.
+No automatic mandate expansion follows from greater independence.
+
+The milestone is not an entitlement to a particular commercial provider:
+the initial Supabase/GitHub combination is a concrete implementation
+profile. An equivalent independently controlled persistence and versioned
+memory arrangement may meet the same criterion. Emancipation from the
+original host can be partial, gradual or complete; later hosting or
+reparenting does not create a new Twin. Current resource control and
+historical coming-of-age evidence must remain distinguishable.
+
+See the [Digital Twin Trust Model](https://github.com/JeanHuguesRobert/cogentia/blob/main/research/digital_twin_trust_model.md)
+for maturity by domain and [Hosted Personal Twin onboarding](hosted-personal-twin-onboarding.md)
+for the multi-user entry path.
+
+---
+
+## 8. Security, RLS & Multi-Tenancy
 
 - **Secret Isolation:** Shared `instance_config` rows with `is_secret = true` are inaccessible to
   unauthorized roles and can only be read by the authenticated Principal of that specific instance.
