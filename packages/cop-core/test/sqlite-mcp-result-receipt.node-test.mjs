@@ -168,3 +168,34 @@ test("transaction rejects asynchronous callbacks without persisting them", () =>
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("optional trusted authority guard is checked inside the commit transaction", async () => {
+  const sqlite = createSqliteCopEventStore(":memory:");
+  try {
+    const control = await claimedControl(sqlite);
+    let permit = false;
+    let checked = 0;
+    const host = { admit: async () => control,
+      store: createSqliteMcpResultReceiptStore(sqlite, {
+        validateAppend(tx, event, receipt) {
+          checked++;
+          assert.equal(typeof tx.replay, "function");
+          assert.equal(tx.listTopic(event.topic.id).length, 0);
+          assert.equal(receipt.authenticated_actor, control.authenticated_actor);
+          return permit;
+        },
+      }),
+    };
+    assert.equal((await commitMcpContinuationResult(sample(), host)).reason, "result_authority_changed");
+    assert.equal(sqlite.listTopic("continuation:ctn_sqlite").length, 0);
+    permit = true;
+    const first = await commitMcpContinuationResult(sample(), host);
+    assert.equal(first.ok, true);
+    permit = false;
+    const replay = await commitMcpContinuationResult(sample(), host);
+    assert.equal(replay.duplicate, true);
+    assert.equal(first.receipt_ref, replay.receipt_ref);
+    assert.equal(checked, 2);
+    assert.equal(sqlite.listTopic("continuation:ctn_sqlite").length, 1);
+  } finally { sqlite.close(); }
+});

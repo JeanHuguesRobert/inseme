@@ -12,8 +12,13 @@ import { projectPacketCoordination, validateCurrentPacketClaim } from "./packet-
 const receiptOf = (event) => {
   if (!event) return null;
   const body = event.payload || {};
-  if (body.surface !== "mcp" || !body.result_digest ||
-      !body.candidate_result || !event.idempotency_key) return null;
+  if (
+    body.surface !== "mcp" ||
+    !body.result_digest ||
+    !body.candidate_result ||
+    !event.idempotency_key
+  )
+    return null;
   return {
     idempotency_key: body.submission_idempotency_key,
     continuation_id: body.candidate_result.continuation_id,
@@ -24,19 +29,29 @@ const receiptOf = (event) => {
   };
 };
 
-export function createSqliteMcpResultReceiptStore(copStore) {
-  if (!copStore || copStore.kind !== "sqlite" ||
-      typeof copStore.append !== "function" ||
-      typeof copStore.eventByIdempotency !== "function" ||
-      typeof copStore.transaction !== "function")
+export function createSqliteMcpResultReceiptStore(copStore, { validateAppend = null } = {}) {
+  // Optional trusted, synchronous authority recheck under the same commit
+  // lock. Never a callback supplied by an MCP request.
+  if (validateAppend !== null && typeof validateAppend !== "function")
+    throw new TypeError("invalid_mcp_receipt_authority_guard");
+  if (
+    !copStore ||
+    copStore.kind !== "sqlite" ||
+    typeof copStore.append !== "function" ||
+    typeof copStore.eventByIdempotency !== "function" ||
+    typeof copStore.transaction !== "function"
+  )
     throw new TypeError("requires existing sqlite COP event store");
   const read = (key) => receiptOf(copStore.eventByIdempotency(key));
   return {
-    async readReceipt(key) { return read(key); },
-    async readConfirmedReceipt(key) { return read(key); },
+    async readReceipt(key) {
+      return read(key);
+    },
+    async readConfirmedReceipt(key) {
+      return read(key);
+    },
     async appendUnique(key, event, proposedReceipt) {
-      if (event?.payload?.surface !== "mcp")
-        throw new Error("mcp_candidate_required");
+      if (event?.payload?.surface !== "mcp") throw new Error("mcp_candidate_required");
       // Rehash after decorating the payload; never inherit the prior hash.
       const { payload_hash: _oldPayloadHash, ...unhashedEvent } = event;
       const decorated = createCopEventEnvelope({
@@ -48,15 +63,20 @@ export function createSqliteMcpResultReceiptStore(copStore) {
         },
       });
       const witness = proposedReceipt.claim;
-      if (!witness || typeof witness.packet_ref !== "string" ||
-          !witness.packet_ref || typeof witness.claim_id !== "string" ||
-          !witness.claim_id || typeof witness.handler_ref !== "string" ||
-          !witness.handler_ref || !Number.isInteger(witness.epoch) ||
-          !Number.isInteger(witness.expected_generation))
+      if (
+        !witness ||
+        typeof witness.packet_ref !== "string" ||
+        !witness.packet_ref ||
+        typeof witness.claim_id !== "string" ||
+        !witness.claim_id ||
+        typeof witness.handler_ref !== "string" ||
+        !witness.handler_ref ||
+        !Number.isInteger(witness.epoch) ||
+        !Number.isInteger(witness.expected_generation)
+      )
         throw new Error("claim_fence_required");
       // Prevent unrelated continuation writes under a claim on another packet.
-      if (!proposedReceipt.packet_ref ||
-          witness.packet_ref !== proposedReceipt.packet_ref)
+      if (!proposedReceipt.packet_ref || witness.packet_ref !== proposedReceipt.packet_ref)
         throw new Error("claim_packet_mismatch");
       // All coordination writers and result writers must use this same store.
       const committed = copStore.transaction((tx) => {
@@ -65,17 +85,22 @@ export function createSqliteMcpResultReceiptStore(copStore) {
         // cause a new append and conflicting digests remain a hard error.
         if (existing) return { ok: true, duplicate: true, event: existing };
         const projection = projectPacketCoordination(
-          tx.listTopic(`packet-coordination:${witness.packet_ref}`)
-            .map(e => e.payload?.packet_coordination_event)
-            .filter(Boolean),
+          tx
+            .listTopic(`packet-coordination:${witness.packet_ref}`)
+            .map((e) => e.payload?.packet_coordination_event)
+            .filter(Boolean)
         );
         if (projection.generation !== witness.expected_generation)
           throw new Error("stale_packet_generation");
         const valid = validateCurrentPacketClaim(projection, {
-          claimId: witness.claim_id, handlerRef: witness.handler_ref,
-          epoch: witness.epoch, now: new Date(),
+          claimId: witness.claim_id,
+          handlerRef: witness.handler_ref,
+          epoch: witness.epoch,
+          now: new Date(),
         });
         if (!valid.ok) throw new Error("stale_claim");
+        if (validateAppend && validateAppend(tx, decorated, proposedReceipt) !== true)
+          throw new Error("result_authority_changed");
         const appended = tx.append(decorated);
         if (!appended?.ok) throw new Error(appended?.error || "cop_append_failed");
         return appended;
@@ -83,11 +108,14 @@ export function createSqliteMcpResultReceiptStore(copStore) {
       if (!committed.ok) throw new Error(committed.error);
       const outcome = committed.value;
       const persisted = receiptOf(outcome.event);
-      if (!persisted || persisted.authenticated_actor !== proposedReceipt.authenticated_actor ||
-          persisted.continuation_id !== proposedReceipt.continuation_id ||
-          persisted.attempt_id !== proposedReceipt.attempt_id ||
-          persisted.idempotency_key !== proposedReceipt.idempotency_key ||
-          persisted.result_digest !== proposedReceipt.result_digest)
+      if (
+        !persisted ||
+        persisted.authenticated_actor !== proposedReceipt.authenticated_actor ||
+        persisted.continuation_id !== proposedReceipt.continuation_id ||
+        persisted.attempt_id !== proposedReceipt.attempt_id ||
+        persisted.idempotency_key !== proposedReceipt.idempotency_key ||
+        persisted.result_digest !== proposedReceipt.result_digest
+      )
         throw new Error("idempotency_conflict");
       return { inserted: !outcome.duplicate };
     },

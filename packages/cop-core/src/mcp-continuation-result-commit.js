@@ -28,28 +28,40 @@ const keyFor = (s, actor) =>
  *   an in-memory cache.
  */
 export async function commitMcpContinuationResult(submission, host) {
-  if (!host || typeof host.admit !== "function" ||
-      typeof host.store?.readReceipt !== "function" ||
-      typeof host.store?.appendUnique !== "function" ||
-      typeof host.store?.readConfirmedReceipt !== "function")
+  if (
+    !host ||
+    typeof host.admit !== "function" ||
+    typeof host.store?.readReceipt !== "function" ||
+    typeof host.store?.appendUnique !== "function" ||
+    typeof host.store?.readConfirmedReceipt !== "function"
+  )
     return error("durable_host_contract_required");
   // Never infer actor, authorization, or budget from submission.
   const control = await host.admit(submission);
-  if (!control || typeof control.authenticated_actor !== "string" ||
-      !control.authenticated_actor.trim())
+  if (
+    !control ||
+    typeof control.authenticated_actor !== "string" ||
+    !control.authenticated_actor.trim()
+  )
     return error("unauthenticated_actor");
   const key = keyFor(submission, control.authenticated_actor);
   const prior = await host.store.readReceipt(key);
   const prepared = prepareMcpContinuationResult(submission, {
-    ...control, previous: prior || null,
+    ...control,
+    previous: prior || null,
   });
   if (!prepared.ok) return prepared;
   if (prepared.duplicate) {
     const verified = await host.store.readConfirmedReceipt(key);
     if (!verified || verified.receipt_ref !== prepared.receipt_ref)
       return error("receipt_not_durably_confirmed");
-    return { ok: true, duplicate: true, receipt_ref: verified.receipt_ref,
-      candidate_status: "observed", continuation_status: "not_yet_resolved" };
+    return {
+      ok: true,
+      duplicate: true,
+      receipt_ref: verified.receipt_ref,
+      candidate_status: "observed",
+      continuation_status: "not_yet_resolved",
+    };
   }
   const event = createCopEventEnvelope(prepared.event);
   const receipt = {
@@ -70,24 +82,30 @@ export async function commitMcpContinuationResult(submission, host) {
   } catch (cause) {
     // Distinguish a real idempotency conflict from uncertain storage errors.
     // A caller may retry a transient failure using the SAME key and digest.
-    const known = new Set(["idempotency_conflict", "claim_fence_required",
-      "claim_packet_mismatch", "stale_packet_generation", "stale_claim"]);
-    return error(known.has(cause?.message)
-      ? cause.message : "storage_outcome_uncertain");
+    const known = new Set([
+      "idempotency_conflict",
+      "claim_fence_required",
+      "claim_packet_mismatch",
+      "stale_packet_generation",
+      "stale_claim",
+      "result_authority_changed",
+    ]);
+    return error(known.has(cause?.message) ? cause.message : "storage_outcome_uncertain");
   }
   if (!committed || (committed.inserted !== true && committed.inserted !== false))
     return error("append_unconfirmed");
   const verified = await host.store.readConfirmedReceipt(key);
-  if (!verified || !verified.receipt_ref)
-    return error("receipt_not_durably_confirmed");
-  if (verified.result_digest !== prepared.result_digest)
-    return error("idempotency_conflict");
-  if (verified.authenticated_actor !== control.authenticated_actor ||
-      verified.continuation_id !== submission.continuation_id ||
-      verified.attempt_id !== submission.attempt_id)
+  if (!verified || !verified.receipt_ref) return error("receipt_not_durably_confirmed");
+  if (verified.result_digest !== prepared.result_digest) return error("idempotency_conflict");
+  if (
+    verified.authenticated_actor !== control.authenticated_actor ||
+    verified.continuation_id !== submission.continuation_id ||
+    verified.attempt_id !== submission.attempt_id
+  )
     return error("receipt_scope_mismatch");
   return {
-    ok: true, duplicate: !committed.inserted,
+    ok: true,
+    duplicate: !committed.inserted,
     receipt_ref: verified.receipt_ref,
     candidate_status: "observed",
     continuation_status: "not_yet_resolved",
