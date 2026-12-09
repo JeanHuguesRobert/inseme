@@ -118,6 +118,34 @@ different hosted Twins on the same infrastructure, and two independent
 client installations for one user. These are intended acceptance cases,
 not a claim that the multi-user OAuth service is deployed.
 
+### Individual-first enrollment and later collective Principals
+
+Principal direction, 2026-12-09: for the initial alpha/beta service, enroll
+ChatGPT accounts as conversational interfaces associated with identified
+natural persons. Each user has a Personal Twin; multiple independently
+authenticated client connections or accounts can attach to that same Twin.
+This is the initial Cogentia admission model, not an assertion that every
+external ChatGPT account proves a unique civil identity. Bind the verified
+local human identity and the external authentication evidence explicitly;
+never infer ownership from a display name or a self-declared client ID.
+
+Keep the general Principal/Subject/TwinRoot model compatible with collective
+subjects. A later collective Twin (for example a Corsica Twin acquiring
+independent governance) may have one or more conversational interfaces.
+An authenticated natural person acting for a collective must be distinguished
+from the collective Principal and from its agent: resolve membership,
+representative qualification and effective mandate through the collective's
+own governance. One person's login does not itself constitute collective
+authority. Do not equate emancipation of a collective Twin's infrastructure
+with legitimacy of its collective Principal. See [Inseme #30](https://github.com/JeanHuguesRobert/inseme/issues/30).
+
+Implement and test the natural-person enrollment path first in
+[Cogentia #368](https://github.com/JeanHuguesRobert/cogentia/issues/368).
+Collective enrollment remains a subsequent case-driven extension, not a
+prerequisite to the first multi-user MCP pilot. Do not hardwire a one-to-one
+relationship between an external account and a Twin, nor require a new
+identity registry for the collective extension.
+
 ## Coming of age and optional emancipation
 
 The first hosted alpha/beta Twins are intended to be able to acquire their
