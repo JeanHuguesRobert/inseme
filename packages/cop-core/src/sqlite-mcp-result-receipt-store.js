@@ -29,6 +29,10 @@ const receiptOf = (event) => {
   };
 };
 
+// Named export lets a caller require this commit-boundary contract rather than
+// silently passing an ignored options argument to an older deployed adapter.
+export const MCP_RESULT_RECEIPT_AUTHORITY_GUARD_VERSION = 1;
+
 export function createSqliteMcpResultReceiptStore(copStore, { validateAppend = null } = {}) {
   // Optional trusted, synchronous authority recheck under the same commit
   // lock. Never a callback supplied by an MCP request.
