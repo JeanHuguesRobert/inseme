@@ -82,6 +82,41 @@ per-Principal Cogentia MCP and useful-task Reality Test. See
 [Hosted Conversational Agents](hosted-conversational-agents.md) and
 [FractaCognition's real-user field learning](https://github.com/JeanHuguesRobert/cogentia/blob/main/research/fractacognition_principles.md#9-validated-learning-and-selective-propagation).
 
+## Multi-user MCP enrollment — Principal direction, 2026-12-09
+
+The inaugural alpha/beta service is a multi-user hosting arrangement, not
+merely several conversational clients of the founder's Twin. John provides
+shared infrastructure and capabilities to the initial hosted Personal Twins.
+Each participating person has their own semantic Twin identity and, upon
+verified claim, their own Principal binding. Several independently enrolled
+client installations can access the same Twin; installing another client
+does not provision another Twin. Client authentication must resolve the
+correct Principal and Twin, not default to John.
+
+The existing Provisional Twin pattern is the starting point for onboarding.
+In the current lifecycle vocabulary, `provisional` with `principal_id=null`
+means unclaimed. After an authenticated claim the Twin may remain hosted,
+with the same root identity and its own authority; becoming a user does not
+require a dedicated server, database or memory repository. Alpha/beta
+participation, claim status, hosting isolation and maturity of capabilities
+are separate dimensions. Promotion to independent infrastructure is optional.
+
+Capacity inheritance does not transmit John's private memory, credentials,
+mandate or authority. Keep per-Twin data and acts separately attributable;
+allocate and account for shared resources explicitly. A hosting Principal
+may govern the resources they provide, but does not thereby become the
+represented person's Principal. Enrollment, revocation of a client, and
+migration of the Twin are distinct operations. A revoked client must not
+invalidate the Twin or its other enrolled clients.
+
+The implementation follow-up is [Cogentia #368](https://github.com/JeanHuguesRobert/cogentia/issues/368),
+with [#325](https://github.com/JeanHuguesRobert/cogentia/issues/325) for the
+unified MCP endpoint and [#342](https://github.com/JeanHuguesRobert/cogentia/issues/342)
+for the multi-agent capability gateway. Acceptance includes two users with
+different hosted Twins on the same infrastructure, and two independent
+client installations for one user. These are intended acceptance cases,
+not a claim that the multi-user OAuth service is deployed.
+
 ## Implementation
 
 - Pure generic reconciliation: `packages/cop-host/src/instances/hostedPersonalTwin.js`.
