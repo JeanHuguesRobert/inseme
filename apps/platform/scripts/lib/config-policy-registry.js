@@ -29,6 +29,7 @@ const EXPLICIT_SECRET_KEYS = new Set([
   "oleole_session_secret",
   "postgres_url",
   "nasa_principal_subject",
+  "mcp_oauth_admission",
   "supabase_anon_key",
   "supabase_url",
 ]);
@@ -164,6 +165,7 @@ const JHN_VAULT_ONLY_KEYS = new Set([
   "mistral_api_key",
   "movement_name",
   "nasa_principal_subject",
+  "mcp_oauth_admission",
   "netlify_auth_token",
   "openai_embedding_model",
   "party_name",

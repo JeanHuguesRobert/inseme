@@ -90,29 +90,44 @@ test("policy registry reports required Vault configuration without exposing it",
   );
 });
 
-
 test("Cloudflare DNS/R2 Vault slots are governed secrets even without local .env mappings", () => {
   // The workstation promotion script creates these keys directly in Vault;
   // absence from ENV_KEY_MAPPING must not turn them into undocumented slots.
-  const keys = ["cloudflare_account_id", "cloudflare_api_key", "cloudflare_s3_access_key_id", "cloudflare_s3_api_endpoint", "cloudflare_s3_secret_access_key"];
+  const keys = [
+    "cloudflare_account_id",
+    "cloudflare_api_key",
+    "cloudflare_s3_access_key_id",
+    "cloudflare_s3_api_endpoint",
+    "cloudflare_s3_secret_access_key",
+  ];
   const registry = createJhnConfigPolicyRegistry({});
   for (const key of keys) {
     const policy = registry.entries.get(key);
     assert.equal(policy?.classification, "instance_secret", key);
     assert.deepEqual(policy.expected, { is_secret: true, is_public: false });
-    assert.equal(policy.required, false, "an optional Cloudflare provider must not break unrelated instances");
+    assert.equal(
+      policy.required,
+      false,
+      "an optional Cloudflare provider must not break unrelated instances"
+    );
   }
   const report = auditConfigHygiene({
     instance: "jhn",
-    vaultRows: keys.map(key => ({ key, value: `CONFIDENTIAL-${key}`, is_secret: true, is_public: false })),
-    cacheTargets: [], envKeyMapping: {}, policyRegistry: registry,
+    vaultRows: keys.map((key) => ({
+      key,
+      value: `CONFIDENTIAL-${key}`,
+      is_secret: true,
+      is_public: false,
+    })),
+    cacheTargets: [],
+    envKeyMapping: {},
+    policyRegistry: registry,
   });
   assert.equal(report.summary.registry_missing, 0);
   assert.equal(report.summary.metadata_policy_mismatches, 0);
   assert.equal(report.summary.required_vault_issues, 2); // preexisting required GitHub slots
   assert.equal(JSON.stringify(report).includes("CONFIDENTIAL"), false);
 });
-
 
 test("JHN session HMAC key and PostgreSQL URL are server-only secrets", () => {
   const keys = ["oleole_session_secret", "postgres_url"];
@@ -121,8 +136,16 @@ test("JHN session HMAC key and PostgreSQL URL are server-only secrets", () => {
     postgres_url: ["POSTGRES_URL"],
   });
   const report = auditConfigHygiene({
-    instance: "jhn", policyRegistry: registry, cacheTargets: [], envKeyMapping: {},
-    vaultRows: keys.map(key => ({ key, value: `PRIVATE_${key}`, is_secret: true, is_public: false })),
+    instance: "jhn",
+    policyRegistry: registry,
+    cacheTargets: [],
+    envKeyMapping: {},
+    vaultRows: keys.map((key) => ({
+      key,
+      value: `PRIVATE_${key}`,
+      is_secret: true,
+      is_public: false,
+    })),
   });
   for (const key of keys) {
     assert.equal(registry.entries.get(key)?.classification, "instance_secret");
@@ -138,7 +161,18 @@ test("JHN session HMAC key and PostgreSQL URL are server-only secrets", () => {
 test("live audit query cannot mix another twin's Vault rows into JHN", async () => {
   const { readFile } = await import("node:fs/promises");
   const { fileURLToPath } = await import("node:url");
-  const source = await readFile(fileURLToPath(new URL("./config-hygiene-audit.js", import.meta.url)), "utf8");
+  const source = await readFile(
+    fileURLToPath(new URL("./config-hygiene-audit.js", import.meta.url)),
+    "utf8"
+  );
   assert.match(source, /instance !== "jhn"/);
   assert.match(source, /\.eq\("instance_id", JHN_ROOT_INSTANCE_ID\)/);
+});
+
+test("OAuth admission stays in the server-only instance Vault", () => {
+  const registry = createJhnConfigPolicyRegistry({});
+  const p = registry.entries.get("mcp_oauth_admission");
+  assert.deepEqual(p.expected, { is_secret: true, is_public: false });
+  assert.equal(p.vault, "canonical");
+  assert.equal(registry.env.has("MCP_OAUTH_ADMISSION"), false);
 });
