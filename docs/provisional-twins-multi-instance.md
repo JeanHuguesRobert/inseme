@@ -75,6 +75,52 @@ the same referent. A verified common identity does not authorize merging
 their evidence, private observations or authority. Names alone do not prove
 that two records refer to one person.
 
+### 1.2. Fractal plurality of maps — Principal decision, 2026-12-10
+
+The person or collective is the territory; each Twin representation is a map.
+The Principal explicitly requires the architecture to preserve the plurality
+of these maps and rejects a centralized solution. Even a sovereign Personal
+Twin is a self-representation, not the referent itself. A self-description
+has its own provenance and authority; it does not erase others' documented
+observations or confer authority over their independent representations.
+
+The common protocol is shared; the directory is not globally authoritative.
+Each observing Twin can maintain its own directory, including Subjects not
+yet known elsewhere. One Supabase deployment may host many such directories,
+and multiple independent databases may federate. Physical co-hosting,
+synchronization and identity correspondence do not imply central ownership,
+mandatory disclosure, or a single canonical biography.
+
+Implementation consequences (proposed):
+- Keep Subject references namespace-scoped, globally addressable where
+  possible, and distinguish them from representation identifiers.
+- Identify each representation by its observing standpoint and stable
+  referent reference (with explicit scope where multiple maps are useful).
+  Hosting is not the standpoint. Preserve IDs through migration.
+- Represent cross-directory identity correspondences as attributable,
+  source-backed, revisable assertions. A matching Wikidata, GEDCOM or other
+  external identifier is evidence, not a mandatory global primary key.
+- Exchange source references, selected assertions and corrections under
+  applicable access rules. Preserve disagreements, dates, context,
+  originator and source lineage. No global last-writer-wins record and
+  no unconditional transitive merging of identity candidates.
+- Local deduplication and consolidated views are useful, but a consolidated
+  view is another map, not the authoritative replacement of its inputs.
+  COP records each actual observation, exchange and resource posting once;
+  replicas and derived projections reference that origin rather than
+  duplicate the act or its accounting.
+
+Acceptance: two independently controlled directories can represent one
+historical person with different birth assertions; exchange their references
+and corrections; establish a revisable identity correspondence without
+overwriting either map; and rebuild their own projections independently.
+One can operate when the other is unavailable. Reparenting, withdrawal of
+access or a failed correspondence must not erase the other directory's
+identity or legitimate history. Use the existing Gaffory case, including
+the 1704/1710 disagreement and distinct François-Antoine homonyms, to test
+this contract. No production schema or authority change follows from this
+documentary decision.
+
 **Living Book contributors:** represent an identified contributor in the
 existing Supabase instance/Subject model, at least as a minimal Provisional
 Twin if no appropriate representation or sovereign Twin already exists.
