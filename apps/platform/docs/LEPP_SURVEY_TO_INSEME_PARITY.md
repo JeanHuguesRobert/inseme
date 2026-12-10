@@ -1,11 +1,18 @@
 ---
 title: Matrice de Parité Survey → Inseme Platform — LePP / pertitellu-corte
 date: '2026-08-31'
+last_modified_at: '2026-12-10'
+author: unknown
+document_role: source
+document_kind: software-doc
+visibility: public
+lifecycle_state: working
+canonical_url: https://github.com/JeanHuguesRobert/inseme/blob/main/apps/platform/docs/LEPP_SURVEY_TO_INSEME_PARITY.md
 version: 1.0.0
 issue: https://github.com/JeanHuguesRobert/inseme/issues/59
 instance: pertitellu-corte
-canonical_domain: lepp.fr
-status: active
+canonical_domain: lepp.baronsmariani.org
+status: working-paper
 license: CC BY-SA 4.0
 affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Corsica
 language: fr
@@ -29,6 +36,86 @@ Corte (`lepp.fr`)** depuis le runtime historique
 [`JeanHuguesRobert/survey`](https://github.com/JeanHuguesRobert/survey) vers le runtime unifié
 [`apps/platform`](../README.md) dans `inseme`, conformément aux contrats du **Continuous Operation
 Protocol (COP)** et à l'issue [#59](https://github.com/JeanHuguesRobert/inseme/issues/59).
+
+---
+
+## 0. Orientation consolidée — décision du Principal, 10 décembre 2026
+
+Inseme est la seconde génération de Survey. Il s'agit de poursuivre la reprise
+progressive des fonctionnalités effectivement développées dans Survey, sans
+recommencer leur conception ni réactiver leurs anciens chemins d'écriture
+sans examen. Le socle de la nouvelle génération est COP, en particulier sa
+comptabilité stricte. La parité fonctionnelle est une trajectoire, non une
+obligation de reproduire à l'identique les mécanismes historiques.
+
+Les faits et décisions sont inscrits une fois comme événements durables,
+avec identité, provenance et autorité adaptées à l'acte ; les biographies,
+portefeuilles et historiques en sont des projections. Les ressources
+effectivement mobilisées relèvent de [COP/Accounting](../../../packages/cop-core/COP_ACCOUNTING.md) :
+quantités et unités explicites, réservation et règlement lorsque requis,
+imputation unique, consolidation sans double comptage, corrections par
+événements compensatoires. Ne pas inventer une valorisation monétaire ni une
+émission de Kudos pour chaque contribution. La traçabilité des actes et la
+comptabilité des ressources sont complémentaires, pas synonymes.
+
+Les Livres Vivants offrent un premier terrain de reprise fonctionnelle :
+un contributeur humain identifié nominativement, une contribution attribuée,
+une révision Wiki gouvernée et une publication éditoriale. Le contributeur
+est un rôle du Subject existant (#30), non une seconde identité ni un registre
+universel. La lecture reste libre ; identité publique et coordonnées privées
+restent distinctes. Les actes d'un mandataire sont contrôlables par ses
+mandants. Voir [asymétrie démocratique](https://github.com/JeanHuguesRobert/cogentia/blob/main/research/cogentia_commons_visibility_and_private_modes.md#32-democratic-transparency-asymmetry--principal-clarification-2026-12-10).
+
+### Rectification de l'état historique
+
+Les sections historiques ci-dessous décrivent le projet de preview d'août 2026 ;
+elles ne constituent pas une preuve de l'état opérationnel actuel. La cible
+canonique de LePP est désormais **lepp.baronsmariani.org** (décision du
+13 novembre, [#59](https://github.com/JeanHuguesRobert/inseme/issues/59)).
+Fracta a été détruit ; Fracta2 est le nœud principal provisoire, sans que cela
+établisse à lui seul un déploiement civique. La migration civique
+`20260901110000_civic_wiki_and_kudocracy_baseline.sql` a été écartée, non
+déployée : voir [migrations superseded](../supabase/superseded/README.md).
+La base historique Survey est une source d'archive distincte ; son Data API
+a été désactivé et vérifié le 22 novembre (#59). Ne pas la réutiliser comme
+runtime ni recopier la migration écartée.
+
+### Première tranche verticale proposée : contribution Wiki et portefeuille
+
+Cas de référence : Corti (Barons-Mariani #165), sans l'assimiler à l'instance
+civique Pertitellu. Réutiliser la brique Wiki, les identités Inseme et le
+Portefeuille Citoyen, plutôt que créer une application ou une base de
+contributeurs concurrente.
+
+| Étape | Source ou brique à réutiliser | Preuve attendue |
+|---|---|---|
+| Identifier le contributeur | #30, compte et Subject | Identité nominative déclarée et provenance du rattachement ; preuve d'authentification distincte |
+| Proposer une correction | brique-wiki et parcours courriel existant | Acte durable attribué ; proposition distincte de l'acceptation |
+| Accepter et inscrire la révision | #32, GitWikiRepository | SHA attendu, commit canonique, conflit explicite |
+| Projeter la page | Wiki + projection reconstruisible | Révision source et état courant concordants |
+| Projeter les biographies | CivicPortfolio, Factory #353 | Même référence d'acte côté personne et Livre, pas de duplication |
+| Rendre compte des ressources | COP/Accounting existant | Mesure ou non-mesure explicite, budget applicable, imputation et consolidation vérifiables |
+
+Constat du dépôt au 10 décembre : Survey possède encore un endpoint JSON Feed
+`/api/feed/activity/:userId` (posts, compteurs, profil public) ;
+l'équivalent Inseme `apps/platform/netlify/edge-functions/feed-endpoints.js`
+est un fichier vide sur le plan fonctionnel. Le composant CivicPortfolio
+existe des deux côtés. Restaurer son contrat de lecture à partir de faits
+COP publics, plutôt que recopier l'ancien SELECT sur les tables applicatives.
+Les compteurs inconnus doivent rester inconnus et le feed historique ne
+constitue pas un journal COP. Les écritures actuelles du Wiki sont encore
+DB-first ; la convergence Git-first de #32 reste ouverte.
+
+**Recette minimale avant migration de production** : un scénario local avec
+deux Subjects de test, une proposition puis une révision canonique, reprise
+après échec de projection, rejet d'une révision concurrente périmée,
+rejeu idempotent sans double imputation, reconstruction du portefeuille et de
+la biographie depuis les traces, et contrôle de la non-publication des
+coordonnées et des contenus privés. Les coûts de l'assistance éventuelle
+sont suivis dans leur traitement COP existant, non dans un nouveau ledger.
+Aucun déploiement ni changement de schéma de production n'est impliqué par
+cette recette. Les paquets #30, #32, #59 et Cogentia #353 restent propriétaires
+de leurs responsabilités.
 
 ---
 
@@ -192,7 +279,7 @@ l'intégralité des innovations introduites dans sa _reasoning loop_ et le subst
 2. **Slice 2 (Terminée)** : Hébergement sur la base Supabase d'Agent John (`ndiysuhzmztatpxbkezn`),
    extension `instance_config` scopée avec héritage, script de seed `pertitellu-hosted-seed.sql` et
    bundle `dist-fracta-preview`.
-3. **Slice 3 & 4 (Terminées)** : Schéma de données civique multi-instance pour le Wiki collaboratif
-   et Kudocracy (`20260901110000_civic_wiki_and_kudocracy_baseline.sql`).
+3. **Slice 3 & 4 (À reprendre)** : le schéma civique initial a été écarté avant déploiement.
+   Remplacement testé à construire selon #59 et #32 ; la migration superseded ne doit pas être rejouée.
 4. **Slice 5 (Phase 6)** : Intégration conversationnelle Ophélia avec persona civique, RAG
    Wiki/Actes et frontière de mandat gouverné (`Capability / Mandates`).

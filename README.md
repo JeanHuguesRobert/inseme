@@ -2,7 +2,7 @@
 title: Inseme
 author: unknown
 date: '2026-06-22'
-last_modified_at: '2026-11-13'
+last_modified_at: '2026-12-10'
 document_role: source
 document_kind: documentation
 visibility: public
@@ -30,6 +30,16 @@ Inseme is an open-source monorepo for civic participation, collective intelligen
 cognitive orchestration. It contains deployable applications, reusable civic modules ("briques"),
 the Cognitive Orchestration Protocol (COP), AI mediation and routing components, and the research
 documents that explain how those pieces fit together.
+
+**Continuity with Survey — Principal clarification, 2026-12-10.** Inseme is the
+second generation of [Survey](https://github.com/JeanHuguesRobert/survey), not a
+replacement of its civic purpose. Recover its useful features incrementally as
+reusable briques, on the stronger foundation of COP's durable, attributable acts,
+mandates and strict resource accounting. Preserve functional continuity while
+replacing obsolete persistence and authority mechanisms. Living Books provide
+concrete early cooperative use cases; they do not create a separate social
+platform. See the [parity matrix and first contribution slice](apps/platform/docs/LEPP_SURVEY_TO_INSEME_PARITY.md)
+and [COP/Accounting](packages/cop-core/COP_ACCOUNTING.md).
 
 The repository is not a single finished product. It is an active engineering and research workspace:
 the three host applications are usable development surfaces, the brique ecosystem has mixed
