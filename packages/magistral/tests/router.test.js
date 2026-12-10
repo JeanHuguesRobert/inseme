@@ -452,3 +452,72 @@ test("host-owned accounting receipt replaces provisional fiat estimate", async (
   );
   assert.equal(calls, 2);
 });
+
+test("HTTP 202 is a continuation acknowledgement, not a completed or accounted inference", async () => {
+  let calls = 0;
+  let fallbackCalls = 0;
+  let accountingCalls = 0;
+  const pending = { object: "magistral.pending", request_id: "fixture-pending", state: "queued" };
+  const router = createRouter({
+    map: [
+      {
+        id: "browser",
+        model: "fixture-browser",
+        tier: "fixture-browser",
+        no_fallback_on_error: true,
+      },
+      { id: "fallback", model: "fallback", tier: "fallback" },
+    ],
+    log: () => {},
+    invokeNode: async ({ node, headers }) => {
+      if (node.id !== "browser") {
+        fallbackCalls++;
+        throw new Error("unexpected fallback");
+      }
+      assert.equal(headers["X-Client-Request-Id"], "stable-fixture");
+      calls++;
+      if (calls <= 2)
+        return new Response(JSON.stringify(pending), {
+          status: 202,
+          headers: { "Content-Type": "application/json", "Retry-After": "2" },
+        });
+      return new Response(JSON.stringify({ choices: [{ message: { content: "verified" } }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    },
+  });
+  const payload = {
+    model: "fixture-browser",
+    messages: [{ role: "user", content: "fixture" }],
+    _client_request_id: "stable-fixture",
+  };
+  const opts = {
+    strictTier: true,
+    receiptAccounting: () => {
+      accountingCalls++;
+      return "cop:event:fixture";
+    },
+  };
+  for (const options of [{}, opts]) {
+    const r = await router.route(payload, "fixture-browser", options);
+    assert.equal(r.status, 202);
+    assert.deepEqual(await r.json(), pending);
+    assert.equal(r.headers.get("Retry-After"), "2");
+    assert.equal(r.headers.get("X-COP-Packet-ID"), null);
+    assert.equal(r.headers.get("X-COP-Provisional-Cost-USD"), null);
+    assert.equal(r.headers.get("X-COP-Accounting-Receipt"), null);
+  }
+  assert.equal(accountingCalls, 0);
+  assert.equal(router.registry.get("browser").successes, 0);
+  for (const e of router.trafficLog.getEntries()) {
+    assert.equal(e.accountingStatus, "pending");
+    assert.equal(e.provisionalCostUsd, undefined);
+  }
+  const done = await router.route(payload, "fixture-browser", opts);
+  assert.equal(done.status, 200);
+  assert.equal(done.headers.get("X-COP-Accounting-Receipt"), "cop:event:fixture");
+  assert.equal(accountingCalls, 1);
+  assert.equal(router.registry.get("browser").successes, 1);
+  assert.equal(fallbackCalls, 0);
+});

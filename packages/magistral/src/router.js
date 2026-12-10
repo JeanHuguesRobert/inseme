@@ -516,6 +516,17 @@ export function createRouter({
           continue;
         }
 
+        // A deferred continuation has not delivered inference. Preserve the
+        // provider's polling contract; neither settle nor estimate spending
+        // for an HTTP acknowledgement, even when res.ok is true.
+        if (res.status === 202) {
+          logEntry.status = 202;
+          logEntry.latencyMs = Date.now() - startTime;
+          logEntry.accountingStatus = "pending";
+          trafficLog.append(logEntry);
+          return res;
+        }
+
         registry.recordSuccess(node.id, startTime);
         logEntry.status = res.status;
 

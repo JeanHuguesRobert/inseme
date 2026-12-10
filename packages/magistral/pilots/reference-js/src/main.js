@@ -11,7 +11,11 @@ import {
   sanitizeNodeForPersistence,
 } from "../../../src/router.js";
 import { invokeAcpStdio } from "./acp-executor.js";
-import { createEmbeddingServiceConfig, handleEmbeddingRequest, publicEmbeddingStatus } from "./embedding-service.js";
+import {
+  createEmbeddingServiceConfig,
+  handleEmbeddingRequest,
+  publicEmbeddingStatus,
+} from "./embedding-service.js";
 import { createServiceHost } from "../../../../cop-host/src/http/service-host.js";
 
 const METRICS_FILE = ".metrics-cache.json";
@@ -184,14 +188,29 @@ async function boot() {
         interfaces: [
           { href: "/v1/models", protocol: "openai-compatible" },
           { href: "/v1/chat/completions", protocol: "openai-compatible" },
-          ...(embeddingService.enabled ? [{ href: "/v1/embeddings", protocol: "openai-compatible" }] : []),
+          ...(embeddingService.enabled
+            ? [{ href: "/v1/embeddings", protocol: "openai-compatible" }]
+            : []),
           { href: "/v1/magistral/metrics", protocol: "magistral/v1" },
         ],
-        capabilities: mapNodes.map((node) => ({
-          id: node.id,
-          adapter: node.adapter || "http",
-          tier: node.tier,
-        })).concat(embeddingService.enabled ? [{ id: "embeddings", adapter: embeddingService.provider, tier: "embedding", ...publicEmbeddingStatus(embeddingService) }] : []),
+        capabilities: mapNodes
+          .map((node) => ({
+            id: node.id,
+            adapter: node.adapter || "http",
+            tier: node.tier,
+          }))
+          .concat(
+            embeddingService.enabled
+              ? [
+                  {
+                    id: "embeddings",
+                    adapter: embeddingService.provider,
+                    tier: "embedding",
+                    ...publicEmbeddingStatus(embeddingService),
+                  },
+                ]
+              : []
+          ),
       };
       return new Response(req.method === "HEAD" ? null : JSON.stringify(body), {
         headers: corsHeaders,
@@ -277,7 +296,9 @@ async function boot() {
 
     if (url.pathname === "/v1/magistral/embeddings/status" && req.method === "GET") {
       corsHeaders.set("Content-Type", "application/json");
-      return new Response(JSON.stringify(publicEmbeddingStatus(embeddingService)), { headers: corsHeaders });
+      return new Response(JSON.stringify(publicEmbeddingStatus(embeddingService)), {
+        headers: corsHeaders,
+      });
     }
 
     if (url.pathname === "/v1/embeddings" && req.method === "POST") {
@@ -286,8 +307,10 @@ async function boot() {
       const authorization = req.headers.get("authorization") || "";
       if (authorization !== `Bearer ${apiToken}`) {
         corsHeaders.set("Content-Type", "application/json");
-        return new Response(JSON.stringify({error:{code:"magistral_unauthorized"}}),
-          {status:401,headers:corsHeaders});
+        return new Response(JSON.stringify({ error: { code: "magistral_unauthorized" } }), {
+          status: 401,
+          headers: corsHeaders,
+        });
       }
       let payload;
       try {
@@ -297,7 +320,10 @@ async function boot() {
       }
       const result = await handleEmbeddingRequest(payload, embeddingService);
       corsHeaders.set("Content-Type", "application/json");
-      return new Response(JSON.stringify(result.body), { status: result.status, headers: corsHeaders });
+      return new Response(JSON.stringify(result.body), {
+        status: result.status,
+        headers: corsHeaders,
+      });
     }
 
     // POST /v1/magistral/nodes/:id/disable
@@ -432,7 +458,10 @@ async function boot() {
     }
 
     // POST /v1/chat/completions
-    if ((url.pathname === "/v1/chat/completions" || url.pathname === "/v1/completions") && req.method === "POST") {
+    if (
+      (url.pathname === "/v1/chat/completions" || url.pathname === "/v1/completions") &&
+      req.method === "POST"
+    ) {
       const authHeader = req.headers.get("authorization") || "";
       if (authHeader !== `Bearer ${apiToken}`) {
         corsHeaders.set("Content-Type", "application/json");
@@ -457,11 +486,19 @@ async function boot() {
       if (legacy) {
         if (typeof payload?.prompt !== "string" || payload.stream === true) {
           corsHeaders.set("Content-Type", "application/json");
-          return new Response(JSON.stringify({error:{type:"invalid_request_error",
-            code:"legacy_prompt_text_only_nonstream"}}),{status:422,headers:corsHeaders});
+          return new Response(
+            JSON.stringify({
+              error: { type: "invalid_request_error", code: "legacy_prompt_text_only_nonstream" },
+            }),
+            { status: 422, headers: corsHeaders }
+          );
         }
         // The shared Magistral router remains the sole provider selection path.
-        payload = {...payload,messages:[{role:"user",content:payload.prompt}],stream:false};
+        payload = {
+          ...payload,
+          messages: [{ role: "user", content: payload.prompt }],
+          stream: false,
+        };
         delete payload.prompt;
       }
       // Preserve origin lineage for recursion refusal in the local provider.
@@ -472,11 +509,10 @@ async function boot() {
       const chain = genericChain || legacyChain;
       if (typeof chain === "string" && /^[a-zA-Z0-9_,.:/-]{1,256}$/.test(chain)) {
         payload._continuation_call_chain = chain;
-        if (legacyChain === chain)payload._cogentia_call_chain = chain;
+        if (legacyChain === chain) payload._cogentia_call_chain = chain;
       }
       const clientRequestId = req.headers.get("x-client-request-id");
-      if (typeof clientRequestId === "string" &&
-          /^[a-zA-Z0-9_.:-]{1,128}$/.test(clientRequestId)) {
+      if (typeof clientRequestId === "string" && /^[a-zA-Z0-9_.:-]{1,128}$/.test(clientRequestId)) {
         payload._client_request_id = clientRequestId;
       }
       const tier = payload.model || "fast";
@@ -489,12 +525,20 @@ async function boot() {
         }
         // Preserve upstream errors; a 504 from a browser-backed CPS provider
         // is an unknown/pending outcome, never a successful completion.
-        if (legacy && upstreamRes.ok) {
+        if (legacy && upstreamRes.status === 200) {
           const data = await upstreamRes.json();
-          return new Response(JSON.stringify({...data,object:"text_completion",
-            choices:(data.choices||[]).map(c=>({index:c.index,
-              text:c.message?.content||"",finish_reason:c.finish_reason||"stop"}))}),
-            {status:upstreamRes.status,headers:corsHeaders});
+          return new Response(
+            JSON.stringify({
+              ...data,
+              object: "text_completion",
+              choices: (data.choices || []).map((c) => ({
+                index: c.index,
+                text: c.message?.content || "",
+                finish_reason: c.finish_reason || "stop",
+              })),
+            }),
+            { status: upstreamRes.status, headers: corsHeaders }
+          );
         }
         return new Response(upstreamRes.body, { status: upstreamRes.status, headers: corsHeaders });
       } catch (err) {
