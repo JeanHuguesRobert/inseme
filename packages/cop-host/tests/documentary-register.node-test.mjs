@@ -34,3 +34,17 @@ test("rejects unpinned evidence, dangling links and private input",()=>{
  assert.throws(()=>planDocumentaryRegister({...s,sources:{doc:{uri:"https://example.com"}}},opts),/unpinned/);
  assert.throws(()=>planDocumentaryRegister({...s,relationships:[{...s.relationships[0],object:"missing"}]},opts),/invalid relation/);
 });
+
+test("append-only batch may link an explicitly referenced prior receipt",()=>{
+ const previous={receipt_id:"5e48ad39-6f51-46ce-8c0e-ef4a279e2f63",subject_ids:["old"]};
+ const seed={...s,extends:previous,relationships:[{...s.relationships[0],subject:"old"}]};
+ const plan=planDocumentaryRegister(seed,opts);
+ assert.equal(plan.rows.length,2);
+ assert.equal(plan.previous.subject_refs[0],"subject:test:old");
+ assert.equal(plan.event.payload.act_kind,"subject.documentary-register.extend");
+ assert.equal(plan.event.payload.links[0].event_id,previous.receipt_id);
+ assert.equal(plan.rows[1].metadata.documentary_register.relationships[0].subject_ref,"subject:test:old");
+ assert.match(renderDocumentaryRegisterSql(plan),/previous subject missing or ambiguous/);
+ assert.throws(()=>planDocumentaryRegister({...seed,extends:{...previous,subject_ids:["one"]}},opts),/invalid previous subject/);
+ assert.throws(()=>planDocumentaryRegister({...seed,relationships:[{...seed.relationships[0],object:"old"}]},opts),/invalid relation/);
+});

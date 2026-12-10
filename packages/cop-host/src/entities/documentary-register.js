@@ -50,10 +50,32 @@ export function planDocumentaryRegister(seed, options) {
     s.assertions.forEach(evidence);
     subjects.set(s.id, s);
   }
+  const previous = seed.extends ?? null;
+  const previousIds = new Set();
+  if (previous) {
+    requireThat(
+      uuid.test(previous.receipt_id) &&
+        Array.isArray(previous.subject_ids) &&
+        previous.subject_ids.length > 0,
+      "invalid previous receipt"
+    );
+    for (const id of previous.subject_ids) {
+      requireThat(
+        token.test(id) && !subjects.has(id) && !previousIds.has(id),
+        "invalid previous subject"
+      );
+      previousIds.add(id);
+    }
+  }
+  const known = (id) => subjects.has(id) || previousIds.has(id);
   const relIds = new Set();
   for (const r of seed.relationships) {
     requireThat(
-      token.test(r.id) && !relIds.has(r.id) && subjects.has(r.subject) && subjects.has(r.object),
+      token.test(r.id) &&
+        !relIds.has(r.id) &&
+        known(r.subject) &&
+        known(r.object) &&
+        (subjects.has(r.subject) || subjects.has(r.object)),
       "invalid relation"
     );
     evidence(r);
@@ -102,7 +124,9 @@ export function planDocumentaryRegister(seed, options) {
   const record = createFractalogActRecord({
     record_id: `flr:${key}`,
     act_id: `act:${key}`,
-    act_kind: "subject.documentary-register.seed",
+    act_kind: previous
+      ? "subject.documentary-register.extend"
+      : "subject.documentary-register.seed",
     act_phase: "committed",
     owner_instance_ref: observerRef,
     owner_instance_id: observerId,
@@ -114,6 +138,7 @@ export function planDocumentaryRegister(seed, options) {
     },
     trace: { dataset_hash: datasetHash, source_uri: sourceUri, dataset: seed },
     effect: { projection: "public.instances", subject_refs: rows.map((r) => r.subject_ref), rows },
+    ...(previous ? { links: [{ kind: "extends", event_id: previous.receipt_id }] } : {}),
     visibility: "open",
     idempotency_key: key,
   });
@@ -121,14 +146,23 @@ export function planDocumentaryRegister(seed, options) {
     topic_id: `subject-directory:${scope}`,
     actor_ref: actorRef,
     subject_ref: observerRef,
+    ...(previous ? { causation_id: previous.receipt_id } : {}),
   });
-  return { rows, event, datasetHash, observerId };
+  return {
+    rows,
+    event,
+    datasetHash,
+    observerId,
+    ...(previous
+      ? { previous: { receipt_id: previous.receipt_id, subject_refs: [...previousIds].map(ref) } }
+      : {}),
+  };
 }
 
 // Only for the explicit administrative import of an already authorized public historical seed.
 // One transaction, no DDL, no users changes, no destructive writes, no automatic correction.
 export function renderDocumentaryRegisterSql(plan) {
-  const { rows, event, observerId, datasetHash } = plan;
+  const { rows, event, observerId, datasetHash, previous } = plan;
   const literal = (x) => "'" + String(x).replaceAll("'", "''") + "'";
   const json = (x) => literal(JSON.stringify(x)) + "::jsonb";
   const eventId = randomUUID();
@@ -140,19 +174,37 @@ DECLARE
   existing public.instances;
   expected_metadata jsonb;
   seen integer := 0;
+  prior_ref text;
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended(${literal(event.topic.id)}, 0));
   IF NOT EXISTS (SELECT 1 FROM public.instances i JOIN public.users u ON u.id=i.principal_id
                  WHERE i.id=${literal(observerId)}::uuid AND i.status='autonomous') THEN
     RAISE EXCEPTION 'observer account binding missing';
   END IF;
+  ${
+    previous
+      ? `IF NOT EXISTS (
+    SELECT 1 FROM public.cop_event_log
+     WHERE event_id=${literal(previous.receipt_id)}::uuid AND topic_id=${literal(event.topic.id)}
+       AND event_type='fractalog.act-record/v1'
+       AND payload->>'owner_instance_id'=${literal(observerId)}
+  ) THEN RAISE EXCEPTION 'previous register receipt missing'; END IF;
+  FOR prior_ref IN SELECT value FROM jsonb_array_elements_text(${json(previous.subject_refs)}) LOOP
+    IF (SELECT count(*) FROM public.instances
+         WHERE host_instance_id=${literal(observerId)}::uuid AND subject_ref=prior_ref
+           AND metadata->>'recording_event_id'=${literal(previous.receipt_id)}
+           AND metadata->>'documentary_only'='true') <> 1
+    THEN RAISE EXCEPTION 'previous subject missing or ambiguous: %',prior_ref; END IF;
+  END LOOP;`
+      : ""
+  }
   SELECT * INTO e FROM public.cop_event_log WHERE idempotency_key=${literal(event.idempotency_key)};
   IF NOT FOUND THEN
     SELECT * INTO e FROM public.cop_event_append(
       p_topic_id=>${literal(event.topic.id)}, p_event_type=>${literal(event.event_type)},
       p_actor_id=>${literal(event.actor_ref)}, p_epistemic_status=>${literal(event.epistemic_status)},
       p_origin_ref=>${literal(event.origin_ref)}, p_payload=>${json(event.payload)},
-      p_meta=>${json(event.meta)}, p_idempotency_key=>${literal(event.idempotency_key)},
+      p_meta=>${json(previous ? { ...event.meta, causation_id: previous.receipt_id } : event.meta)}, p_idempotency_key=>${literal(event.idempotency_key)},
       p_payload_hash=>${literal(event.payload_hash)}, p_visibility=>'open',
       p_event_id=>${literal(eventId)}::uuid);
   END IF;
