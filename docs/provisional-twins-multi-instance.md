@@ -232,6 +232,43 @@ rewrite earlier observations. Retain the source's visibility and the
 observer's standpoint; never infer mandate from a representation.
 Avoid bulk import of every mention or speculative psychological profiling.
 
+### 4.2. The growing Subject directory — Principal clarification, 2026-12-10
+
+The Supabase persistence layer also serves as a progressively growing
+directory of the natural persons (living or deceased), legal persons,
+institutions and informal collectives known from the local standpoint.
+It grows as nominative information is ingested into the Corpus, rather
+than depending on account registration or a social-network import.
+This is a situated directory, not the universal identity registry excluded
+by #30.
+
+For implementation, distinguish a named mention in a source, a resolved
+Subject, a situated representation and an authenticated Account.
+Ingestion should yield source-addressable mentions and evidence, not
+unconditionally create one instance per extracted string. A relevant
+resolved Subject is linked to an existing representation or materialized
+minimally when needed, including for contributors as specified in §1.1.
+Unresolved mentions remain documentary evidence pending disambiguation.
+Corrections, conflicting identities and aliases preserve provenance;
+neither a name nor a shared email is sufficient evidence of equivalence.
+
+The directory is a rebuildable projection of documentary references and
+accountable COP events. It may expose a deliberately selected public
+nominative view, distinct from private observations and contact channels.
+Keep source text in its existing documentary store rather than duplicating
+entire dossiers in instance metadata. Preserve the visibility of the
+source and the context of the observation. No new account, agent,
+authority or claimability follows from being represented.
+
+The same directory can serve Living Books, historical research, interaction
+registers, Wiki attribution and cooperative discovery. A subject mentioned
+in multiple sources can be connected to those sources by references,
+without re-recording the underlying acts or resource postings.
+
+*Principal decision: the directory grows with nominative Corpus ingestion.
+The distinction between discovery, resolution and provisioning is the
+proposed implementation of this decision, consistent with §4.*
+
 Acceptance: reproduce the plan idempotently; reuse an existing representation
 when appropriate; show that Napoleon is a nonclaimable documentary
 representation and not an autonomous agent; distinguish two homonyms and
