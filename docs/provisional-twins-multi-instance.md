@@ -280,6 +280,82 @@ for Living Book biographies. #57 remains the historical hosting owner.
 
 ---
 
+### 4.3. Documentary civil register and genealogy — proposed first functional slice, 2026-12-10
+
+The Principal proposes beginning the growing Subject directory with a
+documentary civil register, useful for biographies, historical subjects and
+genealogy. It is the local, corrigible representation of civil-status facts,
+not a new issuing civil authority. Reuse the COP Subject identity, situated
+Provisional Twin and event/artifact substrate; do not make a parallel
+person identity. A civil-status view is the first hydration layer for a
+natural person, not a complete cognitive profile.
+
+**Model:** a Subject reference is stable across changing names and uncertain
+dates. Distinguish the historical event (birth, baptism, marriage, adoption,
+death, burial, change of name, etc.), the documentary assertion about it
+and the COP act that records or corrects that assertion today. A relationship
+has its own typed, directed or symmetric semantics, and can itself be
+supported by multiple assertions. A source may be evidence for more than
+one fact. A source reference identifies a document version and locator;
+a secondary-source assertion is not promoted to an official act by ingestion.
+
+| Queryable projection (candidate, not SQL DDL) | Rich source/Packet state |
+| --- | --- |
+| Subject ref, representation ref, name, name variants | Original spellings, identity evidence and disagreements |
+| Event ref, kind, participant refs, date bounds and precision, place ref where resolved | Original date wording and calendar, alternative assertions, event-specific sources and role assignments |
+| Relationship ref, kind, subject and object refs | Filiation type, source assertions, disputed links, relevant temporal bounds |
+| Assertion ref, source locator, epistemic status, observer and visibility | Original transcription, source type, evidence and correction lineage |
+| Current civil-status summary, projection revision | References to the selected assertions and reproducible projection |
+
+Dates may be exact, approximate, ranges, before/after, alternatives, or
+unknown. Do not substitute January 1 for a year-only date or convert a
+baptism into a birth. Preserve original language, punctuation and calendar.
+An unspecific list of places does not establish a birthplace or death place.
+Absence of a death record does not establish that a person is alive.
+Keep an unresolved choice unresolved; record additional evidence and explicit
+revisions instead of destructively replacing the past. Apply the
+[Packet-Backed Projection pattern](https://github.com/JeanHuguesRobert/cogentia/blob/main/patterns/packet-backed-projection/PATTERN.md):
+index only the fields needed for search and traversal, retain richer
+source/Packet state. A family tree, chronology and biography are views,
+not three different stores of the same asserted facts.
+
+**Existing evidence and interoperability.** The
+[Musée Mariani person index](https://github.com/JeanHuguesRobert/barons-Mariani/blob/main/musee-mariani/personnes/README.md)
+and [evidence qualification method](https://github.com/JeanHuguesRobert/barons-Mariani/blob/main/musee-mariani/notes-critiques/preuves-et-incertitudes.md)
+already distinguish documented, probable, secondary and conflicting claims.
+The three branch datasets (Mariani, de Casabianca, d'Angelis) contain
+`personnes.tsv` and `relations.tsv`. A read-only count at Corpus revision
+[77290f1](https://github.com/JeanHuguesRobert/barons-Mariani/tree/77290f1ef3ca5852a960c127f88fbbdc800be3eb/musee-mariani)
+on 2026-12-10 found 83 person rows, 76 distinct source IDs (6 IDs repeated
+across files; 1 has differing name/date fields), 60 IDs with a nonempty
+birth field and 51 with a nonempty death field. There are 80 relationship
+rows, 75 distinct directed triples, and no missing endpoint ID within
+the union of the three datasets. These are source identifiers, not a
+verified count of unique natural persons. Some relations are reciprocal,
+some assertions repeated; distinct assertions are not necessarily
+distinct relationships. No personal data has been imported into Supabase.
+
+[FamilySearch GEDCOM 7](https://gedcom.io/specifications/FamilySearchGEDCOMv7.html)
+is an existing exchange specification with individual and family records,
+events, dates of varying precision and source citations, including
+conflicting events. Consider a GEDCOM adapter for interoperability with
+genealogists rather than adopt its file layout as the COP persistence model.
+Do not require every researcher to use a Cogentia account.
+
+**Delivery sequence (proposal):** first produce a deterministic, read-only
+reconciliation plan from the versioned TSVs: source ID mapping, references
+to exact file/row, dates kept verbatim, separate relationship assertions,
+repeated IDs, candidate aliases and conflicts. Keep local source namespaces;
+never auto-merge different IDs just because names or dates coincide.
+Then test the projection and COP recording contract on historical fixtures,
+including a conflicting year, reciprocal relationship, homonym, missing
+date, retry, and correction. Only after verifying access policy and
+standpoint-scoped identity resolution should any live projection be
+populated. Use existing issue #30 and genealogy issue Barons-Mariani #64;
+no schema migration or live data write is authorized by this proposal.
+
+---
+
 ## 5. Relational Layer: Cogentigram, Relatogram & Cognitive Interpreter
 
 The multi-twin ecosystem connects individual representations via explicit relational primitives
