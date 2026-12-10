@@ -356,6 +356,79 @@ no schema migration or live data write is authorized by this proposal.
 
 ---
 
+### 4.4. GEDCOM interoperability — research and proposed adapter contract, 2026-12-10
+
+Use GEDCOM as a bidirectional exchange boundary, not the canonical identity
+registry or COP ledger. Support 5.5.1 for existing genealogical tools and
+FamilySearch GEDCOM 7 for richer exchange (the [changelog](https://gedcom.io/changelog/)
+lists 7.0.18 at research time). GEDCOM X is a distinct JSON/XML model and
+a later API adapter candidate; its
+[genealogical research process](https://gedcomx.org/GEDCOM-X-and-the-Genealogical-Research-Process.html)
+explicitly separates source information, evidence and conclusions, close
+to our documentary civil-register semantics.
+
+| GEDCOM structure | Proposed internal correspondence |
+| --- | --- |
+| INDI, NAME | Source-scoped person record, name assertions, resolved Subject when justified |
+| FAM, FAMC, FAMS, CHIL, PEDI | Family context, typed kinship assertions, not proof of biological parentage by default |
+| BIRT, BAPM, DEAT, MARR, DATE, PLAC | Life events, precision, calendar, event-specific locations |
+| SOUR, PAGE, DATA, QUAY, REPO, OBJE | Evidence references, locator, source reliability as reported, repositories, media |
+| UID, REFN, EXID | Durable structure identifiers, local reference numbers, external subject identifiers (with namespace/type) |
+| CHAN, CREA | Source record metadata, not our COP act history |
+
+A file-local XREF such as @I1@ is not a permanent person ID. UID identifies
+a structure and its continuity, not independently verified identity of
+the represented person. EXID with its TYPE identifies an external resource;
+matching EXIDs are evidence of possible correspondence, not authority to
+merge. See the [GEDCOM 7 HTML specification](https://gedcom.io/specifications/FamilySearchGEDCOMv7.html).
+Keep competing BIRT/DEAT assertions and original date phrases; do not
+invent dates, rank conflicting years without evidence, or infer spouses
+from a parent-child edge. Note and report any representation that loses
+semantics on export. Preserve unsupported tags/extensions in the retained
+original and structured import report. For GEDZIP (.gdz), preserve media
+references and validate archive paths and limits before extraction.
+
+Proposed sequence:
+1. Import an immutable source artifact (hash, source, version, visibility),
+   parse and validate without writes to the live directory.
+2. Build an identity/evidence reconciliation plan with candidates,
+   conflicts and explicit unresolved references. Reuse existing Subjects.
+3. Record authorized acceptances/corrections as COP acts; project to
+   Supabase; do not duplicate historical events or resource postings.
+4. Export selected scope as GEDCOM 5.5.1 and 7, with source citations and
+   explicit loss report; optional COP companion manifest for evidence
+   hashes and event lineage. The manifest is not part of GEDCOM.
+5. Round-trip test import/export/reimport against original assertion
+   semantics, not raw byte equality, and test two independent applications.
+
+Reuse existing code where practical: the
+[GEDCOM tools catalogue](https://gedcom.io/tools/) lists
+[js-gedcom](https://github.com/gedcom7code/js-gedcom) (MIT/Unlicense,
+parser, serializer and validator), JS parser and 5.5.1-to-7 converters,
+plus test datasets including maximal70.ged and maximal70.gdz. Prefer a
+pinned, locally tested adapter for the Inseme JS runtime; no dependency
+chosen or installed yet. Use a legacy-format fixture and a historical
+Musée Mariani subset with competing birth dates, repeated source IDs,
+reciprocal relations and uncertain parentage. Check UTF-8 accents,
+missing dates, source citations, identifiers, extension preservation
+and retry idempotency. Validate offline, not by uploading real records
+to third-party validators.
+
+Practical interoperability targets: [Geneanet](https://www.geneanet.org/aide/comment-sauvegarder-mon-arbre),
+[Heredis](https://help.heredis.com/en/what-is-a-gedcom-file/),
+[Gramps](https://gramps-project.org/wiki/index.php/GEDCOM_7_support)
+and [Gramps Web](https://www.grampsweb.org/administration/import/).
+These have differing versions and feature coverage; do not equate
+successful import with lossless exchange. Gramps is a useful independent
+open-source test tool, not a required UI or database backend. Use the
+[official compatibility guide](https://gedcom.io/compatibility/) and
+report observed capabilities per tested version.
+
+No external account, tree publication, live database write or dependency
+installation follows from this research proposal.
+
+---
+
 ## 5. Relational Layer: Cogentigram, Relatogram & Cognitive Interpreter
 
 The multi-twin ecosystem connects individual representations via explicit relational primitives
