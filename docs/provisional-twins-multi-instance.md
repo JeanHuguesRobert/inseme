@@ -1,6 +1,8 @@
 ---
 title: Provisional Twins & Fractal Multi-Instance Architecture
-document_role: specification
+author: unknown
+document_role: source
+canonical_url: https://github.com/JeanHuguesRobert/inseme/blob/main/docs/provisional-twins-multi-instance.md
 document_kind: architecture
 visibility: public
 lifecycle_state: approved
@@ -10,7 +12,7 @@ issue: https://github.com/JeanHuguesRobert/inseme/issues/57
 license: CC BY-SA 4.0
 affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Corsica
 date: '2026-09-15'
-last_modified_at: '2026-12-09'
+last_modified_at: '2026-12-10'
 status: working-paper
 review:
   status: unreviewed
@@ -55,6 +57,46 @@ The canonical distinction, schema and migration are in
 [Digital-native hosted agents](digital-native-hosted-agents.md).
 The following historical Twin-specific workflow continues to apply to
 representations of external referents, not to digital-native subjects.
+
+### 1.1. Situated representation — Principal clarification, 2026-12-10
+
+A Provisional Twin is first of all the representation of an external Subject
+**as seen from here** (*vu depuis ici*). It need not be the embryonic stage of
+a future sovereign Personal Twin. It may represent a living person, a
+deceased person, a collective or an institution, independently of whether
+that Subject ever becomes a Principal of a Twin.
+
+Distinguish the referent, the observing Subject/instance, the representation,
+its current infrastructure host, and its accountable Principal. Hosting
+and observation often coincide initially but are independent relations:
+reparenting infrastructure does not change the historical standpoint.
+Different observers may hold different, corrigible representations of
+the same referent. A verified common identity does not authorize merging
+their evidence, private observations or authority. Names alone do not prove
+that two records refer to one person.
+
+**Living Book contributors:** represent an identified contributor in the
+existing Supabase instance/Subject model, at least as a minimal Provisional
+Twin if no appropriate representation or sovereign Twin already exists.
+A contribution is an attributable act, not consent to an autonomous agent,
+an account on behalf of the contributor, or a mandate to speak for them.
+The reference is nominative in the contributive context; authentication,
+identity assurance, contact details, public attribution and claimability
+remain distinct. A deceased referent is not claimable as a living Principal;
+a custodian of a historical corpus acts in their own accountable role.
+
+This is a minimal documentary representation, not a requirement to create
+a new logical agent, prompt, database, domain, account or running process
+per Subject. Hydration and execution remain on demand. A derived
+representation cannot be attributed to the referent as first-person
+testimony. See [the existing COP Subject schema](../packages/cop-core/schemas/identity.subject.schema.json)
+and [the identity and membership work](https://github.com/JeanHuguesRobert/inseme/issues/30).
+
+*Provenance: Principal's explicit clarification on 2026-12-10; technical
+consequences are an implementation-oriented editorial synthesis. No new
+authority or database schema is granted by this text.*
+
+---
 
 ## 2. Definitional Taxonomies
 
@@ -137,6 +179,67 @@ Provisional Twin (status: 'provisional', principal_id: null)
    `public_traces`. Derived topics or stances are stored in `derived_claims` with explicit model
    attribution and confidence. Imported public content is never presented as first-person assertions
    of the Twin.
+
+---
+
+### 4.1. Consolidation from the existing Corpus — proposed first increment
+
+Reuse the existing documentary sources instead of creating parallel
+biographical dossiers:
+
+- [Napoléon](https://github.com/JeanHuguesRobert/barons-Mariani/blob/main/projects/napoleon/README.md):
+  an explicit hosted historical Provisional Twin whose reasoning profile
+  [already exists](https://github.com/JeanHuguesRobert/JeanHuguesRobert/blob/main/twin/profiles/napoleon-provisional.md).
+  Preserve its status as a specialization, not a separate LogicalAgent.
+- [Musée Mariani persons index](https://github.com/JeanHuguesRobert/barons-Mariani/blob/main/musee-mariani/personnes/README.md):
+  source-backed genealogical notices with qualified, sometimes conflicting
+  evidence. Begin with documented historical persons; an index entry alone
+  does not establish identity equivalence.
+- [Corti](https://github.com/JeanHuguesRobert/barons-Mariani/tree/main/projects/corti)
+  and other Living Books: named contributors and documentary subjects
+  (persons and collective entities) linked to relevant acts and sources.
+- [Pertitellu](https://github.com/JeanHuguesRobert/inseme/issues/59):
+  collective identity and institutional continuity, distinct from any
+  individual officeholder or infrastructure host.
+
+Read-only Reality Check, 2026-12-10, JHN Supabase: `public.instances` is
+deployed with `subject_ref`, `subject_root_ref`, `host_instance_id`,
+`principal_id`, `subject_kind`, `is_claimable` and `metadata`.
+The historical `twin_root_ref` column name has been superseded here.
+A documentary Napoleon profile exists, but no matching Napoleon row was
+found by slug or subject reference. The existing external-source
+provisioning helpers use provider identity and in-memory registries;
+they do not yet implement a general standpoint-scoped consolidation
+contract. The current public read policy admits non-digital-native
+instances; it is not sufficient for arbitrary private situated
+representations. Do not copy private observations into public metadata.
+
+First deliver a read-only reconciliation plan from reviewed source
+references and existing rows: match on established Subject references
+and explicit identity evidence; preserve stable instance IDs; distinguish
+create, reuse, unresolved identity and conflicting evidence; never infer
+identity from name or email alone. Keep the observing standpoint explicit
+in the plan even when JHN is also the host. Decide on a stable,
+standpoint-scoped uniqueness contract before applying concurrent writes;
+the existing unique slug constraint alone is not that contract.
+
+Then use the existing COP event/artifact substrate (#28) for accountable
+creation, evidence linkage and corrections, with Supabase as the current
+projection; account for actual resources via COP/Accounting, without
+duplicating postings for each view. A contributor biography and a book
+biography refer to the same act. A source change or disagreement does not
+rewrite earlier observations. Retain the source's visibility and the
+observer's standpoint; never infer mandate from a representation.
+Avoid bulk import of every mention or speculative psychological profiling.
+
+Acceptance: reproduce the plan idempotently; reuse an existing representation
+when appropriate; show that Napoleon is a nonclaimable documentary
+representation and not an autonomous agent; distinguish two homonyms and
+two observers of one referent; reconstruct the projection from source
+references and event receipts; demonstrate that private data cannot appear
+in the public view. Use #30 for identity, #32 for Wiki revisions, #59 for
+Survey V2, and [Cogentia #353](https://github.com/JeanHuguesRobert/cogentia/issues/353)
+for Living Book biographies. #57 remains the historical hosting owner.
 
 ---
 

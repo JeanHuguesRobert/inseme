@@ -66,6 +66,14 @@ universel. La lecture reste libre ; identité publique et coordonnées privées
 restent distinctes. Les actes d'un mandataire sont contrôlables par ses
 mandants. Voir [asymétrie démocratique](https://github.com/JeanHuguesRobert/cogentia/blob/main/research/cogentia_commons_visibility_and_private_modes.md#32-democratic-transparency-asymmetry--principal-clarification-2026-12-10).
 
+**Complément du Principal :** chaque contributeur identifié doit être représenté
+dans Supabase, au minimum par un Provisional Twin si aucune représentation
+appropriée n'existe. Il s'agit du sujet tel qu'il est « vu depuis ici »,
+non d'une appropriation de son identité ni d'un mandat. La consolidation
+concerne aussi les personnes historiques et les collectifs ; elle réutilise
+les instances, Subjects et traces existants. Voir
+[Provisional Twins, §1.1 et §4.1](../../../docs/provisional-twins-multi-instance.md#11-situated-representation--principal-clarification-2026-12-10).
+
 ### Rectification de l'état historique
 
 Les sections historiques ci-dessous décrivent le projet de preview d'août 2026 ;
