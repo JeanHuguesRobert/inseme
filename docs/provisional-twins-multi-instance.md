@@ -475,6 +475,67 @@ installation follows from this research proposal.
 
 ---
 
+### 4.5. Provenance and fractal act history — Principal clarification, 2026-12-10
+
+The Principal requires preservation of the sources of knowledge in each
+situated map. The writes that create or change documentary knowledge are
+semantic Acts and should reuse COP and its fractal event journals, rather
+than introduce a genealogy-specific audit log. This is an application of
+the existing [COP FractaLog profile](../research/cop_fractalog_profile.md)
+and [Act catalogue](fractalog-act-catalog.md), not a new protocol.
+
+Keep four objects distinguishable: the historical event or referent,
+the source document, the assertion derived from that source, and the
+present Act of acquiring, interpreting, accepting or correcting that
+assertion. The historical date is not the time of the recording Act.
+An assertion about a person is not an act performed by that person.
+
+For implementation, preserve a navigable chain from a projected field
+or relation to its assertion, exact source reference and recording Act.
+Use existing COP event-envelope references (actor, subject, origin,
+artifact, packet, mandate where applicable, causal links, visibility,
+epistemic status and time) and the FractaLog canonical act record.
+A reference to a source should identify its version or observed snapshot,
+locator (page, folio, row, section or equivalent) and access regime;
+retain original bytes or content-addressed artifacts when appropriate
+and permitted. A mutable URL alone is not a reproducible snapshot.
+A digest attests integrity of retained content, not historical truth.
+
+When a Cognitive Packet is processed, its source trace belongs to that
+Packet or a directly referenced content-addressed object, as specified by
+COP/FractaLog. Higher-level journals of a person, family, book, observer
+or institution are federated views over those local facts. Supabase
+projects the queryable state and references; it is not a second source
+ledger. Distinguish the original act from subsequent observations,
+imports, interpretations and exchanges, which may themselves be new
+acts. Replication and reprojection must not recreate the original act
+or double-count its resource postings. Preserve independent journal
+ordering and explicit causal references rather than invent a global
+event order.
+
+Corrections, revised identity correspondences, disputes and withdrawals
+are attributable new acts referring to prior assertions or acts. Do
+not silently overwrite the documentary lineage. A receiving Twin may
+accept, contest or merely retain another Twin's assertion, preserving
+its original provenance and its own standpoint. Sharing one assertion
+does not transfer authority over the source map or disclose unrelated
+private records. The public projection respects the access regime of
+the evidence, including redaction or delayed transparency as applicable.
+
+**Dogfooding acceptance (Gaffory):** from either birth-year assertion
+(1704 or 1710), navigate to the corresponding documentary source and
+the local recording act; distinguish the dates of the alleged birth,
+source production, observation and recording when known; retain both
+assertions and their independent origins; exchange one between two
+autonomous maps and replay the import without duplication; append a
+correction with its supporting evidence, rebuild the affected views,
+and reconcile COP resource accounting without double imputation.
+Reuse the existing event/artifact/FractaLog machinery and test with
+historical fixtures before any production projection. No new event
+vocabulary, schema migration or live data change is introduced here.
+
+---
+
 ## 5. Relational Layer: Cogentigram, Relatogram & Cognitive Interpreter
 
 The multi-twin ecosystem connects individual representations via explicit relational primitives
