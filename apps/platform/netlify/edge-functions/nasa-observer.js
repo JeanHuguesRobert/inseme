@@ -189,6 +189,97 @@ export function projectNasaFbf(value) {
   };
 }
 
+// The private page reprojects the local observer; no raw receipts, host
+// endpoints, arbitrary error strings, or dispatch authority cross this boundary.
+export function projectNasaConvergence(value, now = new Date()) {
+  if (value?.schema !== "operium.node.convergence.v1" || !Array.isArray(value.items)) return null;
+  const states = new Set([
+    "current",
+    "verified",
+    "stale",
+    "unconfirmed",
+    "failed",
+    "run_in_progress",
+    "receipt_missing",
+    "files_update_required",
+    "gateway_unavailable",
+    "awaiting_browser_connection",
+    "version_observation_unavailable",
+    "awaiting_reload_verification",
+    "downgrade_not_automatic",
+    "reload_mismatch_requires_reconciliation",
+    "bootstrap_required",
+    "deferred_busy",
+    "reload_requested",
+    "forward_repair_completed",
+    "source_sync_blocked",
+    "source_advanced",
+    "observation_failed",
+  ]);
+  const revision = (x) => (typeof x === "string" && /^[a-f0-9]{40}$/.test(x) ? x : null);
+  const version = (x) =>
+    typeof x === "string" && /^[0-9]{1,5}(?:\.[0-9]{1,5}){0,3}$/.test(x) ? x : null;
+  return {
+    items: value.items
+      .slice(0, 32)
+      .filter(
+        (c) =>
+          c &&
+          ["navigation-extension", "mcp-cogentia"].includes(c.component) &&
+          ["systemd-journal", "windows-owner-receipt", "ona-job-journal"].includes(c.source)
+      )
+      .map((c) => {
+        const ms = Date.parse(typeof c.observed_at === "string" ? c.observed_at : "");
+        const fresh =
+          c.fresh === true &&
+          Number.isFinite(ms) &&
+          now.getTime() >= ms &&
+          now.getTime() - ms <= 600000;
+        const desired_revision = revision(c.desired_revision);
+        const installed_revision = revision(c.installed_revision);
+        const active_revision = revision(c.active_revision);
+        const desired_version = version(c.desired_version);
+        const installed_version = version(c.installed_version);
+        const loaded_version = version(c.loaded_version);
+        const matched =
+          c.component === "mcp-cogentia"
+            ? Boolean(
+                desired_revision &&
+                desired_revision === active_revision &&
+                ["current", "verified"].includes(c.state)
+              )
+            : Boolean(
+                desired_revision &&
+                desired_revision === installed_revision &&
+                desired_version &&
+                desired_version === installed_version &&
+                desired_version === loaded_version &&
+                c.state === "current"
+              );
+        return {
+          component: c.component,
+          source: c.source,
+          observed_at: Number.isFinite(ms) ? new Date(ms).toISOString() : null,
+          fresh,
+          state: !Number.isFinite(ms)
+            ? "unconfirmed"
+            : !fresh
+              ? "stale"
+              : states.has(c.state)
+                ? c.state
+                : "unconfirmed",
+          converged: fresh ? c.converged === true && matched : null,
+          desired_revision,
+          installed_revision,
+          active_revision,
+          desired_version,
+          installed_version,
+          loaded_version,
+        };
+      }),
+  };
+}
+
 export function projectLocalNasaStatus(
   node,
   fleet,
@@ -263,6 +354,7 @@ export function projectLocalNasaStatus(
                   ? "probe_failed"
                   : null,
             http_status: count(n.http_status),
+            convergence: n.online === true ? projectNasaConvergence(n.convergence, now) : null,
           })),
         }
       : null,

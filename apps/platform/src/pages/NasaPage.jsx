@@ -17,6 +17,97 @@ function Metric({ label, value }) {
   );
 }
 
+const CONVERGENCE_LABELS = {
+  current: "Convergence observée",
+  verified: "Déploiement vérifié",
+  failed: "Dernière exécution en échec",
+  run_in_progress: "Vérification en cours",
+  receipt_missing: "Reçu manquant",
+  stale: "Observation périmée",
+  unconfirmed: "Non confirmé",
+  reload_requested: "Rechargement demandé",
+  awaiting_browser_connection: "Navigateur non connecté",
+  deferred_busy: "Navigateur occupé",
+  source_sync_blocked: "Synchronisation bloquée",
+};
+function NasaConvergencePanel({ fleet }) {
+  const nodes = fleet?.nodes || [];
+  const rows = nodes.flatMap((node) =>
+    (node.convergence?.items || []).map((item) => ({ node, item }))
+  );
+  return (
+    <article id="convergence" className="rounded-xl border border-slate-700 bg-slate-900/60 p-5">
+      <h3 className="text-lg font-semibold">Convergence opérationnelle</h3>
+      <p className="mt-1 text-xs text-slate-400">
+        Dernières observations des nœuds, non un état instantané. Une observation périmée ou une
+        exécution sans reçu ne clôture pas un travail.{" "}
+        <a className="underline" href="https://github.com/JeanHuguesRobert/operium/issues/87">
+          Paquet directeur Operium #87
+        </a>
+        .
+      </p>
+      {!rows.length ? (
+        <p className="mt-4 text-sm text-slate-400">Aucune preuve de convergence disponible.</p>
+      ) : null}
+      <div className="mt-4 divide-y divide-slate-800">
+        {rows.map(({ node, item }) => {
+          const isExtension = item.component === "navigation-extension";
+          const short = (v) => v?.slice(0, 8) || "—";
+          const values = isExtension
+            ? [item.desired_version, item.installed_version, item.loaded_version]
+            : [short(item.desired_revision), null, short(item.active_revision)];
+          return (
+            <section key={node.host + ":" + item.component} className="py-3 text-sm">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h4 className="font-medium">
+                  {node.host} · {isExtension ? "Extension de navigation" : "MCP Cogentia"}
+                </h4>
+                <span
+                  className={
+                    item.converged === true
+                      ? "text-emerald-400"
+                      : item.converged === false
+                        ? "text-amber-300"
+                        : "text-slate-400"
+                  }
+                >
+                  {item.converged === true
+                    ? "Convergé"
+                    : CONVERGENCE_LABELS[item.state] || item.state}
+                </span>
+              </div>
+              <dl className="mt-2 grid grid-cols-3 gap-2">
+                {["Désiré", "Installé", "Exécuté"].map((label, i) => (
+                  <div key={label}>
+                    <dt className="text-xs text-slate-400">{label}</dt>
+                    <dd className="font-mono">{values[i] || "—"}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-2 text-xs text-slate-400">
+                {item.source} ·{" "}
+                {item.observed_at ? new Date(item.observed_at).toLocaleString() : "Sans date"}
+                {isExtension ? (
+                  <>
+                    {" "}
+                    ·{" "}
+                    <a
+                      className="underline"
+                      href="https://github.com/JeanHuguesRobert/cogentia/issues/349"
+                    >
+                      Cogentia #349
+                    </a>
+                  </>
+                ) : null}
+              </p>
+            </section>
+          );
+        })}
+      </div>
+    </article>
+  );
+}
+
 const FBF_STATES = {
   needs_review: "À qualifier",
   recurrence_needs_review: "Récidive — à qualifier",
@@ -428,6 +519,7 @@ export default function NasaPage() {
                 </p>
               </article>
             ) : null}
+            <NasaConvergencePanel fleet={control.observer.view?.fleet} />
             {control.observer.view?.fleet ? (
               <article className="rounded-xl border border-slate-700 bg-slate-900/60 p-5">
                 <h3 className="text-lg font-semibold">Legacy fleet probe (fixed inventory)</h3>

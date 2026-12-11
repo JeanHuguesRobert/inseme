@@ -175,3 +175,14 @@ anomaly list. Commissionment remains unknown until a canonical COP work
 binding is available. No raw CI logs, credentials, grants, mutation endpoint,
 or new delegate/public disclosure is introduced. This source change is not
 proof of production deployment.
+
+## 2026-12-11 — Dated operational convergence
+
+The private JHN page consumes the existing ONA fleet response
+`operium.node.convergence.v1`, with a second explicit field allowlist.
+Desired/installed/executed identity, source and observation time are
+displayed separately from host health. An old success, unknown result,
+failed invocation or missing receipt is not a verified deployment.
+The links to Operium #87 and Cogentia #349 identify the owning work
+packets, not new COP obligations or permission to close those packets.
+The public dashboard and read-only authorization boundary are unchanged.

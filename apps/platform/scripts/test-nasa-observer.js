@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   projectLocalNasaStatus,
   projectNasaFbf,
+  projectNasaConvergence,
   projectNasaNeighbors,
   projectNasaComputeEvidence,
   readLocalNasaObserver,
@@ -277,4 +278,58 @@ test("FBF projection preserves unavailable and not-observed states and only revi
   assert.equal(view.anomalies[0].packet, null);
   assert.equal(JSON.stringify(view).includes("do-not-disclose"), false);
   assert.equal(JSON.stringify(view).includes("evil.example"), false);
+});
+
+test("convergence projection bounds fields, preserves failures and rejects stale or inconsistent success", () => {
+  const item = {
+    component: "navigation-extension",
+    source: "windows-owner-receipt",
+    fresh: true,
+    observed_at: at.toISOString(),
+    state: "current",
+    converged: true,
+    desired_revision: "a".repeat(40),
+    installed_revision: "a".repeat(40),
+    desired_version: "1.0.22",
+    installed_version: "1.0.22",
+    loaded_version: "1.0.22",
+    error: "secret-path",
+    endpoint: "secret-address",
+  };
+  const make = (x) => ({ schema: "operium.node.convergence.v1", items: [x] });
+  const result = projectNasaConvergence(make(item), at).items[0];
+  assert.equal(result.converged, true);
+  assert.doesNotMatch(JSON.stringify(result), /secret-/);
+  assert.equal(
+    projectNasaConvergence(make({ ...item, loaded_version: "1.0.21" }), at).items[0].converged,
+    false
+  );
+  assert.equal(
+    projectNasaConvergence(make({ ...item, state: "failed", converged: false }), at).items[0].state,
+    "failed"
+  );
+  assert.equal(
+    projectNasaConvergence(make(item), new Date(at.getTime() + 600001)).items[0].converged,
+    null
+  );
+  assert.equal(
+    projectLocalNasaStatus(
+      node,
+      { nodes: [{ ...fleet.nodes[0], convergence: make(item) }] },
+      null,
+      null,
+      at
+    ).fleet.nodes[0].convergence.items[0].converged,
+    true
+  );
+  assert.equal(
+    projectLocalNasaStatus(
+      node,
+      { nodes: [{ ...fleet.nodes[0], online: false, convergence: make(item) }] },
+      null,
+      null,
+      at
+    ).fleet.nodes[0].convergence,
+    null
+  );
 });
