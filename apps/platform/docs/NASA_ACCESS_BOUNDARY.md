@@ -186,3 +186,12 @@ failed invocation or missing receipt is not a verified deployment.
 The links to Operium #87 and Cogentia #349 identify the owning work
 packets, not new COP obligations or permission to close those packets.
 The public dashboard and read-only authorization boundary are unchanged.
+
+The private JHN view also reprojects the optional MCP source-release
+collection summary from ONA, retaining only bounded counts, measured byte
+deltas, dates, revision identity and known states. Collection completion is
+distinct from deployment convergence, and stale or deferred observations
+do not establish completion. Historical verified batch totals remain
+visible with an explicit partial-history indicator. No raw plans, logs,
+paths or policy fields are exposed; the authenticated read boundary is
+unchanged.

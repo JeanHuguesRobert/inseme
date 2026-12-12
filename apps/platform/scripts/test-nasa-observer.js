@@ -4,6 +4,7 @@ import {
   projectLocalNasaStatus,
   projectNasaFbf,
   projectNasaConvergence,
+  projectNasaCollection,
   projectNasaNeighbors,
   projectNasaComputeEvidence,
   readLocalNasaObserver,
@@ -331,5 +332,36 @@ test("convergence projection bounds fields, preserves failures and rejects stale
       at
     ).fleet.nodes[0].convergence,
     null
+  );
+});
+
+test("collection view preserves historical measurements and separates completion from stale or deferred observation", () => {
+  const c = {
+    schema: "operium.mcp-collection-view.v1",
+    observed_at: at.toISOString(),
+    fresh: true,
+    last_state: "already_observed",
+    complete: true,
+    remaining: 42,
+    unqualified: 22,
+    verified_batches: 7,
+    verified_removed: 68,
+    verified_reclaimed_bytes: 2158469120,
+    history_partial: false,
+    secret: "private-path",
+    last_batch_removed: 1,
+    last_batch_reclaimed_bytes: 28688384,
+  };
+  const r = projectNasaCollection(c, at);
+  assert.equal(r.complete, true);
+  assert.equal(r.verified_removed, 68);
+  assert.equal(r.history_partial, false);
+  assert.doesNotMatch(JSON.stringify(r), /private-path/);
+  assert.equal(projectNasaCollection(c, new Date(at.getTime() + 600001)).complete, null);
+  assert.equal(projectNasaCollection({ ...c, last_state: "deferred_busy" }, at).complete, null);
+  assert.equal(
+    projectNasaConvergence({ schema: "operium.node.convergence.v1", items: [], collection: c }, at)
+      .collection.verified_removed,
+    68
   );
 });

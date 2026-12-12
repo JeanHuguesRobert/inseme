@@ -27,9 +27,60 @@ const CONVERGENCE_LABELS = {
   unconfirmed: "Non confirmé",
   reload_requested: "Rechargement demandé",
   awaiting_browser_connection: "Navigateur non connecté",
-  deferred_busy: "Navigateur occupé",
+  deferred_busy: "Cycle différé : ressource occupée",
   source_sync_blocked: "Synchronisation bloquée",
 };
+function NasaCollectionPanel({ host, collection: c }) {
+  const formatBytes = (n) =>
+    Number.isSafeInteger(n)
+      ? (n / 1073741824).toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " Gio"
+      : "—";
+  const labels = {
+    current: "Scan terminé",
+    verified: "Lot vérifié, nouveau scan nécessaire",
+    already_observed: "Dernier scan confirmé",
+    busy: "Collecte différée : verrou occupé",
+    deferred_busy: "Cycle différé : verrou occupé",
+    preparation_present: "Préparation présente",
+    blocked: "Collecte bloquée",
+    collection_failed: "Échec de collecte",
+    attention_required: "Réconciliation nécessaire",
+    observation_failed: "Observation indisponible",
+    stale: "Observation périmée",
+    not_observed: "Collecte non observée",
+    unconfirmed: "Non confirmé",
+  };
+  return (
+    <section className="mt-4 rounded-lg border border-slate-700 p-3 text-sm">
+      <div className="flex flex-wrap justify-between gap-2">
+        <h4 className="font-medium">{host} · Collecte des releases MCP</h4>
+        <span className={c.complete === true ? "text-emerald-400" : "text-slate-300"}>
+          {c.complete === true
+            ? "Collecte terminée pour cette révision"
+            : labels[c.state] || "Non confirmé"}
+        </span>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Metric label="Releases restantes" value={c.remaining} />
+        <Metric label="Non qualifiées (dernier scan)" value={c.unqualified} />
+        <Metric label="Suppressions vérifiées" value={c.verified_removed} />
+        <Metric label="Gain cumulé mesuré" value={formatBytes(c.verified_reclaimed_bytes)} />
+      </div>
+      <p className="mt-3 text-xs text-slate-400">
+        {c.verified_batches ?? "—"} lots vérifiés ·{" "}
+        {c.history_partial ? "Historique partiel" : "Historique des reçus disponible"}. Dernier lot
+        : {c.last_batch_removed ?? "—"} releases, {formatBytes(c.last_batch_reclaimed_bytes)}
+        {" · "}
+        {c.last_batch_at ? new Date(c.last_batch_at).toLocaleString() : "Sans date"}. Observation :{" "}
+        {c.observed_at ? new Date(c.observed_at).toLocaleString() : "Sans date"}.{" "}
+        <a className="underline" href="https://github.com/JeanHuguesRobert/operium/issues/82">
+          Operium #82
+        </a>
+      </p>
+    </section>
+  );
+}
+
 function NasaConvergencePanel({ fleet }) {
   const nodes = fleet?.nodes || [];
   const rows = nodes.flatMap((node) =>
@@ -46,6 +97,15 @@ function NasaConvergencePanel({ fleet }) {
         </a>
         .
       </p>
+      {nodes
+        .filter((node) => node.convergence?.collection)
+        .map((node) => (
+          <NasaCollectionPanel
+            key={node.host}
+            host={node.host}
+            collection={node.convergence.collection}
+          />
+        ))}
       {!rows.length ? (
         <p className="mt-4 text-sm text-slate-400">Aucune preuve de convergence disponible.</p>
       ) : null}

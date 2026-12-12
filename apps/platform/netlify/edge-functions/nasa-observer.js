@@ -191,6 +191,55 @@ export function projectNasaFbf(value) {
 
 // The private page reprojects the local observer; no raw receipts, host
 // endpoints, arbitrary error strings, or dispatch authority cross this boundary.
+export function projectNasaCollection(value, now = new Date()) {
+  if (value?.schema !== "operium.mcp-collection-view.v1") return null;
+  const time = (v) =>
+    typeof v === "string" && Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : null;
+  const count = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : null);
+  const bytes = (v) => (Number.isSafeInteger(v) ? v : null);
+  const states = new Set([
+    "current",
+    "verified",
+    "already_observed",
+    "busy",
+    "preparation_present",
+    "blocked",
+    "collection_failed",
+    "attention_required",
+    "observation_failed",
+    "deferred_busy",
+    "not_observed",
+  ]);
+  const observed_at = time(value.observed_at);
+  const age = now.getTime() - Date.parse(observed_at || "");
+  const fresh = value.fresh === true && age >= 0 && age <= 600000;
+  const last = states.has(value.last_state) ? value.last_state : "not_observed";
+  return {
+    observed_at,
+    fresh,
+    state: !observed_at ? "unconfirmed" : fresh ? last : "stale",
+    complete:
+      fresh && value.complete === true && ["current", "verified", "already_observed"].includes(last)
+        ? true
+        : fresh && value.complete === false
+          ? false
+          : null,
+    active_revision:
+      typeof value.active_revision === "string" && /^[a-f0-9]{40}$/.test(value.active_revision)
+        ? value.active_revision
+        : null,
+    remaining: count(value.remaining),
+    unqualified: count(value.unqualified),
+    verified_batches: count(value.verified_batches),
+    verified_removed: count(value.verified_removed),
+    verified_reclaimed_bytes: bytes(value.verified_reclaimed_bytes),
+    last_batch_at: time(value.last_batch_at),
+    last_batch_removed: count(value.last_batch_removed),
+    last_batch_reclaimed_bytes: bytes(value.last_batch_reclaimed_bytes),
+    history_partial: value.history_partial !== false,
+  };
+}
+
 export function projectNasaConvergence(value, now = new Date()) {
   if (value?.schema !== "operium.node.convergence.v1" || !Array.isArray(value.items)) return null;
   const states = new Set([
@@ -220,6 +269,7 @@ export function projectNasaConvergence(value, now = new Date()) {
   const version = (x) =>
     typeof x === "string" && /^[0-9]{1,5}(?:\.[0-9]{1,5}){0,3}$/.test(x) ? x : null;
   return {
+    collection: projectNasaCollection(value.collection, now),
     items: value.items
       .slice(0, 32)
       .filter(
@@ -268,7 +318,7 @@ export function projectNasaConvergence(value, now = new Date()) {
               : states.has(c.state)
                 ? c.state
                 : "unconfirmed",
-          converged: fresh ? c.converged === true && matched : null,
+          converged: fresh && c.state !== "deferred_busy" ? c.converged === true && matched : null,
           desired_revision,
           installed_revision,
           active_revision,
