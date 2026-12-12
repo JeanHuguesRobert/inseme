@@ -1,6 +1,8 @@
-export default async function handler({ runtime, args }) {
+export default async function handler() {
   return {
-    success: true,
-    result: "Simulation ProLog: La requête est cohérente avec les règles de gouvernance.",
+    success: false,
+    status: "not_implemented",
+    effect: "none",
+    message: "Aucune requête logique exécutée : le moteur Prolog n'est pas raccordé à cet outil.",
   };
 }

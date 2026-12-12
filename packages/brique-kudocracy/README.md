@@ -103,3 +103,32 @@ This project is licensed under the **MIT License**.
 ---
 
 ### #PERTITELLU | CORTI CAPITALE
+
+## Experimental status — truthful results and reframing (issue #201)
+
+The five experimental conversational handlers (search, vote, delegation,
+official recommendation and Prolog) currently return
+`success: false, status: "not_implemented", effect: "none"`.
+Their declarations describe intended capabilities, not operational availability.
+No example data or successful civic effect is returned by these stubs.
+
+The proposition card offers a local "Faux dilemme — explorer d'autres
+formulations" panel independently of the visitor's voting status. It prepares
+an explicitly non-binding prompt from the displayed proposition's identifier,
+title, description, observed modification timestamp and voluntarily selected
+reframing reason. No vote records, user identities or unrelated metadata are
+copied. The timestamp is not a certified revision. The original snapshot is
+retained if the displayed proposition changes. Copying is explicit; there is
+no provider call, publication, database write or implicit decision.
+
+This is a first user-controlled exploration surface, not yet a versioned
+deliberation ledger, a vote aggregation engine or an implementation of the
+COP/Kudocracy public-decision profile. Existing voting UI, RLS and migrations
+are outside this slice. Follow [#201](https://github.com/JeanHuguesRobert/inseme/issues/201)
+for verified revision lineage, effect receipts and governance tests.
+
+Run the deterministic regression suite (also registered in CI):
+
+```sh
+node --test packages/brique-kudocracy/tests/reframing.test.js
+```

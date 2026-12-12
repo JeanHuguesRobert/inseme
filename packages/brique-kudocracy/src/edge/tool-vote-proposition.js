@@ -1,6 +1,9 @@
-export default async function handler({ runtime, args }) {
+export default async function handler() {
   return {
-    success: true,
-    message: `Vote enregistré pour la proposition ${args.proposition_id} avec la valeur ${args.value}`,
+    success: false,
+    status: "not_implemented",
+    effect: "none",
+    message:
+      "Aucun vote enregistré : cet outil ne dispose pas encore d'un chemin d'exécution vérifié.",
   };
 }

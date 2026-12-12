@@ -1,9 +1,9 @@
-export default async function handler({ runtime, args }) {
+export default async function handler() {
   return {
-    success: true,
-    propositions: [
-      { id: "prop-1", title: "Cantine bio pour tous", status: "active" },
-      { id: "prop-2", title: "Pistes cyclables sécurisées", status: "active" },
-    ],
+    success: false,
+    status: "not_implemented",
+    effect: "none",
+    message:
+      "Aucune recherche exécutée : cet outil ne consulte pas encore les propositions réelles.",
   };
 }

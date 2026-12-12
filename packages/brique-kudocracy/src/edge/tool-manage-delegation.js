@@ -1,6 +1,9 @@
-export default async function handler({ runtime, args }) {
+export default async function handler() {
   return {
-    success: true,
-    message: `Délégation ${args.action} effectuée pour le tag ${args.tag}`,
+    success: false,
+    status: "not_implemented",
+    effect: "none",
+    message:
+      "Aucune délégation créée ou révoquée : cet outil ne dispose pas encore d'un chemin d'exécution vérifié.",
   };
 }
