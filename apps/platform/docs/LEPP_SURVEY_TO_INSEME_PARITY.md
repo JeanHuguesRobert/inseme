@@ -1,7 +1,7 @@
 ---
 title: Matrice de Parité Survey → Inseme Platform — LePP / pertitellu-corte
 date: '2026-08-31'
-last_modified_at: '2026-12-10'
+last_modified_at: '2026-12-12'
 author: unknown
 document_role: source
 document_kind: software-doc
@@ -11,7 +11,7 @@ canonical_url: https://github.com/JeanHuguesRobert/inseme/blob/main/apps/platfor
 version: 1.0.0
 issue: https://github.com/JeanHuguesRobert/inseme/issues/59
 instance: pertitellu-corte
-canonical_domain: lepp.baronsmariani.org
+canonical_domain: pertitellu.baronsmariani.org
 status: working-paper
 license: CC BY-SA 4.0
 affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Corsica
@@ -78,8 +78,8 @@ les instances, Subjects et traces existants. Voir
 
 Les sections historiques ci-dessous décrivent le projet de preview d'août 2026 ;
 elles ne constituent pas une preuve de l'état opérationnel actuel. La cible
-canonique de LePP est désormais **lepp.baronsmariani.org** (décision du
-13 novembre, [#59](https://github.com/JeanHuguesRobert/inseme/issues/59)).
+canonique historique du 13 novembre était lepp.baronsmariani.org. Elle est
+supplantée par la décision du 12 décembre ci-dessous.
 Fracta a été détruit ; Fracta2 est le nœud principal provisoire, sans que cela
 établisse à lui seul un déploiement civique. La migration civique
 `20260901110000_civic_wiki_and_kudocracy_baseline.sql` a été écartée, non
@@ -87,6 +87,30 @@ déployée : voir [migrations superseded](../supabase/superseded/README.md).
 La base historique Survey est une source d'archive distincte ; son Data API
 a été désactivé et vérifié le 22 novembre (#59). Ne pas la réutiliser comme
 runtime ni recopier la migration écartée.
+
+### Décision du Principal — 12 décembre 2026 : trois échelles
+
+| Incarnation | Échelle | Adresse publique | Identité |
+| --- | --- | --- | --- |
+| U Pertitellu | Corte | pertitellu.baronsmariani.org | pertitellu-corte, historique, UUID inchangé |
+| Corsica2038 | Corse | 2038.baronsmariani.org | Livre Vivant actif ; instance civique à préparer |
+| Le Petit Parti | France | lepp.baronsmariani.org | Instance nationale à préparer |
+
+Les trois incarnations peuvent être hébergées chez John sans héritage
+d'autorité ni fusion des données. Voir #185 pour l'incubation et l'émancipation,
+#201 pour Kudocracy, barons-Mariani#28 pour Corsica2038. Le livre Corti reste une
+surface documentaire complémentaire, distincte de l'instance civique.
+L'ancien domaine lepp.fr reste abandonné. Ne pas attribuer l'alias national
+à Corte, ni exécuter les anciens seeds en production. Vérifier les alias
+existants et leur procédure de correction gouvernée avant activation.
+
+Premier incrément documentaire : 41 PDF officiels retrouvés à l'identique
+dans Survey et Inseme ; 35 Markdown présents avec corps identiques après retrait du frontmatter
+et des espaces périphériques (comparaison exhaustive).
+Reprendre par référence les sources publiques versionnées, sans republier
+automatiquement l'archive Supabase. L'inventaire public constitue une
+projection, non un nouveau Corpus canonique. Les 17 pages Wiki et la
+proposition historique recensées en novembre restent à qualifier.
 
 ### Première tranche verticale proposée : contribution Wiki et portefeuille
 

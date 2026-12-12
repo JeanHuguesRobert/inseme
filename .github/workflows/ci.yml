@@ -52,6 +52,9 @@ jobs:
       - name: Kudocracy — truthful tool results and local exploration
         run: node --test packages/brique-kudocracy/tests/reframing.test.js packages/brique-kudocracy/tests/lineage-delegation.test.js
 
+      - name: Pertitellu documentary publication contract
+        run: node --test apps/platform/scripts/test-build-pertitellu.test.js
+
       - name: Build COP Core
         run: pnpm --filter @inseme/cop-core run build
 

@@ -4,12 +4,30 @@ Owner: [Inseme #59](https://github.com/JeanHuguesRobert/inseme/issues/59). DNS a
 edge dependency: [Operium #37](https://github.com/JeanHuguesRobert/operium/issues/37)
 and [#77](https://github.com/JeanHuguesRobert/operium/issues/77).
 
-The canonical **intended** web host is `lepp.baronsmariani.org`, in the
+The canonical **intended** web host is `pertitellu.baronsmariani.org`, in the
 Cloudflare-authoritative `baronsmariani.org` zone. Former `lepp.fr` is abandoned:
 do **not** renew it, point it here, or restore it in host/instance aliases.
-This does not establish a new `@lepp.baronsmariani.org` mail service.
+The national Le Petit Parti host is separately reserved at `lepp.baronsmariani.org`. Corsica2038 is the territorial incarnation. This change does not establish a new mail service.
 A previously verified shared contact route `contact@baronsmariani.org` is used
 by the local instance configuration.
+
+## Documentary slice — 12 December 2026
+
+The public release may consist of a single generated inert HTML page, without
+the SPA bundle or a database connection. Build from the repository root:
+
+```sh
+node apps/platform/scripts/build-pertitellu-preview.js --documentary-only /tmp/NEW-DIRECTORY
+```
+
+The destination must not exist. The generator enumerates the 41 historical
+municipal PDF files in the current Git revision and references four existing
+documentary works at that same revision. The links do not copy source
+documents into the release. Publish only a committed/pushed source revision.
+Corti and Corsica2038 are independent linked surfaces. The national instance
+is not provisioned by this operation. Existing SPA and database release gates
+remain unchanged. The historic `lepp` alias, if still assigned to Corte in
+the registry, requires a separately verified correction; do not rerun seeds.
 
 ## Available substrate (not yet a public release)
 
@@ -63,5 +81,5 @@ by the local instance configuration.
    application's backend, roles, data and COP paths meet the parity contract
    in Inseme #59. Rollback uses the prior `current` release and Caddy config.
 
-**Do not call `lepp.baronsmariani.org` live until external HTTPS and page-content
+**Do not call `pertitellu.baronsmariani.org` live until external HTTPS and page-content
 checks actually pass.**

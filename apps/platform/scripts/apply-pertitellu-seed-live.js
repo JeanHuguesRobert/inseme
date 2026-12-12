@@ -42,7 +42,7 @@ async function applySeed() {
           role: "civic_hub",
           city: "Corte",
           region: "Corse",
-          canonical_url: "https://lepp.baronsmariani.org",
+          canonical_url: "https://pertitellu.baronsmariani.org",
         },
       },
       { onConflict: "id" }
@@ -66,18 +66,11 @@ async function applySeed() {
       description: "Primary slug for Pertitellu Corte",
     },
     {
-      alias: "lepp",
-      instance_id: pertitelluId,
-      is_primary: false,
-      alias_kind: "short_name",
-      description: "Short name for Le Petit Parti",
-    },
-    {
-      alias: "lepp.baronsmariani.org",
+      alias: "pertitellu.baronsmariani.org",
       instance_id: pertitelluId,
       is_primary: false,
       alias_kind: "subdomain",
-      description: "Current web host for LePP / U Pertitellu (once DNS is activated)",
+      description: "Current web host for U Pertitellu (once DNS is activated)",
     },
     {
       alias: "pertitellu",
@@ -176,7 +169,7 @@ async function applySeed() {
     {
       instance_id: pertitelluId,
       key: "app_url",
-      value: "https://lepp.baronsmariani.org",
+      value: "https://pertitellu.baronsmariani.org",
       category: "identity",
       description: "URL canonique de production",
       is_public: true,
@@ -185,7 +178,7 @@ async function applySeed() {
     {
       instance_id: pertitelluId,
       key: "host_domain",
-      value: "lepp.baronsmariani.org",
+      value: "pertitellu.baronsmariani.org",
       category: "identity",
       description: "Domaine hôte",
       is_public: true,
