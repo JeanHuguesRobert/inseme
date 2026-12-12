@@ -132,3 +132,54 @@ Run the deterministic regression suite (also registered in CI):
 ```sh
 node --test packages/brique-kudocracy/tests/reframing.test.js
 ```
+
+### Experimental proposal lineage and delegation exploration (issue #201, increment C)
+
+Two pure local research modules implement a candidate, non-authoritative
+model on synthetic fixtures:
+
+- `src/lib/proposal-lineage.js`: instantiate, revise (same logical ID),
+  fork and merge (new logical ID), immutable local drafts with SHA-256
+  identity over the JSON encoding of an ordered record containing the
+  instance, proposition ID, operation, parents, title, description and tags.
+  Parents/tags are canonical sorted sets. The digest is not a signature,
+  certified revision or proof of consent. The in-memory graph accepts only
+  locally known parents in the same instance, and does not elect a canonical
+  head among concurrent revisions. It persists nothing.
+- `src/lib/delegation-exploration.js`: examine an explicit snapshot of eligible
+  humans, direct orientations scoped to a precise version and instance,
+  and current topical grants. Active grants with matching single tags can
+  be followed transitively. Revoked/paused/off-topic grants do not propagate;
+  conflicting or incomplete input is not resolved by selecting the first
+  delegate. Cycles, ineligible delegates and missing votes are reported.
+  Duplicate grant snapshots are rejected (not a historical-event reducer).
+  The neutral policy is explicit: direct neutral blocks delegation or
+  permits fallback. A direct non-neutral vote terminates traversal.
+  The result contains observed candidate orientations, terminal subjects,
+  traversed edges and obstacles; it is **not a vote or a tally**.
+
+Historical reference: virteal/kudocracy, revision
+[efec8539](https://github.com/virteal/kudocracy/blob/efec8539a0f696009b182b84240bc2bd0db6408b/lib/main.js),
+Persona.find_applicable_delegations, Persona.delegates_to,
+Delegation.includes_tags, Vote.update. The historical implementation matches
+sets of tags and does not override a direct non-neutral orientation; this
+experiment deliberately uses the Inseme single-tag model and retains
+unresolved conflicts rather than reproducing every historic convention.
+Neutral fallback here is a candidate convention, not a normative decision.
+
+The superseded civic baseline contains proposition IDs, mutable votes and
+delegation statuses, but no verified active version registry was established
+in this inspection. The deployed schema and authority of eligibility,
+revocation, current snapshot and decision procedure remain to be verified.
+Do not feed unverified database rows into the model as official votes. No
+UI hook, existing aggregation, database migration, RLS or COP protocol is
+changed by this increment. Version lineage and vote scope are tested
+together; a revision and a fork both require their own explicit votes.
+A subsequent integration must use authoritative evidence and the existing
+COP/Kudocracy profile rather than make this local draft graph sovereign.
+
+Run both deterministic suites:
+
+```sh
+node --test packages/brique-kudocracy/tests/reframing.test.js packages/brique-kudocracy/tests/lineage-delegation.test.js
+```

@@ -50,7 +50,7 @@ jobs:
           node --test scripts/test-github-webhook-durable-handler.js
 
       - name: Kudocracy — truthful tool results and local exploration
-        run: node --test packages/brique-kudocracy/tests/reframing.test.js
+        run: node --test packages/brique-kudocracy/tests/reframing.test.js packages/brique-kudocracy/tests/lineage-delegation.test.js
 
       - name: Build COP Core
         run: pnpm --filter @inseme/cop-core run build
