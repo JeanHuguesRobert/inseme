@@ -3,6 +3,7 @@
  * Intended for isolated pilot tests; do not deploy as a production service without review.
  */
 import { DatabaseSync } from "node:sqlite";
+import { createSqliteCopEventLookup } from "./sqlite-cop-event-lookup.js";
 import { createHash } from "node:crypto";
 import { createSqliteBudgetProjection } from "./sqlite-budget-projection.js";
 import { createCopEventEnvelope, validateCopEventEnvelope } from "./cop-event-envelope.js";
@@ -70,35 +71,7 @@ export function createSqliteCopEventStore(filename) {
   );
   const topicRows = db.prepare("SELECT envelope FROM cop_events WHERE topic=? ORDER BY seq");
   const allRows = db.prepare("SELECT envelope FROM cop_events ORDER BY topic,seq");
-  // Index only authority-bearing envelopes. Do not infer identity from topic
-  // names: legacy declarations and controls may use arbitrary topics.
-  // These are SQLite-derived indexes, not a second authority projection.
-  const mandatePredicate = `(json_extract(envelope,'$.payload.kind') IN
-    ('MandateDeclaration','MandateControl','MandateGranted')
-    OR json_extract(envelope,'$.payload.artifactType')='identity/mandate'
-    OR json_extract(envelope,'$.event_type')='MandateGranted')`;
-  const mandateFields = [
-    ["cop_mandate_payload_id", "$.payload.mandate_id"],
-    ["cop_mandate_payload_ref", "$.payload.mandate_ref"],
-    ["cop_mandate_envelope_ref", "$.mandate_ref"],
-  ];
-  for (const [index, field] of mandateFields)
-    db.exec(`CREATE INDEX IF NOT EXISTS ${index}
-      ON cop_events(json_extract(envelope,'${field}')) WHERE ${mandatePredicate}`);
-  const mandateRows = db.prepare(`WITH candidates AS (
-    ${mandateFields
-      .map(
-        ([index, field]) => `SELECT event_id FROM cop_events INDEXED BY ${index}
-      WHERE ${mandatePredicate} AND json_extract(envelope,'${field}') IN (?,?)`
-      )
-      .join(" UNION ")}
-  ) SELECT e.envelope FROM candidates JOIN cop_events e USING(event_id)
-    ORDER BY e.topic,e.seq`);
-  function listMandateEvents(ref, alternate = ref) {
-    return mandateRows
-      .all(...mandateFields.flatMap(() => [ref, alternate]))
-      .map((row) => JSON.parse(row.envelope));
-  }
+  const { listMandateEvents, eventById } = createSqliteCopEventLookup(db, { createIndexes: true });
   const auditTopics = db.prepare(
     "SELECT topic FROM cop_topic_commitments UNION SELECT DISTINCT topic FROM cop_events ORDER BY topic"
   );
@@ -266,6 +239,7 @@ export function createSqliteCopEventStore(filename) {
     },
     auditCommitments,
     listMandateEvents,
+    eventById,
     budgetProjection(topic) {
       return budgetProjection.get(topic);
     },
