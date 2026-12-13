@@ -841,29 +841,40 @@ export function recordMandateDeclaration(store, mandate) {
  */
 export function amendMandate(store, input, { verifyPrincipalApproval } = {}) {
   const refuse = (error) => ({ ok: false, error });
-  if (!store || typeof store.append !== "function" || typeof store.replay !== "function") return refuse("append_only_store_required");
+  if (!store || typeof store.append !== "function" || typeof store.replay !== "function")
+    return refuse("append_only_store_required");
   const mandateId = String(input?.mandate_ref || "").trim();
   if (!mandateId || mandateId.includes("@")) return refuse("base_mandate_ref_required");
-  const events = store.replay().filter((e) =>
-    e.payload?.kind === "MandateDeclaration" && e.payload?.mandate_id === mandateId
-  );
+  const events = store
+    .replay()
+    .filter((e) => e.payload?.kind === "MandateDeclaration" && e.payload?.mandate_id === mandateId);
   if (!events.length) return refuse("mandate_not_found");
   const previousEvent = events[events.length - 1];
   const previous = previousEvent.payload;
-  if (previous.status !== "active" || !isMandateActive(store, mandateId)) return refuse("mandate_inactive");
-  if (previous.valid_until && Date.parse(previous.valid_until) <= Date.now()) return refuse("mandate_expired");
-  if (!input?.expected_version || input.expected_version !== previous.version) return refuse("mandate_version_conflict");
+  if (previous.status !== "active" || !isMandateActive(store, mandateId))
+    return refuse("mandate_inactive");
+  if (previous.valid_until && Date.parse(previous.valid_until) <= Date.now())
+    return refuse("mandate_expired");
+  if (!input?.expected_version || input.expected_version !== previous.version)
+    return refuse("mandate_version_conflict");
   if (!/^v[1-9]\d*$/.test(previous.version)) return refuse("unsupported_version_scheme");
   const newVersion = `v${Number(previous.version.slice(1)) + 1}`;
-  if (!Number.isSafeInteger(Number(previous.version.slice(1)) + 1)) return refuse("version_overflow");
-  if (input?.principal_ref !== previous.principal_ref) return refuse("unauthorized_principal_amendment");
-  if (!input?.scope || typeof input.scope !== "object" || Array.isArray(input.scope)) return refuse("scope_required");
+  if (!Number.isSafeInteger(Number(previous.version.slice(1)) + 1))
+    return refuse("version_overflow");
+  if (input?.principal_ref !== previous.principal_ref)
+    return refuse("unauthorized_principal_amendment");
+  if (!input?.scope || typeof input.scope !== "object" || Array.isArray(input.scope))
+    return refuse("scope_required");
   if (typeof input.reason !== "string" || !input.reason.trim()) return refuse("reason_required");
-  if (typeof verifyPrincipalApproval !== "function") return refuse("independent_principal_approval_required");
+  if (typeof verifyPrincipalApproval !== "function")
+    return refuse("independent_principal_approval_required");
   const proposal = {
-    kind: "cop.mandate-amendment.proposal/v1", mandate_ref: mandateId,
-    previous_version: previous.version, new_version: newVersion,
-    previous_event_id: previousEvent.event_id, principal_ref: previous.principal_ref,
+    kind: "cop.mandate-amendment.proposal/v1",
+    mandate_ref: mandateId,
+    previous_version: previous.version,
+    new_version: newVersion,
+    previous_event_id: previousEvent.event_id,
+    principal_ref: previous.principal_ref,
     logical_agent_ref: previous.logical_agent_ref,
     scope: structuredClone(input.scope),
     valid_from: input.valid_from ?? previous.valid_from,
@@ -871,42 +882,73 @@ export function amendMandate(store, input, { verifyPrincipalApproval } = {}) {
     reason: input.reason.trim(),
   };
   let approval;
-  try { approval = verifyPrincipalApproval(proposal, input.approval); }
-  catch { return refuse("principal_approval_unverified"); }
-  if (approval?.verified !== true || approval.principal_ref !== previous.principal_ref ||
-      !approval.evidence_ref || typeof approval.evidence_ref !== "string") return refuse("principal_approval_unverified");
+  try {
+    approval = verifyPrincipalApproval(proposal, input.approval);
+  } catch {
+    return refuse("principal_approval_unverified");
+  }
+  if (
+    approval?.verified !== true ||
+    approval.principal_ref !== previous.principal_ref ||
+    !approval.evidence_ref ||
+    typeof approval.evidence_ref !== "string"
+  )
+    return refuse("principal_approval_unverified");
   // Optional self-contained issuer evidence. Only a proven verifier can
   // supply it; raw caller fields are never copied to a normative declaration.
   // Legacy opaque evidence refs remain supported for non-portable policies.
   const portableProof = approval.proof === undefined ? null : approval.proof;
-  if (portableProof !== null && (
-      !portableProof || typeof portableProof !== "object" ||
+  if (
+    portableProof !== null &&
+    (!portableProof ||
+      typeof portableProof !== "object" ||
       Array.isArray(portableProof) ||
-      JSON.stringify(portableProof).length > 16000))
+      JSON.stringify(portableProof).length > 16000)
+  )
     return refuse("invalid_portable_approval_proof");
   // No user-controlled metadata can overwrite the verification provenance.
   const result = recordMandateDeclaration(store, {
-    mandate_id: mandateId, version: newVersion, principal_ref: previous.principal_ref,
-    logical_agent_ref: previous.logical_agent_ref, parent_mandate_ref: previous.parent_mandate_ref,
-    representative_kind: previous.representative_kind, valid_from: proposal.valid_from,
-    valid_until: proposal.valid_until, scope: proposal.scope,
+    mandate_id: mandateId,
+    version: newVersion,
+    principal_ref: previous.principal_ref,
+    logical_agent_ref: previous.logical_agent_ref,
+    parent_mandate_ref: previous.parent_mandate_ref,
+    representative_kind: previous.representative_kind,
+    valid_from: proposal.valid_from,
+    valid_until: proposal.valid_until,
+    scope: proposal.scope,
     metadata: {
       amendment: {
-        previous_version: previous.version, previous_event_id: previousEvent.event_id,
-        reason: proposal.reason, approval_evidence_ref: approval.evidence_ref,
+        previous_version: previous.version,
+        previous_event_id: previousEvent.event_id,
+        reason: proposal.reason,
+        approval_evidence_ref: approval.evidence_ref,
         approval_scheme: approval.scheme || "independently_verified",
         ...(portableProof ? { approval_proof: structuredClone(portableProof) } : {}),
       },
     },
   });
   return {
-    ok: true, mandate_ref: mandateId, previous_version: previous.version,
-    version: newVersion, receipt: {
-      ...result.receipt, schema: "cop.mandate-amendment.receipt.v1",
-      previous_version: previous.version, previous_event_id: previousEvent.event_id,
+    ok: true,
+    mandate_ref: mandateId,
+    previous_version: previous.version,
+    version: newVersion,
+    receipt: {
+      ...result.receipt,
+      schema: "cop.mandate-amendment.receipt.v1",
+      previous_version: previous.version,
+      previous_event_id: previousEvent.event_id,
       approval_evidence_ref: approval.evidence_ref,
     },
   };
+}
+
+// Indexed adapters return a superset of matching authority events in the
+// same order as replay. Retain the original predicates and legacy fallback.
+export function readMandateEvents(store, ref, alternate = ref) {
+  if (typeof store?.listMandateEvents === "function")
+    return store.listMandateEvents(ref, alternate);
+  return typeof store?.replay === "function" ? store.replay() : Array.isArray(store) ? store : [];
 }
 
 /**
@@ -918,9 +960,8 @@ export function amendMandate(store, input, { verifyPrincipalApproval } = {}) {
  */
 export function resolveMandate(store, mandateRef) {
   if (!store || !mandateRef) return null;
-  const events =
-    typeof store.replay === "function" ? store.replay() : Array.isArray(store) ? store : [];
   const baseRef = mandateRef.split("@")[0];
+  const events = readMandateEvents(store, baseRef, mandateRef);
   const version = mandateRef.includes("@") ? mandateRef.split("@")[1] : null;
 
   // 1. Check for explicit MandateDeclaration
@@ -1116,9 +1157,8 @@ export function evaluateMandate(store, options) {
 
   // Check if mandate version is stale (e.g. v1 was superseded by v2 in store)
   if (store && mandateRef) {
-    const events =
-      typeof store.replay === "function" ? store.replay() : Array.isArray(store) ? store : [];
     const baseId = mandateRef.split("@")[0];
+    const events = readMandateEvents(store, baseId);
     const declarations = events.filter(
       (e) =>
         e.payload?.kind === "MandateDeclaration" &&
@@ -1772,8 +1812,7 @@ export function recordMandateControl(store, input) {
  */
 export function isMandateActive(store, mandateRef) {
   require(mandateRef, "mandateRef");
-  const events =
-    typeof store.replay === "function" ? store.replay() : Array.isArray(store) ? store : [];
+  const events = readMandateEvents(store, mandateRef);
   const controls = events
     .filter(
       (e) =>
