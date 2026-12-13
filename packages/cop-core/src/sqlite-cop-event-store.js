@@ -3,13 +3,14 @@
  * Intended for isolated pilot tests; do not deploy as a production service without review.
  */
 import { DatabaseSync } from "node:sqlite";
+import { createAppendOnlyBudgetVerifier } from "./sqlite-append-only-budget.js";
 import { createSqliteCopEventLookup } from "./sqlite-cop-event-lookup.js";
 import { createHash } from "node:crypto";
 import { createSqliteBudgetProjection } from "./sqlite-budget-projection.js";
 import { createCopEventEnvelope, validateCopEventEnvelope } from "./cop-event-envelope.js";
 import { validateFractalogActRecord, FRACTALOG_ACT_RECORD_SCHEMA } from "./fractalog.js";
 
-export function createSqliteCopEventStore(filename) {
+export function createSqliteCopEventStore(filename, { guardBudgetHistory = false } = {}) {
   const db = new DatabaseSync(filename, { timeout: 5000 });
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
     CREATE TABLE IF NOT EXISTS cop_events (
@@ -123,6 +124,15 @@ export function createSqliteCopEventStore(filename) {
       events_checked: topics.reduce((n, t) => n + t.events, 0),
       failures: topics.filter((t) => !t.ok),
     };
+  }
+  let budgetHeadVerifier = {};
+  if (guardBudgetHistory) {
+    try {
+      budgetHeadVerifier = createAppendOnlyBudgetVerifier(db, auditTopic);
+    } catch (error) {
+      db.close();
+      throw error;
+    }
   }
   const sealLookup = db.prepare("SELECT 1 FROM cop_sealed_budget_topics WHERE topic=?");
   const markSealed = db.prepare("INSERT OR IGNORE INTO cop_sealed_budget_topics(topic) VALUES(?)");
@@ -238,6 +248,7 @@ export function createSqliteCopEventStore(filename) {
       return auditTopic(id);
     },
     auditCommitments,
+    ...budgetHeadVerifier,
     listMandateEvents,
     eventById,
     budgetProjection(topic) {
