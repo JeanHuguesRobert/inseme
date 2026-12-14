@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createSqliteCopEventStore as open} from '../src/sqlite-cop-event-store.js';
+import {createEventSourcedExecutionBudgetLedger as ledger,recordExecutionBudgetGrant as grant} from '../src/execution-budget.js';
+import {reserveEventSourcedDelegatedBudget as delegate} from '../src/delegated-budget.js';
+import {nativeBudgetDimension} from '../src/native-budget-dimension.js';
+const start=Math.floor(Date.now()/86400000)*86400000;
+const d=nativeBudgetDimension({scope:'fixture-account',resource:'neurons',unit:'neurons',scale:4,start,end:start+86400000});
+const units=n=>n*10000;
+test('native child preserves uncertain usage and reconciles once without exceeding parent quota',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'native-child-')),file=join(dir,'journal.db');
+ let store=open(file,{guardBudgetHistory:true});
+ const parent=()=>ledger({store,budget_id:'parent',require_authority_grant:true});
+ const child=()=>delegate({store,parent_ledger:parent(),child_budget_id:'guide-child',child_mandate_ref:'mandate:guide-fixture',principal_ref:'principal:fixture',allocation:{[d]:units(500)},idempotency_key:'daily'});
+ const reserve=(l,key,n)=>l.reserve({idempotency_key:key,expected_version:l.snapshot().version,demand:{[d]:units(n)}});
+ try{
+  grant(store,{budget_id:'parent',mandate_ref:'mandate:parent-fixture',principal_ref:'principal:fixture',limits:{[d]:units(10000)}});
+  let c=child();assert.equal(c.ok,true);
+  assert.equal(parent().snapshot().reserved[d],units(500));
+  assert.equal(reserve(parent(),'personal-excess',9501).error,'budget_exhausted');
+  assert.equal(reserve(c.child_ledger,'guide-excess',501).error,'budget_exhausted');
+  const r=reserve(c.child_ledger,'request',50);assert.equal(r.ok,true);
+  const reservation_id=r.reservation.reservation_id;
+  assert.equal(c.child_ledger.markUsageUnknown({reservation_id,expected_version:c.child_ledger.snapshot().version,evidence_ref:'fixture:dispatch'}).ok,true);
+  assert.equal(c.close().error,'child_reservations_outstanding');
+  store.close();store=open(file,{guardBudgetHistory:true});c=child();
+  assert.equal(c.duplicate,true);
+  assert.equal(parent().snapshot().reserved[d],units(500));
+  assert.equal(c.child_ledger.snapshot().reserved[d],units(50));
+  assert.equal(c.child_ledger.release({reservation_id,expected_version:c.child_ledger.snapshot().version}).error,'native_usage_requires_reconciliation');
+  assert.equal(c.child_ledger.settle({reservation_id,expected_version:c.child_ledger.snapshot().version,usage:{[d]:units(2)}}).error,'native_reconciliation_evidence_required');
+  assert.equal(c.child_ledger.settle({reservation_id,expected_version:c.child_ledger.snapshot().version,usage:{[d]:units(2)},evidence:{evidence_ref:'fixture:receipt'}}).ok,true);
+  assert.equal(c.close().ok,true);
+  assert.equal(parent().snapshot().settled[d],units(2));
+  assert.equal(parent().snapshot().available[d],units(9998));
+  assert.equal(c.child_ledger.markUsageUnknown({reservation_id,expected_version:c.child_ledger.snapshot().version,evidence_ref:'fixture:late'}).error,'child_budget_sealed');
+  assert.equal(c.close().ok,true);
+  assert.equal(parent().snapshot().settled[d],units(2));
+  assert.equal(store.auditCommitments().ok,true);
+ }finally{store.close();rmSync(dir,{recursive:true,force:true})}
+});
