@@ -394,6 +394,9 @@ export async function createReadlineCogitor(
   // exactly like l8 tasks. When a graceful stop control packet arrives on the input (control plane),
   // this is set and onStop(graceful, pkt) is called if provided.
   let _shouldStop = false;
+  let _stopReason;
+  let _killRequested = false;
+  let _closed = false;
 
   function isControlLike(pkt) {
     if (!pkt) return false;
@@ -405,6 +408,8 @@ export async function createReadlineCogitor(
       k === "kill-request" ||
       cmd === "stop" ||
       cmd === "kill" ||
+      cmd === "abort" ||
+      cmd === "terminate" ||
       cmd === "should-stop" ||
       cmd === "shutdown" ||
       cmd === "pause" ||
@@ -414,31 +419,35 @@ export async function createReadlineCogitor(
 
   function handleControl(pkt) {
     const cmd = pkt.envelope?.command || pkt.envelope?.packetKind || "";
-    const graceful = pkt.envelope?.graceful !== false; // default to graceful for 'stop'
-
-    if (cmd === "stop" || cmd === "should-stop" || cmd === "shutdown" || cmd === "stop-request") {
+    const graceful = (pkt.payload?.graceful ?? pkt.envelope?.graceful) !== false;
+    const stop = ["stop", "should-stop", "shutdown", "stop-request"].includes(cmd);
+    const kill =
+      ["kill", "abort", "terminate", "kill-request"].includes(cmd) || (stop && !graceful);
+    if ((!stop && !kill) || _closed) return;
+    const first = !_shouldStop;
+    if (first) {
       _shouldStop = true;
-      try {
-        onStop?.(graceful, pkt);
-      } catch (e) {
-        onError?.(e);
-      }
-      // Do not auto-close here: let user code (or onStop impl) decide when it is safe,
-      // perform cleanup, emit final continuation/result, then call proc.close().
-      // This mirrors l8 cooperative task stop.
-    } else if (cmd === "kill" || cmd === "abort" || cmd === "terminate" || cmd === "kill-request") {
-      _shouldStop = true;
+      _stopReason = Object.hasOwn(pkt.payload || {}, "reason")
+        ? pkt.payload.reason
+        : pkt.envelope?.reason;
+    }
+    if (kill) {
+      if (_killRequested) return;
+      _killRequested = true;
       try {
         onKill?.(pkt);
       } catch (e) {
         onError?.(e);
       }
-      // Brutal: close the readline immediately.
+      // Closing this input is not proof of OS process termination.
+      rl.close();
+    } else if (first) {
       try {
-        rl.close();
-      } catch {}
-    } else {
-      // other controls (pause, resume, custom) — user handles via onControl or onPacket
+        onStop?.(true, pkt);
+      } catch (e) {
+        onError?.(e);
+      }
+      // The application owns the next safe point and final result delivery.
     }
   }
 
@@ -468,6 +477,7 @@ export async function createReadlineCogitor(
   });
 
   rl.on("close", () => {
+    _closed = true;
     try {
       onClose?.();
     } catch (e) {
@@ -498,25 +508,15 @@ export async function createReadlineCogitor(
     // Local trigger (for the hosting code). Also useful in tests.
     // For cross-node / runner control, prefer sending a control packet on the node's stdin
     // (see createStopRequestPacket / the cop runner's stopNode).
-    stop(graceful = true) {
-      _shouldStop = true;
-      const pkt = createStopRequestPacket({ graceful });
-      if (graceful) {
-        try {
-          onStop?.(true, pkt);
-        } catch (e) {
-          onError?.(e);
-        }
-      } else {
-        try {
-          onKill?.(pkt);
-        } catch (e) {
-          onError?.(e);
-        }
-        try {
-          rl.close();
-        } catch {}
-      }
+    get stopReason() {
+      return _stopReason;
+    },
+    // This is the lifecycle of the input, not a process-exit assertion.
+    get closed() {
+      return _closed;
+    },
+    stop(graceful = true, reason = undefined) {
+      handleControl(createStopRequestPacket({ graceful, reason }));
     },
   };
 }
@@ -814,14 +814,19 @@ export function createControlPacket(command, details = {}, meta = {}) {
  */
 export function createStopRequestPacket({
   graceful = true,
-  reason = null,
+  reason = undefined,
   target = null,
   ...extra
 } = {}) {
   const command = graceful ? "stop" : "kill";
   return createControlPacket(command, {
     graceful,
-    reason: reason || (graceful ? "graceful shutdown requested" : "brutal kill requested"),
+    reason:
+      reason === undefined
+        ? graceful
+          ? "graceful shutdown requested"
+          : "brutal kill requested"
+        : reason,
     target,
     ...extra,
   });

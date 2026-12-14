@@ -34,6 +34,8 @@ import {
   createContinuationDescriptor,
 } from "@inseme/cop-kernel";
 
+import { observeChildExit } from "./lifecycle.js";
+
 const args = process.argv.slice(2);
 
 async function main() {
@@ -721,25 +723,27 @@ class DynamicNodeManager {
    * The control packet is sent via the same stdin (sendPacketToStream) so it participates
    * in the normal readline / control plane of the target Cogitor.
    */
-  async stopNode(capability, { graceful = true, reason = null, timeoutMs = 3000 } = {}) {
+  async stopNode(capability, { graceful = true, reason = undefined, timeoutMs = 3000 } = {}) {
     const node = this.get(capability);
     if (!node) {
       console.error(`[cop runner] stopNode: no such node ${capability}`);
-      return;
+      return { state: "not_found", capability };
     }
 
     const pkt = graceful
       ? createStopRequestPacket({
           graceful: true,
-          reason: reason || "runner requested graceful stop",
+          reason: reason === undefined ? "runner requested graceful stop" : reason,
           target: capability,
         })
       : createKillRequestPacket({
-          reason: reason || "runner requested brutal kill",
+          reason: reason === undefined ? "runner requested brutal kill" : reason,
           target: capability,
         });
 
     console.error(`[cop runner] sending ${graceful ? "graceful stop" : "kill"} to ${capability}`);
+    // Attach before sending the request, so even a fast exit is observed.
+    const observation = observeChildExit(node.child, timeoutMs);
     sendPacketToStream(node.stdin, pkt);
 
     // Also emit a control trace (as a compliant COP CLI Node)
@@ -755,8 +759,13 @@ class DynamicNodeManager {
       } catch {}
     }
 
-    // For graceful, the node is expected to exit on its own after reacting to the packet.
-    // Caller (or cmdRun) can wait on 'exit' if needed.
+    // A timeout is an observation, never an implicit authorization to kill.
+    const result = await observation;
+    this.emitControl({
+      envelope: { packetKind: "control", plane: "control", source: "cop-cli-node" },
+      payload: { action: "termination-observed", capability, ...result },
+    });
+    return { capability, ...result };
   }
 
   async killNode(capability, opts = {}) {
@@ -1173,15 +1182,26 @@ async function cmdRun(argv) {
   const gracefulShutdown = async (signal) => {
     console.error(`[cop run] received ${signal}, requesting graceful stop on all nodes...`);
     const caps = nodeManager.listNodes ? nodeManager.listNodes() : [initialCapability];
-    for (const cap of caps) {
-      if (cap) {
-        await nodeManager
-          .stopNode(cap, { graceful: true, reason: `host ${signal}` })
-          .catch(() => {});
+    const results = await Promise.all(
+      caps
+        .filter(Boolean)
+        .map((cap) =>
+          nodeManager
+            .stopNode(cap, { graceful: true, reason: `host ${signal}` })
+            .catch((error) => ({
+              capability: cap,
+              state: "observation_error",
+              error: error.message,
+            }))
+        )
+    );
+    for (const result of results) {
+      if (result.state !== "exited" && result.state !== "not_found") {
+        console.error("[cop run] shutdown incomplete:", JSON.stringify(result));
+        process.exitCode = 1;
       }
     }
-    // Give them a moment, then let natural exit happen
-    setTimeout(() => process.exit(0), 500).unref();
+    // Let stdout/stderr and pending result delivery drain naturally.
   };
   process.once("SIGINT", () => gracefulShutdown("SIGINT"));
   process.once("SIGTERM", () => gracefulShutdown("SIGTERM"));
