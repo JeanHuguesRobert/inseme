@@ -21,6 +21,62 @@ const usageOf = (u) =>
     )
   );
 
+// A complete tool-call batch must be followed by exactly one result per
+// call, in any order, before another conversational turn or inference.
+function validHistory(messages, names) {
+  const seen = new Set(),
+    pending = new Set();
+  for (const m of messages) {
+    if (!obj(m)) return false;
+    if (m.role === "tool") {
+      if (
+        !keys(m, ["role", "tool_call_id", "content"]) ||
+        !pending.has(m.tool_call_id) ||
+        !text(m.content, 12000)
+      )
+        return false;
+      pending.delete(m.tool_call_id);
+      continue;
+    }
+    if (pending.size) return false;
+    if (m.role === "assistant" && m.tool_calls !== undefined) {
+      if (
+        !keys(m, ["role", "content", "tool_calls"]) ||
+        !(m.content === null || m.content === undefined || text(m.content, 12000)) ||
+        !Array.isArray(m.tool_calls) ||
+        !m.tool_calls.length ||
+        m.tool_calls.length > 8
+      )
+        return false;
+      for (const call of m.tool_calls) {
+        if (
+          !keys(call, ["id", "type", "function"]) ||
+          call.type !== "function" ||
+          !text(call.id, 200) ||
+          seen.has(call.id) ||
+          !keys(call.function, ["name", "arguments"]) ||
+          !names.has(call.function.name) ||
+          !text(call.function.arguments, 12000)
+        )
+          return false;
+        try {
+          if (!obj(JSON.parse(call.function.arguments))) return false;
+        } catch {
+          return false;
+        }
+        seen.add(call.id);
+        pending.add(call.id);
+      }
+    } else if (
+      !keys(m, ["role", "content"]) ||
+      !["system", "user", "assistant"].includes(m.role) ||
+      !text(m.content, 12000)
+    )
+      return false;
+  }
+  return pending.size === 0;
+}
+
 /** Only the bounded, non-streaming native tool-choice contract needed by
  * a mediator. All input originates from an approved host projection. */
 function validate(request) {
@@ -33,12 +89,6 @@ function validate(request) {
     !Array.isArray(request.messages) ||
     request.messages.length < 1 ||
     request.messages.length > 12 ||
-    !request.messages.every(
-      (m) =>
-        keys(m, ["role", "content"]) &&
-        ["system", "user", "assistant"].includes(m.role) &&
-        text(m.content, 12000)
-    ) ||
     !Array.isArray(request.tools) ||
     request.tools.length < 1 ||
     request.tools.length > 8 ||
@@ -53,6 +103,8 @@ function validate(request) {
     ) ||
     new Set(request.tools.map((t) => t.function.name)).size !== request.tools.length
   )
+    return false;
+  if (!validHistory(request.messages, new Set(request.tools.map((t) => t.function.name))))
     return false;
   try {
     return JSON.stringify(request).length <= 24000;

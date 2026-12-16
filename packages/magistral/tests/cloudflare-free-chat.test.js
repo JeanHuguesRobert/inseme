@@ -182,3 +182,46 @@ test("real Magistral router retains native choice and usage, and never invokes p
     }
   }
 });
+
+test("native tool history preserves parallel calls and correlated results", async () => {
+  const calls = [
+    { id: "a", type: "function", function: { name: "read", arguments: "{}" } },
+    { id: "b", type: "function", function: { name: "read", arguments: "{}" } },
+  ];
+  const assistant = { role: "assistant", content: null, tool_calls: calls };
+  const a = { role: "tool", tool_call_id: "a", content: "public result A" };
+  const b = { role: "tool", tool_call_id: "b", content: "public result B" };
+  const history = [...request.messages, assistant, b, a];
+  const f = fixture({
+    data: { ...answer, choices: [{ finish_reason: "stop", message: { content: "A and B" } }] },
+  });
+  assert.equal((await f.run({ ...request, messages: history })).ok, true);
+  for (const messages of [
+    [...request.messages, a],
+    [...request.messages, assistant, a],
+    [...request.messages, assistant, a, a],
+    [...request.messages, assistant, a, { ...b, tool_call_id: "unknown" }],
+    [...request.messages, assistant, { role: "user", content: "interrupt" }, a, b],
+    [...history, assistant, a, b],
+    [
+      ...request.messages,
+      {
+        ...assistant,
+        tool_calls: [{ ...calls[0], function: { name: "unknown", arguments: "{}" } }],
+      },
+      a,
+    ],
+    [
+      ...request.messages,
+      {
+        ...assistant,
+        tool_calls: [{ ...calls[0], function: { name: "read", arguments: "not JSON" } }],
+      },
+      a,
+    ],
+  ]) {
+    const rejected = fixture();
+    assert.equal((await rejected.run({ ...request, messages })).code, "invalid_chat_request");
+    assert.equal(rejected.calls.length, 0);
+  }
+});
