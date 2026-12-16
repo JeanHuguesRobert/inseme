@@ -62,8 +62,14 @@ export default function JhnLandingPage() {
             </button>
           ) : null}
         </div>
-        {authError ? <p role="alert" className="mb-4 text-sm text-red-300">{authError}</p> : null}
-        {showAuth ? <AuthModal onClose={() => setShowAuth(false)} onSuccess={() => setShowAuth(false)} /> : null}
+        {authError ? (
+          <p role="alert" className="mb-4 text-sm text-red-300">
+            {authError}
+          </p>
+        ) : null}
+        {showAuth ? (
+          <AuthModal onClose={() => setShowAuth(false)} onSuccess={() => setShowAuth(false)} />
+        ) : null}
         <header className="space-y-6 border-b border-slate-800 pb-12">
           <div className="inline-flex items-center rounded-full border border-emerald-800/60 bg-emerald-950/40 px-3 py-1 text-xs font-medium text-emerald-300">
             <span className="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-400" />
@@ -93,6 +99,14 @@ export default function JhnLandingPage() {
               to="/nasa"
               cta="Open La Nasa"
             />
+            {window.location.origin === "https://jhn.baronsmariani.org" ? (
+              <Card
+                title="Messagerie de John"
+                body="Consulter les boîtes privées accessibles au Principal."
+                to="/cop/agent/mail"
+                cta="Ouvrir la messagerie"
+              />
+            ) : null}
             <Card
               title="Presse"
               body="Dossier de presse, biographie, actualités et documents de référence."

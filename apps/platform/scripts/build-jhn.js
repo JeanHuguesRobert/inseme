@@ -18,11 +18,13 @@ const JHN_STATIC_META = {
   canonicalUrl: "https://jhn.baronsmariani.org/",
 };
 
-export async function specializeJhnIndexHtml(
-  indexPath = path.join(JHN_DIST, "index.html")
-) {
+export async function specializeJhnIndexHtml(indexPath = path.join(JHN_DIST, "index.html")) {
   const index = await readFile(indexPath, "utf8");
   const replacements = [
+    [
+      "connect-src 'self' http://localhost:*",
+      "connect-src 'self' https://cogentia.fractavolta.com http://localhost:*",
+    ],
     ['<html lang="fr">', '<html lang="en">'],
     [
       '<title id="page-title">Consultation Citoyenne</title>',
@@ -58,28 +60,43 @@ export async function specializeJhnIndexHtml(
  * apps/platform. Only the public Supabase URL and anon/publishable key may
  * cross this build boundary; never put service_role or Vault secrets in Vite.
  */
-export async function publicJhnBuildEnv({rootEnvFile=path.resolve(scriptDir,"../../..",".env"),env=process.env}={}) {
-  let config={};
-  try { config=parseEnv(await readFile(rootEnvFile,"utf8")); }
-  catch(error) { if(error?.code!=="ENOENT")throw error; }
-  const supabaseUrl=env.VITE_SUPABASE_URL || config.VITE_SUPABASE_URL || config.SUPABASE_URL;
-  const supabaseAnonKey=env.VITE_SUPABASE_ANON_KEY || config.VITE_SUPABASE_ANON_KEY || config.SUPABASE_ANON_KEY;
-  let origin;
-  try { origin=new URL(supabaseUrl); } catch {}
-  if(!origin||origin.protocol!=="https:"||!origin.hostname||!supabaseAnonKey)
-    throw new Error("JHN public Supabase build config missing or invalid (VITE_SUPABASE_URL/VITE_SUPABASE_ANON_KEY)");
-  if(!/^(?:sb_publishable_|eyJ)/.test(supabaseAnonKey))
-    throw new Error("JHN build requires a public anon/publishable key, not an admin secret");
-  if(supabaseAnonKey.startsWith("eyJ")){
-    let jwt;
-    try { jwt=JSON.parse(Buffer.from(supabaseAnonKey.split(".")[1]||"","base64url").toString("utf8")); } catch {}
-    if(jwt?.role!=="anon")throw new Error("JHN public build key must carry anon role");
+export async function publicJhnBuildEnv({
+  rootEnvFile = path.resolve(scriptDir, "../../..", ".env"),
+  env = process.env,
+} = {}) {
+  let config = {};
+  try {
+    config = parseEnv(await readFile(rootEnvFile, "utf8"));
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
   }
-  return {VITE_SUPABASE_URL:supabaseUrl,VITE_SUPABASE_ANON_KEY:supabaseAnonKey};
+  const supabaseUrl = env.VITE_SUPABASE_URL || config.VITE_SUPABASE_URL || config.SUPABASE_URL;
+  const supabaseAnonKey =
+    env.VITE_SUPABASE_ANON_KEY || config.VITE_SUPABASE_ANON_KEY || config.SUPABASE_ANON_KEY;
+  let origin;
+  try {
+    origin = new URL(supabaseUrl);
+  } catch {}
+  if (!origin || origin.protocol !== "https:" || !origin.hostname || !supabaseAnonKey)
+    throw new Error(
+      "JHN public Supabase build config missing or invalid (VITE_SUPABASE_URL/VITE_SUPABASE_ANON_KEY)"
+    );
+  if (!/^(?:sb_publishable_|eyJ)/.test(supabaseAnonKey))
+    throw new Error("JHN build requires a public anon/publishable key, not an admin secret");
+  if (supabaseAnonKey.startsWith("eyJ")) {
+    let jwt;
+    try {
+      jwt = JSON.parse(
+        Buffer.from(supabaseAnonKey.split(".")[1] || "", "base64url").toString("utf8")
+      );
+    } catch {}
+    if (jwt?.role !== "anon") throw new Error("JHN public build key must carry anon role");
+  }
+  return { VITE_SUPABASE_URL: supabaseUrl, VITE_SUPABASE_ANON_KEY: supabaseAnonKey };
 }
 async function main() {
-  const publicConfig=await publicJhnBuildEnv();
-  const pressProjection=await fetchPressProjection();
+  const publicConfig = await publicJhnBuildEnv();
+  const pressProjection = await fetchPressProjection();
   const child = spawn(process.execPath, [viteCli, "build", "--outDir", JHN_DIST], {
     env: { ...process.env, ...publicConfig, INSEME_DEPLOYMENT_PROFILE: "jhn" },
     stdio: "inherit",

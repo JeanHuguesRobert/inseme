@@ -83,6 +83,7 @@ import JhnPressPage from "./pages/JhnPressPage";
 import InteractionsDeskPage from "./pages/InteractionsDeskPage";
 import CopPrincipalConsentPage from "./pages/CopPrincipalConsentPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
+import PrincipalAgentMailPage from "./pages/PrincipalAgentMailPage";
 import { isOleoleFacade } from "@inseme/brique-oleole/src/lib/facade-host.js";
 
 const OleoleHome = lazy(() => import("@inseme/brique-oleole/src/pages/OleoleHome.jsx"));
@@ -159,6 +160,7 @@ export function App() {
             </LazyRoute>
           }
         />
+        <Route path="/cop/agent/mail" element={<PrincipalAgentMailPage />} />
         <Route path="/nasa" element={<NasaPage />} />
         <Route path="/presse" element={<JhnPressPage />} />
         <Route path="/interactions" element={<InteractionsDeskPage />} />
