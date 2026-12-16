@@ -10,6 +10,7 @@ import AuthModal from "../components/common/AuthModal";
 import { useSupabase } from "../contexts/SupabaseContext";
 import "./CopPrincipalConsentPage.css";
 import { shouldApplyOwnedClose } from "./ownedCloseConsent.js";
+import AgentMailConsentPanel from "./AgentMailConsentPanel";
 import {
   validateWorkCommissionReceipt,
   staleWorkPlan,
@@ -28,6 +29,7 @@ export default function CopPrincipalConsentPage() {
   const nativeResourceDirect = challengeId === "native-resource";
   const standingDirect = challengeId === "standing" || nativeResourceDirect;
   const workDirect = challengeId === "work-commission";
+  const mailRoute = /^(agent-mail(?:-provision)?)(-status)?$/.exec(challengeId || "");
   const [searchParams] = useSearchParams();
   const workPlanHash = searchParams.get("plan") || "";
   const ownedCloseHash = searchParams.get("approve-owned-close") || "";
@@ -261,6 +263,11 @@ export default function CopPrincipalConsentPage() {
     ownedCloseAttempted.current = key;
     void decide("approve", true);
   }, [ownedCloseReady, challengeId, ownedCloseHash]);
+  if (mailRoute) {
+    return (
+      <AgentMailConsentPanel key={challengeId} kind={mailRoute[1]} statusOnly={!!mailRoute[2]} />
+    );
+  }
   return (
     <main style={{ maxWidth: 720, margin: "2rem auto", padding: "1rem" }}>
       <h1>
