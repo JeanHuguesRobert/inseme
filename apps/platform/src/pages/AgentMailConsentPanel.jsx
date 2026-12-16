@@ -12,11 +12,13 @@ export default function AgentMailConsentPanel({ kind, statusOnly }) {
   const [auth, setAuth] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
+  const [failedAction, setFailedAction] = useState(null);
   const [busy, setBusy] = useState(false);
   async function submit(action) {
     if (!token || busy) return;
     setBusy(true);
     setError("");
+    setFailedAction(null);
     try {
       const response = await fetch("/api/cop/principal-consent/" + kind + "-" + action, {
         method: "POST",
@@ -38,6 +40,7 @@ export default function AgentMailConsentPanel({ kind, statusOnly }) {
         throw Error("mandat_non_confirme");
       setResult(data);
     } catch (e) {
+      setFailedAction(action);
       setError(e.message || "service_indisponible");
     } finally {
       setBusy(false);
@@ -70,7 +73,7 @@ export default function AgentMailConsentPanel({ kind, statusOnly }) {
           <button
             type="button"
             disabled={busy}
-            onClick={() => submit(statusOnly ? "status" : "apply")}
+            onClick={() => submit(failedAction || (statusOnly ? "status" : "apply"))}
           >
             Réessayer
           </button>
