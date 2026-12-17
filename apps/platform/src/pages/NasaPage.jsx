@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import NasaWorkBrowser from "./NasaWorkBrowser.jsx";
+import {
+  NasaAnomalyTable,
+  NasaContinuationTable,
+  NasaJobTable,
+  NasaProbeTable,
+} from "./NasaOperationalTables.jsx";
 import { describeFleetNode } from "./nasaFleetPresentation.js";
 import AuthModal from "../components/common/AuthModal";
 import { useSupabase } from "../contexts/SupabaseContext";
@@ -168,12 +174,6 @@ function NasaConvergencePanel({ fleet }) {
   );
 }
 
-const FBF_STATES = {
-  needs_review: "À qualifier",
-  recurrence_needs_review: "Récidive — à qualifier",
-  historically_corrected: "Correction historique vérifiée",
-};
-
 function NasaFbfPanel({ view }) {
   return (
     <section id="fbf" className="mt-8 scroll-mt-32 space-y-4" aria-label="Fix Bugs First">
@@ -236,49 +236,7 @@ function NasaFbfPanel({ view }) {
               Aucune anomalie enregistrée dans ce registre. Périmètre : CI Inseme et Operium.
             </p>
           ) : (
-            <div className="mt-2 divide-y divide-slate-800">
-              {view.anomalies.map((a) => (
-                <div key={a.id} className="py-3 text-sm">
-                  <div className="flex flex-wrap justify-between gap-2">
-                    <span className="font-medium break-all">{a.code}</span>
-                    <span
-                      className={
-                        a.state === "historically_corrected" ? "text-emerald-300" : "text-amber-300"
-                      }
-                    >
-                      {FBF_STATES[a.state]}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-slate-400">
-                    {a.repository} · {a.occurrences} exécution(s) distincte(s) · dernière preuve{" "}
-                    {a.last_evidence_at || "—"}
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-3 text-emerald-300">
-                    <a
-                      className="underline"
-                      href={`https://github.com/${a.repository}/actions/runs/${a.run_id}`}
-                    >
-                      CI observée
-                    </a>
-                    {a.packet ? (
-                      <a className="underline" href={a.packet}>
-                        Paquet cognitif
-                      </a>
-                    ) : (
-                      <span className="text-slate-400">Paquet non identifié</span>
-                    )}
-                    {a.verification_run ? (
-                      <a
-                        className="underline"
-                        href={`https://github.com/${a.repository}/actions/runs/${a.verification_run}`}
-                      >
-                        Preuve de correction
-                      </a>
-                    ) : null}
-                  </div>
-                </div>
-              ))}
-            </div>
+            <NasaAnomalyTable items={view.anomalies} />
           )}
           <p className="mt-4 text-xs text-slate-400">
             Observation en lecture seule. Une disparition de la fenêtre CI ne clôt pas une anomalie.
@@ -449,47 +407,9 @@ export default function NasaPage() {
                   />
                 </div>
                 <h3 className="mt-6 font-semibold">Local probes</h3>
-                <div className="mt-2 space-y-1 text-sm">
-                  {control.observer.view.node.probes.items.map((probe, i) => (
-                    <div
-                      className="flex justify-between gap-3 border-b border-slate-800 py-2"
-                      key={i}
-                    >
-                      <span className="min-w-0 break-all">
-                        {probe.kind} · {probe.target}
-                      </span>
-                      <span
-                        className={
-                          probe.ok === true
-                            ? "text-emerald-400"
-                            : probe.skipped
-                              ? "text-slate-400"
-                              : "text-amber-300"
-                        }
-                      >
-                        {probe.ok === true ? "ok" : probe.skipped ? "skipped" : "failed/unknown"}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                <NasaProbeTable items={control.observer.view.node.probes.items} />
                 <h3 className="mt-6 font-semibold">Local scheduled jobs</h3>
-                <div className="mt-2 space-y-1 text-sm">
-                  {control.observer.view.node.jobs.items.map((job, i) => (
-                    <div
-                      className="flex justify-between gap-3 border-b border-slate-800 py-2"
-                      key={job.id || i}
-                    >
-                      <span className="min-w-0 break-all">{job.kind || job.id}</span>
-                      <span className="text-slate-400">
-                        {job.enabled
-                          ? job.last_ok === false
-                            ? "last run failed"
-                            : "enabled"
-                          : "disabled"}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                <NasaJobTable items={control.observer.view.node.jobs.items} />
               </article>
             ) : (
               <p className="rounded-xl border border-amber-700/50 p-5 text-amber-200">
@@ -707,21 +627,7 @@ export default function NasaPage() {
                   Active continuations — sample of{" "}
                   {control.cockpit.view.continuations.displayed_count}
                 </h3>
-                <div className="mt-2 divide-y divide-slate-800">
-                  {control.cockpit.view.continuations.recent.map((entry, i) => (
-                    <div className="py-3" key={entry.id || i}>
-                      <div className="flex flex-wrap justify-between gap-2">
-                        <span className="font-medium">{entry.title || entry.id}</span>
-                        <span className="text-xs text-slate-400">
-                          {entry.priority || "unranked"} · {entry.status || "unknown"}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-xs text-slate-400">
-                        {entry.repo || "Corpus"} · {entry.id} · {entry.updated_at || "date unknown"}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+                <NasaContinuationTable items={control.cockpit.view.continuations.recent} />
                 <p className="mt-4 text-sm text-slate-400">
                   This is a bounded read-only sample of the existing corpus registry, not an
                   independent task list. Mandate decisions and COP actions remain on their

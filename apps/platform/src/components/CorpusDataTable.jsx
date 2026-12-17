@@ -4,14 +4,19 @@ import "datatables.net-dt/css/dataTables.dataTables.css";
 
 // eslint-disable-next-line react-hooks/rules-of-hooks -- DataTables registration, not a React hook.
 DataTable.use(DataTablesCore);
+const textRenderer = DataTablesCore.render.text();
 
-export default function CorpusDataTable({ data, columns, slots, caption, order }) {
+export default function CorpusDataTable({ data, columns, slots, caption, order = [] }) {
   return (
     <div className="min-w-0 overflow-x-auto">
       <DataTable
         className="display w-full"
         data={data}
-        columns={columns}
+        columns={columns.map((column, index) =>
+          column.render || slots?.[index] || (column.name && slots?.[column.name])
+            ? column
+            : { ...column, render: textRenderer }
+        )}
         slots={slots}
         options={{
           order,
