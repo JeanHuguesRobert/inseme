@@ -780,6 +780,12 @@ importers:
       cheerio:
         specifier: ^1.2.0
         version: 1.2.0
+      datatables.net-dt:
+        specifier: 3.1.8
+        version: 3.1.8
+      datatables.net-react:
+        specifier: 2.0.1
+        version: 2.0.1(datatables.net@3.1.8)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       date-fns:
         specifier: ^4.4.0
         version: 4.4.0
@@ -5055,6 +5061,20 @@ packages:
   data-view-byte-offset@1.0.1:
     resolution: {integrity: sha512-BS8PfmtDGnrgYdOonGZQdLZslWIeCGFP9tpan0hi1Co2Zr2NKADsvGYA8XxuG/4UWgJ6Cjtv+YJnB6MM69QGlQ==}
     engines: {node: '>= 0.4'}
+
+  datatables.net-dt@3.1.8:
+    resolution: {integrity: sha512-ZEo7r2VL6YqMGWhBnS/QAjxw08/xcpeOlgEcvH7V3gQJUsRMQoTsjPhCNIgcfjc9FpMH9bDiv8Z/I6mw368wxw==}
+
+  datatables.net-react@2.0.1:
+    resolution: {integrity: sha512-wzV4IVmh1ouAdi6xn5He0s0Xg2jlA8pMnoPukuSwdbly72pru9735dkF3tJq2Rep2VcbAOjy9xWZxthPYEJ65A==}
+    engines: {node: '>=12'}
+    peerDependencies:
+      datatables.net: ^3.0.0
+      react: ^18.3.1 || ^19
+      react-dom: ^18.3.1 || ^19
+
+  datatables.net@3.1.8:
+    resolution: {integrity: sha512-Om8spX39z/egllPF8LMT1nk16b5hKvh+ET3XpBZkKzqlkx9wSh1/wI5qyLR+FlOpAZEBewtBLWbWFKY0k4B+5g==}
 
   date-fns@4.4.0:
     resolution: {integrity: sha512-+1UMbeh68lH1SegH83CGWwpb6OHHbpSgr3+s5Eww5M4CAgswBpoWS0AjTOfEJ33HiYKz1hdj/KTFprzXHmq/6w==}
@@ -12887,6 +12907,18 @@ snapshots:
       call-bound: 1.0.4
       es-errors: 1.3.0
       is-data-view: 1.0.2
+
+  datatables.net-dt@3.1.8:
+    dependencies:
+      datatables.net: 3.1.8
+
+  datatables.net-react@2.0.1(datatables.net@3.1.8)(react-dom@19.3.0(react@19.3.0))(react@19.3.0):
+    dependencies:
+      datatables.net: 3.1.8
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
+
+  datatables.net@3.1.8: {}
 
   date-fns@4.4.0: {}
 

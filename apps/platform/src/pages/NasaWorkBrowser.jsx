@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import { isNasaPacketRef, nasaWorkLocation } from "../lib/jhnNavigation.js";
 import { readNasaWorkObservation } from "./nasaWorkObservation.js";
+import DataTablesCore from "datatables.net-dt";
+import CorpusDataTable from "../components/CorpusDataTable.jsx";
 
 const terminal = new Set(["completed", "failed", "cancelled", "blocked", "unassessed"]);
 const labels = {
@@ -21,6 +23,38 @@ const val = (x) => x ?? "—";
 const safeIssue = (x) =>
   typeof x === "string" && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/[1-9][0-9]*$/.test(x);
 const state = (x) => labels[x] || "Unknown";
+const wakeDate = new Intl.DateTimeFormat("fr-FR", {
+  dateStyle: "short",
+  timeStyle: "short",
+});
+const tableText = DataTablesCore.render.text();
+const workColumns = [
+  { title: "Travail", data: "title" },
+  { title: "État", data: "status", render: tableText },
+  {
+    title: "Réveillé le",
+    data: "wakeTime",
+    type: "num",
+    render: (time, type) => {
+      if (type === "sort" || type === "type") return time ?? 0;
+      return time === null ? "—" : wakeDate.format(time);
+    },
+  },
+  { title: "Responsable", data: "responsible", render: tableText },
+];
+const workSlots = {
+  0: (title, type, row) =>
+    type === "display" && isNasaPacketRef(row.packetRef) ? (
+      <Link className="text-emerald-300 underline" to={nasaWorkLocation(row.packetRef)}>
+        {title}
+      </Link>
+    ) : type === "display" ? (
+      <span>{title}</span>
+    ) : (
+      title
+    ),
+};
+
 function Budget({ budget: b }) {
   return (
     <div className="mt-2 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
@@ -291,9 +325,34 @@ export default function NasaWorkBrowser({ token }) {
             {filter !== "woken" &&
               filter !== "needs-input" &&
               ` · ${val(view.total)} observed in locality`}
-            {view.total > view.items.length ? " · bounded sample" : ""}
+            {filter === "woken" || filter === "needs-input"
+              ? " · sur les 30 derniers réveils"
+              : view.total > view.items.length
+                ? " · échantillon limité"
+                : ""}
           </p>
-          {selected && !rows.some((x) => x.packet_ref === selected) && (
+          {rows.length > 0 && (
+            <CorpusDataTable
+              key={filter}
+              caption="Travaux commissionnés"
+              columns={workColumns}
+              slots={workSlots}
+              order={filter === "woken" || filter === "needs-input" ? [[2, "desc"]] : []}
+              data={rows.map((x) => {
+                const time = Date.parse(x.timed_wake?.at ?? "");
+                return {
+                  title: x.purpose || x.packet_ref,
+                  packetRef: x.packet_ref,
+                  status: x.timed_wake?.awaiting_input
+                    ? "En attente de réponse"
+                    : state(x.work_status),
+                  wakeTime: Number.isFinite(time) ? time : null,
+                  responsible: val(x.responsible_agent_ref),
+                };
+              })}
+            />
+          )}
+          {selected && (
             <article className="rounded-xl border border-slate-700 bg-slate-900/60 p-4">
               <div className="flex justify-between gap-2">
                 <h3 className="font-medium">Travail sélectionné</h3>
@@ -318,54 +377,6 @@ export default function NasaWorkBrowser({ token }) {
                 : "Les traces de réveil ne sont pas disponibles sur cette source."}
             </p>
           )}
-          {rows.map((x) => (
-            <article
-              key={x.packet_ref}
-              className="rounded-xl border border-slate-700 bg-slate-900/60 p-4"
-            >
-              <button
-                className="flex w-full flex-wrap justify-between gap-2 text-left"
-                aria-expanded={selected === x.packet_ref}
-                onClick={() => setSelected(selected === x.packet_ref ? null : x.packet_ref)}
-              >
-                <span className="font-medium">{x.purpose || x.packet_ref}</span>
-                <span className="text-sm text-slate-400">{state(x.work_status)}</span>
-              </button>
-              <p className="mt-2 text-xs text-slate-400">
-                {val(x.responsible_agent_ref)} · {val(x.created_at)}
-              </p>
-              {x.timed_wake && (
-                <p className="mt-2 text-sm text-slate-300">
-                  Réveil attesté{" "}
-                  {x.timed_wake.at ? new Date(x.timed_wake.at).toLocaleString("fr-FR") : ""}
-                  {x.timed_wake.awaiting_input ? " · En attente de réponse" : ""}
-                </p>
-              )}
-              <Budget budget={x.budget} />
-              {selected === x.packet_ref && (
-                <>
-                  <div className="mt-3 flex flex-wrap gap-3 text-sm">
-                    <Link className="text-emerald-300 underline" to="/nasa#commissioned-work">
-                      Retour à la liste
-                    </Link>
-                    <Link
-                      className="text-emerald-300 underline"
-                      to={nasaWorkLocation(x.packet_ref)}
-                    >
-                      Lien direct
-                    </Link>
-                  </div>
-                  {detail?.packet_ref === x.packet_ref ? (
-                    <Detail item={detail} />
-                  ) : (
-                    <p className="mt-3 text-sm text-slate-400">
-                      {detailError || "Reading detail…"}
-                    </p>
-                  )}
-                </>
-              )}
-            </article>
-          ))}
         </>
       )}
     </section>
