@@ -210,13 +210,20 @@ export default function NasaWorkBrowser({ token }) {
       controller.abort();
     };
   }, [token, selected, revision]);
-  const rows = (view?.items || []).filter(
-    (x) =>
-      filter === "all" ||
-      (filter === "closed"
-        ? terminal.has(x.work_status)
-        : !terminal.has(x.work_status) && x.work_status !== "unknown")
-  );
+  const woken = view?.recent_timed_wakes || [];
+  const needsInput = woken.filter((x) => x.timed_wake?.awaiting_input);
+  const rows =
+    filter === "woken"
+      ? woken
+      : filter === "needs-input"
+        ? needsInput
+        : (view?.items || []).filter(
+            (x) =>
+              filter === "all" ||
+              (filter === "closed"
+                ? terminal.has(x.work_status)
+                : !terminal.has(x.work_status) && x.work_status !== "unknown")
+          );
   return (
     <section
       id="commissioned-work"
@@ -260,6 +267,8 @@ export default function NasaWorkBrowser({ token }) {
               ["all", "All"],
               ["open", "Open transports"],
               ["closed", "Closed transports"],
+              ["woken", "Réveillés"],
+              ["needs-input", `En attente de réponse (${needsInput.length})`],
             ].map(([k, label]) => (
               <button
                 key={k}
@@ -278,7 +287,10 @@ export default function NasaWorkBrowser({ token }) {
             ))}
           </div>
           <p className="text-sm text-slate-400">
-            {rows.length} displayed · {val(view.total)} observed in locality
+            {rows.length} displayed
+            {filter !== "woken" &&
+              filter !== "needs-input" &&
+              ` · ${val(view.total)} observed in locality`}
             {view.total > view.items.length ? " · bounded sample" : ""}
           </p>
           {selected && !rows.some((x) => x.packet_ref === selected) && (
@@ -299,6 +311,13 @@ export default function NasaWorkBrowser({ token }) {
               )}
             </article>
           )}
+          {(filter === "woken" || filter === "needs-input") && !rows.length && (
+            <p className="text-sm text-slate-400">
+              {view.recent_timed_wakes
+                ? "Aucun réveil correspondant dans les travaux observés."
+                : "Les traces de réveil ne sont pas disponibles sur cette source."}
+            </p>
+          )}
           {rows.map((x) => (
             <article
               key={x.packet_ref}
@@ -315,6 +334,13 @@ export default function NasaWorkBrowser({ token }) {
               <p className="mt-2 text-xs text-slate-400">
                 {val(x.responsible_agent_ref)} · {val(x.created_at)}
               </p>
+              {x.timed_wake && (
+                <p className="mt-2 text-sm text-slate-300">
+                  Réveil attesté{" "}
+                  {x.timed_wake.at ? new Date(x.timed_wake.at).toLocaleString("fr-FR") : ""}
+                  {x.timed_wake.awaiting_input ? " · En attente de réponse" : ""}
+                </p>
+              )}
               <Budget budget={x.budget} />
               {selected === x.packet_ref && (
                 <>
