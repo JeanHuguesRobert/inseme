@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import AuthModal from "../components/common/AuthModal";
+import InteractionsCaseTable from "./InteractionsCaseTable.jsx";
 import { useSupabase } from "../contexts/SupabaseContext";
 
 const DESK_ENDPOINT = "/api/interactions/desk";
@@ -220,7 +221,7 @@ export default function InteractionsDeskPage() {
                 Refresh
               </button>
               <span className="text-slate-500">
-                {list?.count ?? 0} case(s) · access={list?.access_class}
+                {list?.count ?? 0} dossiers chargés (100 au maximum) · accès : {list?.access_class}
               </span>
             </div>
           )}
@@ -231,61 +232,12 @@ export default function InteractionsDeskPage() {
 
         {authorized ? (
           <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-            <section className="overflow-hidden rounded-xl border border-slate-800">
-              <div className="overflow-x-auto">
-                <table className="min-w-full text-left text-sm">
-                  <thead className="bg-slate-900 text-xs uppercase tracking-wide text-slate-400">
-                    <tr>
-                      <th className="px-3 py-2">ID</th>
-                      <th className="px-3 py-2">Open</th>
-                      <th className="px-3 py-2">Status</th>
-                      <th className="px-3 py-2">D</th>
-                      <th className="px-3 py-2">Watch</th>
-                      <th className="px-3 py-2">Counterparty</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {cases.map((row) => {
-                      const active = row.packet_id === selectedId;
-                      return (
-                        <tr
-                          key={row.packet_id}
-                          className={
-                            active
-                              ? "cursor-pointer bg-emerald-950/40"
-                              : "cursor-pointer border-t border-slate-800 hover:bg-slate-900/60"
-                          }
-                          onClick={() => {
-                            const params = new URLSearchParams(searchParams);
-                            params.set("id", row.packet_id);
-                            setSearchParams(params);
-                          }}
-                        >
-                          <td className="px-3 py-2 font-mono text-xs text-emerald-300">
-                            {row.packet_id}
-                          </td>
-                          <td className="px-3 py-2">{row.is_open ? "yes" : "no"}</td>
-                          <td className="max-w-[14rem] truncate px-3 py-2 text-slate-200">
-                            {row.status_display || "—"}
-                          </td>
-                          <td className="px-3 py-2">{row.disclosure || "—"}</td>
-                          <td className="px-3 py-2">{row.next_watch_count ?? "—"}</td>
-                          <td className="max-w-[12rem] truncate px-3 py-2 text-slate-400">
-                            {row.counterparty_label || "—"}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                    {cases.length === 0 ? (
-                      <tr>
-                        <td className="px-3 py-6 text-slate-500" colSpan={6}>
-                          No cases in this filter.
-                        </td>
-                      </tr>
-                    ) : null}
-                  </tbody>
-                </table>
-              </div>
+            <section className="min-w-0 rounded-xl border border-slate-800 p-3">
+              {cases.length === 0 ? (
+                <p className="text-sm text-slate-400">Aucun dossier dans ce filtre.</p>
+              ) : (
+                <InteractionsCaseTable cases={cases} />
+              )}
             </section>
 
             <section className="rounded-xl border border-slate-800 bg-slate-900/40 p-5 text-sm">
