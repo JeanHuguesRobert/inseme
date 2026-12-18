@@ -64,3 +64,40 @@ test("notebook is a semantic filter and returned scope is checked", async () => 
     /notebook_mismatch/
   );
 });
+
+test("Judgment response carries the observed revision and checks receipt identity", async () => {
+  const { submitNasaJudgment } = await import("./nasaWorkObservation.js");
+  const continuation_id = "ctn_fixture_1",
+    input = {
+      token: "token",
+      continuation_id,
+      revision: 7,
+      decision: "index",
+      reason: "Public source",
+    };
+  const fetchImpl = async (url, opts) => {
+    assert.equal(url, "/api/cop/principal-consent/judgment-response");
+    assert.equal(opts.method, "POST");
+    assert.deepEqual(JSON.parse(opts.body), {
+      continuation_id,
+      revision: 7,
+      decision: "index",
+      reason: "Public source",
+    });
+    return Response.json({
+      ok: true,
+      continuation_id,
+      result_ref: "continuation:" + continuation_id + "/resolution",
+      reentry: { resumed: false },
+    });
+  };
+  assert.equal((await submitNasaJudgment({ ...input, fetchImpl })).reentry.resumed, false);
+  await assert.rejects(
+    submitNasaJudgment({
+      ...input,
+      fetchImpl: async () =>
+        Response.json({ ok: true, continuation_id: "ctn_other", result_ref: "other" }),
+    }),
+    /reference_mismatch/
+  );
+});

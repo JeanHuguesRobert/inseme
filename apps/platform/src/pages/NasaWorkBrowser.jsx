@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import { isNasaPacketRef, nasaWorkLocation } from "../lib/jhnNavigation.js";
-import { readNasaWorkObservation } from "./nasaWorkObservation.js";
+import { readNasaWorkObservation, submitNasaJudgment } from "./nasaWorkObservation.js";
 import DataTablesCore from "datatables.net-dt";
 import CorpusDataTable from "../components/CorpusDataTable.jsx";
 
@@ -217,6 +217,42 @@ export default function NasaWorkBrowser({ token }) {
   const [detail, setDetail] = useState(null),
     [detailError, setDetailError] = useState(null);
   const [revision, setRevision] = useState(0);
+  const [question, setQuestion] = useState(null);
+  const [decision, setDecision] = useState("");
+  const [reason, setReason] = useState("");
+  const [answerError, setAnswerError] = useState(null);
+  const [answerReceipt, setAnswerReceipt] = useState(null);
+  const [answerBusy, setAnswerBusy] = useState(false);
+  const chooseQuestion = (item) => {
+    setQuestion(item);
+    setDecision("");
+    setReason("");
+    setAnswerError(null);
+    setAnswerReceipt(null);
+  };
+  const submitAnswer = async (event) => {
+    event.preventDefault();
+    if (!question || answerBusy || !decision.trim() || !reason.trim()) return;
+    setAnswerBusy(true);
+    setAnswerError(null);
+    try {
+      const receipt = await submitNasaJudgment({
+        token,
+        continuation_id: question.continuation_id,
+        revision: question.revision,
+        decision,
+        reason,
+      });
+      setAnswerReceipt(receipt);
+      setQuestion(null);
+      setRevision((r) => r + 1);
+    } catch (error) {
+      setAnswerError(error.message);
+    } finally {
+      setAnswerBusy(false);
+    }
+  };
+
   useEffect(() => {
     const controller = new AbortController();
     let live = true;
@@ -409,13 +445,107 @@ export default function NasaWorkBrowser({ token }) {
                 { title: "Question", data: "question" },
                 { title: "Demandé par", data: "requester" },
                 { title: "Continuation", data: "ref" },
+                { title: "Réponse", data: "ref" },
               ]}
+              slots={{
+                3: (_ref, type, row) =>
+                  type === "display" ? (
+                    row.answerable ? (
+                      <button
+                        className="text-emerald-300 underline"
+                        onClick={() => chooseQuestion(row.item)}
+                      >
+                        Répondre
+                      </button>
+                    ) : (
+                      <span>Retour spécifique</span>
+                    )
+                  ) : (
+                    ""
+                  ),
+              }}
               data={rows.map((x) => ({
                 question: x.judgment?.question,
                 requester: x.judgment?.requested_by_ref,
                 ref: x.continuation_id,
+                answerable: x.judgment?.answerable === true,
+                item: x,
               }))}
             />
+          )}
+          {notebook === "judgment" && answerReceipt && (
+            <article role="status" className="rounded border border-slate-700 p-3 space-y-2">
+              <p>Réponse enregistrée dans la continuation d'origine.</p>
+              <p>
+                {answerReceipt.reentry?.resumed === true
+                  ? "Calcul repris et reçu vérifié."
+                  : "Résultat disponible ; reprise non confirmée."}
+              </p>
+              <p className="break-all text-xs text-slate-400">
+                {answerReceipt.reentry?.receipt_ref || answerReceipt.result_ref}
+              </p>
+            </article>
+          )}
+          {notebook === "judgment" && question && (
+            <form onSubmit={submitAnswer} className="rounded border border-slate-700 p-4 space-y-3">
+              <h3 className="font-medium">{question.judgment?.question}</h3>
+              <label className="block">
+                Votre réponse
+                {question.judgment?.allowed_decisions?.length ? (
+                  <select
+                    required
+                    value={decision}
+                    onChange={(e) => setDecision(e.target.value)}
+                    className="block w-full bg-slate-900 rounded p-2"
+                  >
+                    <option value="">Choisir une réponse</option>
+                    {question.judgment.allowed_decisions.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    required
+                    value={decision}
+                    maxLength={400}
+                    onChange={(e) => setDecision(e.target.value)}
+                    className="block w-full bg-slate-900 rounded p-2"
+                  />
+                )}
+              </label>
+              <label className="block">
+                Motif
+                <textarea
+                  required
+                  value={reason}
+                  maxLength={800}
+                  onChange={(e) => setReason(e.target.value)}
+                  className="block w-full bg-slate-900 rounded p-2"
+                />
+              </label>
+              {answerError && (
+                <p role="alert" className="text-amber-200">
+                  {answerError}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={answerBusy || !decision.trim() || !reason.trim()}
+                className="rounded border px-3 py-2 disabled:opacity-50"
+              >
+                Transmettre le Judgment
+              </button>
+              <button
+                type="button"
+                disabled={answerBusy}
+                onClick={() => setQuestion(null)}
+                className="ml-3 text-slate-300"
+              >
+                Annuler
+              </button>
+            </form>
           )}
           {notebook !== "judgment" && rows.length > 0 && (
             <CorpusDataTable

@@ -34,3 +34,43 @@ export async function readNasaWorkObservation({
     throw Error("work_observation_reference_mismatch");
   return view;
 }
+
+export async function submitNasaJudgment({
+  token,
+  continuation_id,
+  revision,
+  decision,
+  reason,
+  fetchImpl = fetch,
+} = {}) {
+  if (!token) throw Error("principal_session_required");
+  if (
+    !/^ctn_[A-Za-z0-9_-]{4,150}$/.test(continuation_id || "") ||
+    !Number.isSafeInteger(revision) ||
+    revision < 0 ||
+    typeof decision !== "string" ||
+    !decision.trim() ||
+    typeof reason !== "string" ||
+    !reason.trim()
+  )
+    throw Error("invalid_judgment_response");
+  const response = await fetchImpl("/api/cop/principal-consent/judgment-response", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ continuation_id, revision, decision, reason }),
+    cache: "no-store",
+  });
+  const result = await response.json();
+  if (!response.ok || result?.ok !== true)
+    throw Error(result?.status || result?.error || "judgment_response_http_" + response.status);
+  if (
+    result.continuation_id !== continuation_id ||
+    result.result_ref !== "continuation:" + continuation_id + "/resolution"
+  )
+    throw Error("judgment_response_reference_mismatch");
+  return result;
+}
