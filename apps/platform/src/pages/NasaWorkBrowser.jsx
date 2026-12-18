@@ -6,6 +6,14 @@ import DataTablesCore from "datatables.net-dt";
 import CorpusDataTable from "../components/CorpusDataTable.jsx";
 
 const terminal = new Set(["completed", "failed", "cancelled", "blocked", "unassessed"]);
+// These are display choices only; notebook membership comes from Cogentia Core.
+const notebooks = [
+  ["orders", "Carnet de Commandes"],
+  ["work", "Carnet de Travail"],
+  ["results", "Carnet de Résultats"],
+];
+const notebookIds = new Set(notebooks.map(([id]) => id));
+
 const labels = {
   completed: "Completed",
   failed: "Failed",
@@ -203,6 +211,7 @@ export default function NasaWorkBrowser({ token }) {
     else next.delete("work");
     navigate({ search: next.toString(), hash: "#commissioned-work" });
   };
+  const notebook = notebookIds.has(filter) ? filter : null;
   const [detail, setDetail] = useState(null),
     [detailError, setDetailError] = useState(null);
   const [revision, setRevision] = useState(0);
@@ -211,7 +220,7 @@ export default function NasaWorkBrowser({ token }) {
     let live = true;
     setView(null);
     setError(null);
-    readNasaWorkObservation({ token, signal: controller.signal })
+    readNasaWorkObservation({ token, notebook, signal: controller.signal })
       .then((v) => {
         if (live) setView(v);
       })
@@ -222,7 +231,7 @@ export default function NasaWorkBrowser({ token }) {
       live = false;
       controller.abort();
     };
-  }, [token, revision]);
+  }, [token, notebook, revision]);
   useEffect(() => {
     setDetail(null);
     setDetailError(null);
@@ -246,8 +255,11 @@ export default function NasaWorkBrowser({ token }) {
   }, [token, selected, revision]);
   const woken = view?.recent_timed_wakes || [];
   const needsInput = woken.filter((x) => x.timed_wake?.awaiting_input);
-  const rows =
-    filter === "woken"
+  const rows = notebook
+    ? view?.notebook === notebook
+      ? view.items
+      : []
+    : filter === "woken"
       ? woken
       : filter === "needs-input"
         ? needsInput
@@ -276,6 +288,29 @@ export default function NasaWorkBrowser({ token }) {
       <p className="text-sm text-slate-400">
         COP packet-local observations, not GitHub issues or continuation counts.
       </p>
+      <div className="flex flex-wrap gap-2" aria-label="Carnets du Poste de Pilotage">
+        {[...notebooks, ["all", "Tous les travaux"]].map(([id, label]) => (
+          <button
+            key={id}
+            aria-pressed={filter === id}
+            className={
+              "rounded border border-slate-600 px-3 py-2 text-sm " +
+              (filter === id ? "bg-slate-700" : "")
+            }
+            onClick={() => {
+              setFilter(id);
+              setSelected(null);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {notebook && (
+        <p className="text-sm text-slate-400">
+          Projection du Core · travaux commissionnés dans COP, couverture CPS partielle.
+        </p>
+      )}
       {error && (
         <p className="text-amber-200" role="alert">
           Work source unavailable: {error}
@@ -296,30 +331,38 @@ export default function NasaWorkBrowser({ token }) {
               Root accounting unavailable; local results remain visible.
             </p>
           )}
-          <div className="flex flex-wrap gap-2" aria-label="Filter work">
-            {[
-              ["all", "All"],
-              ["open", "Open transports"],
-              ["closed", "Closed transports"],
-              ["woken", "Réveillés"],
-              ["needs-input", `En attente de réponse (${needsInput.length})`],
-            ].map(([k, label]) => (
-              <button
-                key={k}
-                aria-pressed={filter === k}
-                className={
-                  "rounded border border-slate-600 px-3 py-1 text-sm " +
-                  (filter === k ? "bg-slate-700" : "")
-                }
-                onClick={() => {
-                  setFilter(k);
-                  setSelected(null);
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          {!notebook && (
+            <div className="flex flex-wrap gap-2" aria-label="Filter work">
+              {[
+                ["all", "All"],
+                ["open", "Open transports"],
+                ["closed", "Closed transports"],
+                ["woken", "Réveillés"],
+                ["needs-input", `En attente de réponse (${needsInput.length})`],
+              ].map(([k, label]) => (
+                <button
+                  key={k}
+                  aria-pressed={filter === k}
+                  className={
+                    "rounded border border-slate-600 px-3 py-1 text-sm " +
+                    (filter === k ? "bg-slate-700" : "")
+                  }
+                  onClick={() => {
+                    setFilter(k);
+                    setSelected(null);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {notebook && view.coverage?.unverified_assignment_count > 0 && (
+            <p className="text-amber-200 text-sm">
+              {view.coverage.unverified_assignment_count} affectations non vérifiées dans cette
+              source.
+            </p>
+          )}
           <p className="text-sm text-slate-400">
             {rows.length} displayed
             {filter !== "woken" &&
@@ -331,6 +374,14 @@ export default function NasaWorkBrowser({ token }) {
                 ? " · échantillon limité"
                 : ""}
           </p>
+          {notebook &&
+            view.notebook === notebook &&
+            view.sources?.work === "available" &&
+            rows.length === 0 && (
+              <p className="text-slate-400 text-sm">
+                Aucun travail correspondant dans cette source.
+              </p>
+            )}
           {rows.length > 0 && (
             <CorpusDataTable
               key={filter}
