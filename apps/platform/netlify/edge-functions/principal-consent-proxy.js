@@ -24,6 +24,12 @@ export default async function principalConsentProxy(request) {
       url.pathname
     );
   const observation = !!match && /^work-observation(?:-[0-9a-f-]{36})?$/.test(match[1]);
+  // The UI forwards a semantic filter, never a caller identity or store path.
+  const notebookQuery =
+    match?.[1] === "work-observation" &&
+    [...url.searchParams.keys()].length === 1 &&
+    ["orders", "work", "results"].includes(url.searchParams.get("notebook"));
+
   if (
     url.origin !== FRONT ||
     !match ||
@@ -38,7 +44,7 @@ export default async function principalConsentProxy(request) {
         "work-commission",
       ].includes(match[1])
     ) ||
-    url.search
+    (url.search && !notebookQuery)
   )
     return json(404, "consent_route_not_found");
   if (observation && request.method !== "GET") return json(405, "method_not_allowed");
@@ -65,7 +71,7 @@ export default async function principalConsentProxy(request) {
     if (body.length > 2048) return json(413, "consent_body_too_large");
   }
   try {
-    const upstream = await fetch(UPSTREAM + url.pathname, {
+    const upstream = await fetch(UPSTREAM + url.pathname + url.search, {
       method: request.method,
       headers: {
         authorization: bearer,

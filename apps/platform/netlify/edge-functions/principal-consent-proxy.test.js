@@ -304,3 +304,33 @@ test("native resource ratification is a distinct owner POST without scope parame
     globalThis.fetch = old;
   }
 });
+
+test("work notebook relay preserves only the semantic filter", async () => {
+  const url = "https://jhn.baronsmariani.org/api/cop/principal-consent/work-observation";
+  const headers = { authorization: "Bearer owner-long-token" };
+  const original = globalThis.fetch;
+  try {
+    let calls = 0;
+    globalThis.fetch = async (dest, opts) => {
+      calls++;
+      assert.equal(
+        dest,
+        "https://browser.fractavolta.com/api/cop/principal-consent/work-observation?notebook=orders"
+      );
+      assert.equal(opts.method, "GET");
+      return Response.json({ schema: "cogentia.nasa.work/v1", notebook: "orders", items: [] });
+    };
+    assert.equal((await handler(new Request(url + "?notebook=orders"))).status, 401);
+    for (const query of [
+      "?notebook=orders&identity_ref=agent:jhn",
+      "?notebook=other",
+      "?notebook=orders&notebook=work",
+    ]) {
+      assert.equal((await handler(new Request(url + query, { headers }))).status, 404);
+    }
+    assert.equal((await handler(new Request(url + "?notebook=orders", { headers }))).status, 200);
+    assert.equal(calls, 1);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
