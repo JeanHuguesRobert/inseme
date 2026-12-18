@@ -11,7 +11,10 @@ export async function readNasaWorkObservation({
   if (!token) throw Error("principal_session_required");
   const suffix = packetRef ? packetPattern.exec(packetRef)?.[1] : null;
   if (packetRef && !suffix) throw Error("invalid_packet_reference");
-  if (notebook !== null && (packetRef || !["orders", "work", "results"].includes(notebook)))
+  if (
+    notebook !== null &&
+    (packetRef || !["orders", "work", "results", "judgment"].includes(notebook))
+  )
     throw Error("invalid_work_notebook");
   const response = await fetchImpl(
     base + (suffix ? "-" + suffix : "") + (notebook ? "?notebook=" + notebook : ""),

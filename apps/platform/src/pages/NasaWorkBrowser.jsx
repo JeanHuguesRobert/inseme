@@ -11,6 +11,7 @@ const notebooks = [
   ["orders", "Carnet de Commandes"],
   ["work", "Carnet de Travail"],
   ["results", "Carnet de Résultats"],
+  ["judgment", "Carnet de Judgment"],
 ];
 const notebookIds = new Set(notebooks.map(([id]) => id));
 
@@ -26,6 +27,7 @@ const labels = {
   blocked: "Blocked — work not completed",
   unassessed: "Transport closed — work not assessed",
   unknown: "Unknown",
+  awaiting_judgment: "Judgment demandé",
 };
 const val = (x) => x ?? "—";
 const safeIssue = (x) =>
@@ -308,7 +310,9 @@ export default function NasaWorkBrowser({ token }) {
       </div>
       {notebook && (
         <p className="text-sm text-slate-400">
-          Projection du Core · travaux commissionnés dans COP, couverture CPS partielle.
+          {notebook === "judgment"
+            ? "Projection du Core · demandes de Judgment explicitement adressées, CPS local."
+            : "Projection du Core · travaux commissionnés dans COP, couverture CPS partielle."}
         </p>
       )}
       {error && (
@@ -320,13 +324,24 @@ export default function NasaWorkBrowser({ token }) {
       {view && (
         <>
           <p className="text-xs text-slate-400">
-            Observed {val(view.generated_at)} · Work: {val(view.sources?.work)} · Root budget:{" "}
-            {val(view.sources?.root)}
+            Observed {val(view.generated_at)} ·{" "}
+            {notebook === "judgment"
+              ? `Continuations: ${val(view.sources?.continuations)}`
+              : `Work: ${val(view.sources?.work)} · Root budget: ${val(view.sources?.root)}`}
           </p>
-          {view.sources?.work !== "available" && (
+          {notebook === "judgment" && view.sources?.continuations !== "available" && (
+            <p className="text-amber-200">Source CPS indisponible ; total inconnu.</p>
+          )}
+          {notebook === "judgment" && view.sources?.continuations === "available" && (
+            <p className="text-xs text-slate-400">
+              {val(view.coverage?.unaddressed_live_continuations)} continuations vivantes sans
+              adresse explicite ; elles ne constituent pas des Judgments qui vous sont demandés.
+            </p>
+          )}
+          {notebook !== "judgment" && view.sources?.work !== "available" && (
             <p className="text-amber-200">Work source unavailable; total unknown.</p>
           )}
-          {view.sources?.root !== "available" && (
+          {notebook !== "judgment" && view.sources?.root !== "available" && (
             <p className="text-amber-200">
               Root accounting unavailable; local results remain visible.
             </p>
@@ -376,13 +391,33 @@ export default function NasaWorkBrowser({ token }) {
           </p>
           {notebook &&
             view.notebook === notebook &&
-            view.sources?.work === "available" &&
+            (notebook === "judgment"
+              ? view.sources?.continuations === "available"
+              : view.sources?.work === "available") &&
             rows.length === 0 && (
               <p className="text-slate-400 text-sm">
-                Aucun travail correspondant dans cette source.
+                {notebook === "judgment"
+                  ? "Aucun Judgment explicitement adressé à votre identité dans cette source."
+                  : "Aucun travail correspondant dans cette source."}
               </p>
             )}
-          {rows.length > 0 && (
+          {notebook === "judgment" && rows.length > 0 && (
+            <CorpusDataTable
+              key="judgment"
+              caption="Demandes de Judgment"
+              columns={[
+                { title: "Question", data: "question" },
+                { title: "Demandé par", data: "requester" },
+                { title: "Continuation", data: "ref" },
+              ]}
+              data={rows.map((x) => ({
+                question: x.judgment?.question,
+                requester: x.judgment?.requested_by_ref,
+                ref: x.continuation_id,
+              }))}
+            />
+          )}
+          {notebook !== "judgment" && rows.length > 0 && (
             <CorpusDataTable
               key={filter}
               caption="Travaux commissionnés"

@@ -28,7 +28,7 @@ export default async function principalConsentProxy(request) {
   const notebookQuery =
     match?.[1] === "work-observation" &&
     [...url.searchParams.keys()].length === 1 &&
-    ["orders", "work", "results"].includes(url.searchParams.get("notebook"));
+    ["orders", "work", "results", "judgment"].includes(url.searchParams.get("notebook"));
 
   if (
     url.origin !== FRONT ||
