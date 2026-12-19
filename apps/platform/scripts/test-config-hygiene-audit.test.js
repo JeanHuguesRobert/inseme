@@ -56,18 +56,50 @@ test("configuration hygiene audit reports statuses without values", () => {
   assert.equal(JSON.stringify(report).includes("super-secret-bootstrap"), false);
 });
 
-test("policy registry classifies a local pending key without promoting it", () => {
-  const registry = createJhnConfigPolicyRegistry({});
+test("Blackboard is a governed instance secret and Gandi/node custody references are private", () => {
+  const mapping = { cogentia_blackboard_upsert_token: ["COGENTIA_BLACKBOARD_UPSERT_TOKEN"] };
+  const registry = createJhnConfigPolicyRegistry(mapping);
+  const keys = [
+    "cogentia_blackboard_upsert_token",
+    "gandi_access_key",
+    "gandi_pat",
+    "cogentia_jhn_owner_api_key",
+    "fracta2_ona_read_token",
+    "fracta2_ona_admin_token",
+    "fracta2_ona_peer_token",
+    "fracta2_cogentia_ops_read_token",
+    "fracta2_agent_gateway_token",
+  ];
+  for (const key of keys) {
+    assert.deepEqual(
+      registry.entries.get(key)?.expected,
+      { is_secret: true, is_public: false },
+      key
+    );
+  }
+  assert.equal(
+    registry.env.has("ONA_PEER_TOKEN"),
+    false,
+    "node-local credentials are not global env aliases"
+  );
   const report = auditConfigHygiene({
     instance: "jhn",
-    envKeyMapping: {},
-    vaultRows: [],
-    cacheTargets: [{ id: "inseme/.env", values: { COGENTIA_BLACKBOARD_UPSERT_TOKEN: "local" } }],
+    envKeyMapping: mapping,
     policyRegistry: registry,
+    vaultRows: keys.map((key) => ({
+      key,
+      value: "fixture-secret",
+      is_secret: true,
+      is_public: false,
+    })),
+    cacheTargets: [
+      { id: "inseme/.env", values: { COGENTIA_BLACKBOARD_UPSERT_TOKEN: "fixture-secret" } },
+    ],
   });
-  assert.equal(report.summary.local_policy_review_required, 1);
-  assert.equal(report.summary.missing_in_vault, 0);
-  assert.equal(JSON.stringify(report).includes('local"'), false);
+  assert.equal(report.summary.matches_vault, 1);
+  assert.equal(report.summary.local_policy_review_required, 0);
+  assert.equal(report.summary.metadata_issues, 0);
+  assert.equal(JSON.stringify(report).includes("fixture-secret"), false);
 });
 
 test("policy registry reports required Vault configuration without exposing it", () => {

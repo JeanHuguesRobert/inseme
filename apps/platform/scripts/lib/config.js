@@ -75,6 +75,7 @@ export const ENV_KEY_MAPPING = {
   cartesia_api_key: ["CARTESIA_API_KEY"],
   // Cogentia system bearer — edge has no inseme/.env FS; vault is edge authority
   cogentia_api_key: ["COGENTIA_API_KEY"],
+  cogentia_blackboard_upsert_token: ["COGENTIA_BLACKBOARD_UPSERT_TOKEN"],
   // Cogentia MCP Agent JHN attested mutate (Phase 5) — secret; never public
   cogentia_mcp_jhn_token: ["COGENTIA_MCP_JHN_TOKEN"],
   cogentia_mcp_jhn_mutate: ["COGENTIA_MCP_JHN_MUTATE"],

@@ -28,6 +28,8 @@ const EXPLICIT_SECRET_KEYS = new Set([
   // Never reduce their Vault classification to public/internal on key-name heuristics.
   "oleole_session_secret",
   "postgres_url",
+  "gandi_access_key",
+  "gandi_pat",
   "nasa_principal_subject",
   "mcp_oauth_admission",
   "supabase_anon_key",
@@ -147,6 +149,14 @@ const JHN_VAULT_ONLY_KEYS = new Set([
   "federation_peers",
   "gemini_api_key",
   "github_webhook_secret",
+  "gandi_access_key",
+  "gandi_pat",
+  "cogentia_jhn_owner_api_key",
+  "fracta2_ona_read_token",
+  "fracta2_ona_admin_token",
+  "fracta2_ona_peer_token",
+  "fracta2_cogentia_ops_read_token",
+  "fracta2_agent_gateway_token",
   "github_repo_allowlist",
   "cop_artifact_bucket",
   "global_gazette_editor_group",
@@ -236,19 +246,6 @@ export function createJhnConfigPolicyRegistry(envKeyMapping) {
     }
   }
   for (const key of JHN_VAULT_ONLY_KEYS) entries.set(key, policyForKey(key));
-
-  // No implementation references this key yet. It must not silently enter the
-  // Vault just because it happens to be present in a developer cache.
-  env.set("COGENTIA_BLACKBOARD_UPSERT_TOKEN", {
-    key: "cogentia_blackboard_upsert_token",
-    env_key: "COGENTIA_BLACKBOARD_UPSERT_TOKEN",
-    classification: "local_review",
-    expected: null,
-    vault: "not_managed",
-    local_cache: "local_only",
-    promotion: "human_review_required",
-    env_presentation: "server_or_local",
-  });
 
   return { version: CONFIG_POLICY_VERSION, instance: "jhn", entries, env };
 }

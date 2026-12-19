@@ -214,3 +214,23 @@ with JHN `SUPABASE_*` in `inseme/.env`.
 
 _Last updated: 2026-07-20 — rewrote obsolete Survey-era notes; records “avoid Netlify key hell”
 rationale and Node vs Deno edge paths._
+
+## Durable custody of John runtime secrets (2026-12-19, #41)
+
+The Vault is the canonical durable locality for John. The historical push workflow above describes an explicit import, not an instruction to overwrite the Vault from a cache. Fracta2 runtime environment files are replaceable materializations. The independently held bootstrap access remains necessary to open the Vault. Use `vault-promote-local-cache.js` for selected imports: existing equal values are idempotent and existing different values conflict rather than rotate. The trusted executor performs readback without returning values. Never store values in Git or a cognitive packet.
+
+The following references are now governed private keys in the JHN Vault. Node-local keys have a node prefix; do not make those aliases global environment mappings.
+
+| Vault key | Runtime variable | Source / consumers to reconstruct |
+|---|---|---|
+| `cogentia_blackboard_upsert_token` | `COGENTIA_BLACKBOARD_UPSERT_TOKEN` | Inseme `.env`, `ona-heartbeat.env` |
+| `fracta2_ona_read_token` | `ONA_READ_TOKEN` | `ona.env`, `ona-proxy.env` |
+| `fracta2_ona_admin_token` | `ONA_ADMIN_TOKEN` | `ona.env` |
+| `fracta2_ona_peer_token` | `ONA_PEER_TOKEN` | `ona.env` |
+| `fracta2_cogentia_ops_read_token` | `COGENTIA_OPS_READ_TOKEN` | `ona.env`, `ona-proxy.env` |
+| `fracta2_agent_gateway_token` | `AGENT_GATEWAY_TOKEN` | `ona.env`, `/etc/cogentia/agent-gateway.env` |
+| `cogentia_jhn_owner_api_key` | `COGENTIA_JHN_OWNER_API_KEY` | `jhn-mcp.env` |
+
+Runtime paths without a directory prefix in this table are under `/srv/cogentia/secrets/`. The gateway token is distinct from the existing global `cogentia_api_key` in the observed node; do not collapse or rotate it. The two Gandi keys (`gandi_pat`, `gandi_access_key`) already exist and are now classified as server-only secrets in the policy registry. No values are in this document.
+
+Explicit named runtime sources extend the existing promotion command, not the bootstrap authority or the set of exposed MCP tools. Only on Fracta2, for the enumerated variables, use `--source fracta2-ona` or `--source fracta2-jhn-mcp` with `--keys`; default invocation remains the root `.env` cache. Dry-run is default. `--apply` is an explicit import; arbitrary source paths and non-listed names in runtime profiles are refused. Seven actual secrets were imported and privately verified on 2026-12-19; no service, key rotation, or local runtime file changed. Recovery into a replacement runtime still requires materializing the mapped variables, with existing owner access and appropriate file permissions. This import receipt is not a full reconstruction test.
