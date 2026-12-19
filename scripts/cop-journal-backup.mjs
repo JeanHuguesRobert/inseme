@@ -126,10 +126,19 @@ async function restoreChain(base,remote,expectedHead=null){
     if(expectedHead!==null)assert.equal(head,expectedHead,'expected_remote_head_missing_or_changed');
     const db=new DatabaseSync(path);try{
       const insert=db.prepare('INSERT INTO cop_events(event_id,topic,seq,idem,envelope) VALUES (?,?,?,?,?)');
+      const readHead=db.prepare('SELECT seq,head FROM cop_topic_commitments WHERE topic=?');
+      const advanceHead=db.prepare('INSERT INTO cop_topic_commitments(topic,seq,head,recorded_at) VALUES (?,?,?,?) ON CONFLICT(topic) DO UPDATE SET seq=excluded.seq,head=excluded.head,recorded_at=excluded.recorded_at');
       for(const entry of links){const d=await loadSegment(base,entry,remote);const previous=describe(db).state;db.exec('BEGIN IMMEDIATE');try{
         assert.equal(d.state.schema_sha256,previous.schema_sha256,'schema_changed_new_snapshot_required');
-        for(const row of d.rows)insert.run(row.event_id,row.topic,row.seq,row.idem,row.envelope);
-        for(const [t,values] of Object.entries(d.aux)){assert.ok(auxTables.includes(t),'unexpected_aux_table');const cols=db.prepare('PRAGMA table_info('+q(t)+')').all().map(c=>c.name);db.exec('DELETE FROM '+q(t));const put=db.prepare('INSERT INTO '+q(t)+'('+cols.map(q).join(',')+') VALUES('+cols.map(()=>'?').join(',')+')');for(const row of values)put.run(...cols.map(c=>row[c]));}
+        // Preserve the append-only triggers even during restoration. Advance
+        // each head with the exact serialized event, never replace the table.
+        for(const row of d.rows){
+          const before=readHead.get(row.topic),event=JSON.parse(row.envelope);
+          assert.equal(row.seq,(before?.seq||0)+1,'restore_sequence_conflict');
+          insert.run(row.event_id,row.topic,row.seq,row.idem,row.envelope);
+          advanceHead.run(row.topic,row.seq,'sha256:'+sha((before?.head||'')+row.envelope),event.time?.recorded_at||event.time?.occurred_at||'');
+        }
+        for(const [t,values] of Object.entries(d.aux)){assert.ok(auxTables.includes(t),'unexpected_aux_table');if(t==='cop_topic_commitments')continue;const cols=db.prepare('PRAGMA table_info('+q(t)+')').all().map(c=>c.name);db.exec('DELETE FROM '+q(t));const put=db.prepare('INSERT INTO '+q(t)+'('+cols.map(q).join(',')+') VALUES('+cols.map(()=>'?').join(',')+')');for(const row of values)put.run(...cols.map(c=>row[c]));}
         const reconstructed=describe(db,previous);same(reconstructed.state,d.state);same(reconstructed.rows,d.rows);same(reconstructed.aux,d.aux);db.exec('COMMIT');
       }catch(e){db.exec('ROLLBACK');throw e;}}
     }finally{db.close();}
@@ -158,7 +167,7 @@ async function forwardTest(){
   const {recordExecutionBudgetGrant,createEventSourcedExecutionBudgetLedger}=await import('../packages/cop-core/src/execution-budget.js');
   const dir=mkdtempSync(join(tmpdir(),'cop-forward-fixture-'));let store;
   try{
-    const path=join(dir,'fixture.sqlite');store=createSqliteCopEventStore(path);
+    const path=join(dir,'fixture.sqlite');store=createSqliteCopEventStore(path,{guardBudgetHistory:true});
     assert.ok(recordExecutionBudgetGrant(store,{budget_id:'fixture',mandate_ref:'mandate:fixture@v1',principal_ref:'person:fixture',limits:{max_steps:10}}).ok);
     const append=i=>assert.ok(store.append({event_type:'FixtureObserved',topic_id:'fixture:work',idempotency_key:'fixture-'+i,epistemic_status:'observed',visibility:'restricted',payload:{kind:'FixtureObserved',n:i}}).ok);
     append(1);const objects=new Map();let offline=false,lostAck=false;
@@ -171,9 +180,10 @@ async function forwardTest(){
     // Deliberately change a derived accounting projection as well as a stream.
     const ledger=createEventSourcedExecutionBudgetLedger({store,budget_id:'fixture',limits:{max_steps:10},require_authority_grant:true});const snap=ledger.snapshot();assert.equal(snap.available.max_steps,10);
     const reserved=ledger.reserve({idempotency_key:'fixture-budget-reservation',expected_version:snap.version,demand:{max_steps:4}});assert.ok(reserved.ok);assert.equal(ledger.snapshot().available.max_steps,6);
-    append(5);const next=await forward(path,base.object,remote);assert.equal(next.forwarded,2);const expected=readState(path).state;
-    const restored=await restoreChain(base.object,remote,next.head);assert.equal(restored.state_sha256,sha(JSON.stringify(expected)));assert.equal(restored.verification.counts.cop_events,7);assert.equal(restored.activated,false);
-    report({test:'exact original envelopes and auxiliary accounting state restored from base plus segments',pass:true});
+    const reserved2=ledger.reserve({idempotency_key:'fixture-budget-reservation-2',expected_version:ledger.snapshot().version,demand:{max_steps:2}});assert.ok(reserved2.ok);assert.equal(ledger.snapshot().available.max_steps,4);
+    append(5);const next=await forward(path,base.object,remote);assert.equal(next.forwarded,3);const expected=readState(path).state;
+    const restored=await restoreChain(base.object,remote,next.head);assert.equal(restored.state_sha256,sha(JSON.stringify(expected)));assert.equal(restored.verification.counts.cop_events,8);assert.equal(restored.activated,false);
+    report({test:'exact envelopes, accounting state and consecutive budget events restored with append-only guards active',pass:true});
     const old=join(dir,'old.sqlite');writeFileSync(old,gunzipSync(objects.get(base.object)),{mode:0o600});await assert.rejects(forward(old,base.object,remote),/remote_ahead_or_local_rollback|remote_topic_missing_locally/);
     report({test:'older local snapshot cannot replace acknowledged history',pass:true});
     const key=next.object,bytes=objects.get(key);objects.delete(key);await assert.rejects(restoreChain(base.object,remote,next.head),/expected_remote_head_missing_or_changed/);objects.set(key,bytes);
