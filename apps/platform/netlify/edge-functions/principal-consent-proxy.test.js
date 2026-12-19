@@ -334,3 +334,42 @@ test("work notebook relay preserves only the semantic filter", async () => {
     globalThis.fetch = original;
   }
 });
+
+test("step budget extension forwards an exact authenticated owner POST", async () => {
+  const origin = "https://jhn.baronsmariani.org";
+  const url = origin + "/api/cop/principal-consent/step-budget-apply";
+  const body = JSON.stringify({ max_steps: 8192, plan_hash: "sha256:" + "a".repeat(64) });
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async (dest, opts) => {
+    calls++;
+    assert.equal(
+      dest,
+      "https://browser.fractavolta.com/api/cop/principal-consent/step-budget-apply"
+    );
+    assert.equal(opts.body, body);
+    return Response.json({
+      ok: true,
+      mandate_amendment_applied: true,
+      mandate_version: "v13",
+      budget: { limits: { max_steps: 8192 } },
+    });
+  };
+  try {
+    assert.equal((await handler(new Request(url))).status, 405);
+    const post = (token, from = origin) =>
+      handler(
+        new Request(url, {
+          method: "POST",
+          headers: { origin: from, ...(token ? { authorization: "Bearer " + token } : {}) },
+          body,
+        })
+      );
+    assert.equal((await post(null)).status, 401);
+    assert.equal((await post("owner-session-long", "https://evil.invalid")).status, 403);
+    assert.equal((await (await post("owner-session-long")).json()).budget.limits.max_steps, 8192);
+    assert.equal(calls, 1);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

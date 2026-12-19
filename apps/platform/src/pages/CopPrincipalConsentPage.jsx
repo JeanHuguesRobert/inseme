@@ -27,10 +27,17 @@ export default function CopPrincipalConsentPage() {
   // Owner-authenticated direct activation: no expiring challenge or
   // second confirmation. A deliberate POST is the Principal's one act.
   const nativeResourceDirect = challengeId === "native-resource";
-  const standingDirect = challengeId === "standing" || nativeResourceDirect;
+  const stepBudgetDirect = challengeId === "step-budget";
+  const standingDirect = challengeId === "standing" || nativeResourceDirect || stepBudgetDirect;
   const workDirect = challengeId === "work-commission";
   const mailRoute = /^(agent-mail(?:-provision)?)(-status)?$/.exec(challengeId || "");
   const [searchParams] = useSearchParams();
+  const stepBudgetCeiling = Number(searchParams.get("steps"));
+  const stepBudgetPlanHash = searchParams.get("plan") || "";
+  const validStepBudgetPlan =
+    /^[1-9][0-9]*$/.test(searchParams.get("steps") || "") &&
+    Number.isSafeInteger(stepBudgetCeiling) &&
+    SHA.test(stepBudgetPlanHash);
   const workPlanHash = searchParams.get("plan") || "";
   const ownedCloseHash = searchParams.get("approve-owned-close") || "";
   const ownedCloseAttempted = useRef(null);
@@ -111,13 +118,17 @@ export default function CopPrincipalConsentPage() {
     }
   }
   async function activateStanding() {
-    if (!standingDirect || !token || busy) return;
+    if (!standingDirect || !token || busy || (stepBudgetDirect && !validStepBudgetPlan)) return;
     setBusy(true);
     setError("");
     try {
       const response = await fetch(
         "/api/cop/principal-consent/" +
-          (nativeResourceDirect ? "native-resource-apply" : "standing-apply"),
+          (stepBudgetDirect
+            ? "step-budget-apply"
+            : nativeResourceDirect
+              ? "native-resource-apply"
+              : "standing-apply"),
         {
           method: "POST",
           headers: {
@@ -125,7 +136,9 @@ export default function CopPrincipalConsentPage() {
             "Content-Type": "application/json",
             Accept: "application/json",
           },
-          body: "{}",
+          body: stepBudgetDirect
+            ? JSON.stringify({ max_steps: stepBudgetCeiling, plan_hash: stepBudgetPlanHash })
+            : "{}",
           cache: "no-store",
         }
       );
@@ -136,6 +149,14 @@ export default function CopPrincipalConsentPage() {
         !(data.already_authorized_in_scope === true || data.mandate_amendment_applied === true)
       )
         throw Error(data.error || `HTTP ${response.status}`);
+      if (
+        stepBudgetDirect &&
+        (data.mandate_amendment_applied !== true ||
+          data.budget?.limits?.max_steps !== stepBudgetCeiling ||
+          !data.budget?.grant_event_id ||
+          !Number.isSafeInteger(data.budget?.available?.max_steps))
+      )
+        throw Error("step_budget_grant_not_verified");
       setReceipt(data);
     } catch (e) {
       setError(e.message || "standing_activation_unavailable");
@@ -148,10 +169,20 @@ export default function CopPrincipalConsentPage() {
   // the server applies the deterministic mandate and returns its receipt.
   // There is no approval button, temporary challenge or confirmation step.
   useEffect(() => {
-    if (!standingDirect || loading || !token || directAttempted.current) return;
-    directAttempted.current = true;
+    if (!standingDirect || loading || !token || (stepBudgetDirect && !validStepBudgetPlan)) return;
+    const key = stepBudgetDirect ? stepBudgetPlanHash : challengeId;
+    if (directAttempted.current === key) return;
+    directAttempted.current = key;
     void activateStanding();
-  }, [standingDirect, loading, token]);
+  }, [
+    standingDirect,
+    loading,
+    token,
+    challengeId,
+    stepBudgetDirect,
+    validStepBudgetPlan,
+    stepBudgetPlanHash,
+  ]);
   async function commissionWork() {
     if (!workDirect || !validWorkPlan || !token || busy) return;
     setBusy(true);
@@ -274,9 +305,11 @@ export default function CopPrincipalConsentPage() {
         {workDirect
           ? "Commissionnement d’un travail COP"
           : standingDirect
-            ? nativeResourceDirect
-              ? "Financement quotidien des ressources natives"
-              : "Mandat permanent JHN"
+            ? stepBudgetDirect
+              ? "Extension du budget COP de John"
+              : nativeResourceDirect
+                ? "Financement quotidien des ressources natives"
+                : "Mandat permanent JHN"
             : "Consentement COP — Principal JHN"}
       </h1>
       {!standingDirect && !workDirect ? (
@@ -373,7 +406,17 @@ export default function CopPrincipalConsentPage() {
       ) : null}
       {standingDirect ? (
         <section>
-          {nativeResourceDirect ? (
+          {stepBudgetDirect ? (
+            validStepBudgetPlan ? (
+              <p>
+                Extension du plafond cumulé à {stepBudgetCeiling.toLocaleString("fr-FR")} Steps,
+                avec conservation des consommations et des réservations. Votre session Supabase
+                identifie le Principal. Aucun droit supplémentaire ni quota natif supplémentaire.
+              </p>
+            ) : (
+              <p role="alert">Empreinte ou montant du plan invalide. Aucun budget modifié.</p>
+            )
+          ) : nativeResourceDirect ? (
             <p>
               Ratification de la politique permanente Cloudflare Free : 10 000 Neurons par jour UTC,
               partagés entre Judgment et Embeddings, sans dépense monétaire ni nouvelle capacité.
@@ -396,7 +439,7 @@ export default function CopPrincipalConsentPage() {
               </button>
             </div>
           ) : null}
-          {!!token && !receipt && !error ? (
+          {!!token && !receipt && !error && (!stepBudgetDirect || validStepBudgetPlan) ? (
             <p role="status">
               {busy ? "Activation du mandat en cours…" : "Vérification de votre session Supabase…"}
             </p>
@@ -404,7 +447,7 @@ export default function CopPrincipalConsentPage() {
           {!!token && error ? (
             <p role="alert">
               Session Supabase non reconnue ou opération indisponible : le mandat n'a pas été
-              validé. {nativeResourceDirect ? error : ""}
+              validé. {nativeResourceDirect || stepBudgetDirect ? error : ""}
               <button type="button" disabled={busy} onClick={activateStanding}>
                 Réessayer
               </button>
@@ -422,13 +465,29 @@ export default function CopPrincipalConsentPage() {
                 <dd>{receipt.mandate_version}</dd>
                 <dt>Exécution autorisée</dt>
                 <dd>
-                  {nativeResourceDirect
-                    ? "Politique native ratifiée ; financement et admission restent soumis à COP."
-                    : "Mode normal sur Fracta2 et le ThinkPad, selon le mandat COP."}
+                  {stepBudgetDirect
+                    ? "Droits existants inchangés ; budget étendu et grant vérifié."
+                    : nativeResourceDirect
+                      ? "Politique native ratifiée ; financement et admission restent soumis à COP."
+                      : "Mode normal sur Fracta2 et le ThinkPad, selon le mandat COP."}
                   {receipt.mandate_version === "v8"
                     ? " Périmètre administratif super sur Fracta2 ratifié ; chaque acte reste soumis à son admission COP."
                     : " "}
                 </dd>
+                {stepBudgetDirect && receipt.budget ? (
+                  <>
+                    <dt>Plafond cumulé</dt>
+                    <dd>{receipt.budget.limits.max_steps} Steps</dd>
+                    <dt>Disponibles</dt>
+                    <dd>{receipt.budget.available.max_steps} Steps</dd>
+                    <dt>Réservés</dt>
+                    <dd>{receipt.budget.reserved.max_steps} Steps</dd>
+                    <dt>Consommés</dt>
+                    <dd>{receipt.budget.settled.max_steps} Steps</dd>
+                    <dt>Reçu du grant</dt>
+                    <dd>{receipt.budget.grant_event_id}</dd>
+                  </>
+                ) : null}
                 <dt>Traçabilité</dt>
                 <dd>{receipt.approval_evidence_ref || "Déjà enregistré dans COP"}</dd>
               </dl>
