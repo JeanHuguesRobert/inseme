@@ -13,6 +13,7 @@ import {
   calculateTransparencyScore,
 } from "../config/transparencyCriteria.js";
 import SiteFooter from "../components/layout/SiteFooter";
+import TransparencyRegisterTable from "./TransparencyRegisterTable.jsx";
 
 // Obtenir les critères dynamiques basés sur le type de communauté
 const communityConfig = getCommunityTransparencyCriteria(COMMUNITY_TYPE);
@@ -551,43 +552,12 @@ export default function Transparence() {
             </Link>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="min-w-full border border-slate-200 divide-y divide-slate-200 text-sm">
-              <thead className="">
-                <tr>
-                  <th className="px-4 py-2 text-left font-semibold text-slate-600">Commune</th>
-                  <th className="px-4 py-2 text-left font-semibold text-slate-600">Population</th>
-                  <th className="px-4 py-2 text-left font-semibold text-slate-600">Score</th>
-                  {CRITERIA.map((criterion) => (
-                    <th
-                      key={criterion.key}
-                      className="px-4 py-2 text-left font-semibold text-slate-600"
-                    >
-                      {criterion.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {communes.map((commune) => (
-                  <tr key={commune.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-2 font-medium text-slate-800">{commune.commune_name}</td>
-                    <td className="px-4 py-2 text-slate-600">
-                      {commune.population ? commune.population.toLocaleString("fr-FR") : "—"}
-                    </td>
-                    <td className={`px-4 py-2 font-semibold ${scoreColor(commune.score)}`}>
-                      {formatScore(commune.score)}
-                    </td>
-                    {CRITERIA.map((criterion) => (
-                      <td key={criterion.key} className="px-4 py-2 text-slate-600">
-                        {commune[criterion.key] ? "✅" : "❌"}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <TransparencyRegisterTable
+            communes={communes}
+            criteria={CRITERIA}
+            formatScore={formatScore}
+            scoreColor={scoreColor}
+          />
         </section>
       </div>
 
