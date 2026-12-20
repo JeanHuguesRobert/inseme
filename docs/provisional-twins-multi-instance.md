@@ -661,6 +661,18 @@ See the [Digital Twin Trust Model](https://github.com/JeanHuguesRobert/cogentia/
 for maturity by domain and [Hosted Personal Twin onboarding](hosted-personal-twin-onboarding.md)
 for the multi-user entry path.
 
+### Sub-agents and private correspondence
+
+A sub-agent reporting to a parent remains a minor until a coming-of-age
+decision is explicitly recorded. The parent may read that sub-agent's
+correspondence under the parent's own effective mail-read mandate. The read
+is attributed to the parent. Once the sub-agent is declared major, this
+parental access ends. Other access requires its own authority.
+
+The LogicalAgent journal records the decision independently of availability
+and execution mandates. The host must verify the exact decision and its
+source before recording it. A majority declaration grants no new mandate.
+
 ---
 
 ## 8. Security, RLS & Multi-Tenancy

@@ -10,7 +10,7 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createSqliteCopEventStore} from '../src/sqlite-cop-event-store.js';
-import {declareLogicalAgent,projectLogicalAgent,transitionLogicalAgent,
+import {declareLogicalAgent,declareLogicalAgentMajority,projectLogicalAgent,transitionLogicalAgent,
   listTwinLogicalAgents} from '../src/logical-agent-composition.js';
 import {assignPacketWork,projectPacketWorkAssignment} from
   '../src/packet-work-assignment.js';
@@ -155,3 +155,27 @@ describe('Composite Digital Twin: Minesteggio synthetic Reality Test',()=>{
   });
 });
 
+
+
+it('an independently verified coming-of-age decision preserves lifecycle and survives replay',()=>{
+  const store=createSqliteCopEventStore(':memory:');
+  try{
+    assert.equal(declareLogicalAgent(store,vulcain).ok,true);
+    const decision={agent_ref:vulcain.agent_ref,expected_revision:1,operation_id:'fixture-majority',
+      issued_by_ref:prince,source_ref:'consent:fixture-majority'};
+    assert.equal(projectLogicalAgent(store,decision).majority,'minor');
+    assert.equal(declareLogicalAgentMajority(store,{...decision,verifyDecision:()=>false}).status,
+      'majority_decision_unverified');
+    assert.equal(declareLogicalAgentMajority(store,{...decision,verifyDecision:()=>true}).status,'declared_major');
+    const view=projectLogicalAgent(store,decision);
+    assert.equal(view.majority,'major');
+    assert.equal(view.status,'declared');
+    assert.equal(view.revision,2);
+    assert.ok(view.majority_receipt_ref);
+    assert.equal(declareLogicalAgentMajority(store,{...decision,verifyDecision:()=>true}).status,'already_declared');
+    assert.equal(transitionLogicalAgent(store,{agent_ref:vulcain.agent_ref,to_status:'available',
+      expected_revision:2,operation_id:'available-after-majority',issued_by_ref:prince}).ok,true);
+    assert.equal(projectLogicalAgent(store,decision).majority,'major');
+    assert.equal(store.auditCommitments().ok,true);
+  }finally{store.close();}
+});

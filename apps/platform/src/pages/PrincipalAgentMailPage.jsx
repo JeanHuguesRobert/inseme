@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { mailDispatchPresentation, mailThreadLink } from "./principalAgentMailPresentation";
 import AuthModal from "../components/common/AuthModal";
 import { useSupabase } from "../contexts/SupabaseContext";
 
@@ -33,8 +34,141 @@ function describe(error) {
   return message + (error.requestId ? " Référence " + error.requestId + "." : "");
 }
 
+function MailMessageBody({ text }) {
+  const dispatch = mailDispatchPresentation(text);
+  if (!dispatch)
+    return <pre className="whitespace-pre-wrap break-words font-sans">{text || ""}</pre>;
+  return (
+    <div className="space-y-2">
+      <p>John demande à son worker de lire le courrier associé à ce travail.</p>
+      <ul className="space-y-1 break-words text-sm">
+        <li>
+          <Link className="text-emerald-400 hover:underline" to={mailThreadLink(dispatch.thread)}>
+            Voir le travail
+          </Link>
+        </li>
+        <li>
+          <Link
+            className="text-emerald-400 hover:underline"
+            to={mailThreadLink(dispatch.thread, "route")}
+          >
+            Voir le trajet
+          </Link>
+        </li>
+        <li>
+          <Link
+            className="text-emerald-400 hover:underline"
+            to={mailThreadLink(dispatch.thread, "receipt")}
+          >
+            Voir le reçu attendu
+          </Link>
+        </li>
+      </ul>
+      <details className="text-sm text-slate-300">
+        <summary>Message machine</summary>
+        <pre className="whitespace-pre-wrap break-words">{text}</pre>
+      </details>
+    </div>
+  );
+}
+
+function ThreadObservation({ thread, token, onOpenMailbox, canOpenMailbox, busy }) {
+  const [view, setView] = useState(null);
+  const [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
+  const location = useLocation();
+  const valid = /^[0-9a-f]{64}$/.test(thread || "");
+  useEffect(() => {
+    setView(null);
+    setError("");
+    if (!token || !valid) return;
+    const controller = new AbortController();
+    mailRequest("thread/" + thread, token, undefined, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setView(result.view);
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted)
+          setError(
+            e.message === "thread_not_found" ? "Ce travail n’a pas été retrouvé." : describe(e)
+          );
+      });
+    return () => controller.abort();
+  }, [thread, token, valid, revision]);
+  useEffect(() => {
+    if (view && ["#thread", "#route", "#receipt"].includes(location.hash))
+      document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: "nearest" });
+  }, [view, location.hash]);
+  if (!thread) return null;
+  if (!valid) return <p role="alert">Référence de travail invalide.</p>;
+  if (!token) return null;
+  if (error) return <p role="alert">{error}</p>;
+  if (!view) return <p role="status">Recherche du travail…</p>;
+  return (
+    <section
+      className="space-y-4 rounded-lg border border-slate-600 p-4"
+      aria-label="Suivi du travail"
+    >
+      <div id="thread" className="space-y-1">
+        <h2 className="text-xl font-semibold">Demande de lecture du courrier</h2>
+        <p>
+          État du suivi{" "}
+          {view.join_status === "delivery_verified"
+            ? "livraison vérifiée"
+            : "en attente de vérification finale"}
+          .
+        </p>
+        <p className="break-all text-sm text-slate-300">
+          Fil <code>{view.thread}</code>
+        </p>
+      </div>
+      <div id="route" className="space-y-1">
+        <h3 className="font-semibold">Trajet du message</h3>
+        <p className="break-all text-sm">
+          {view.from} → {view.to}
+        </p>
+        <p className="break-all text-sm text-slate-300">
+          Trajet <code>{view.route}</code>
+        </p>
+      </div>
+      <div id="receipt" className="space-y-1">
+        <h3 className="font-semibold">Reçu de lecture attendu</h3>
+        <p className="break-all text-sm">
+          <code>{view.receipt}</code>
+        </p>
+        <p>
+          {view.receipt_status === "recorded"
+            ? "Résultat de lecture enregistré."
+            : "Aucun résultat de lecture enregistré pour le moment."}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <button
+          type="button"
+          className="text-emerald-400 hover:underline"
+          onClick={() => setRevision((n) => n + 1)}
+        >
+          Actualiser le suivi
+        </button>
+        {canOpenMailbox(view.to) && (
+          <button
+            type="button"
+            disabled={busy}
+            className="text-emerald-400 hover:underline disabled:opacity-50"
+            onClick={() => onOpenMailbox(view.to)}
+          >
+            Consulter la boîte du worker
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export default function PrincipalAgentMailPage() {
   const { session, loading } = useSupabase();
+  const [search] = useSearchParams();
+  const thread = search.get("thread");
   const isJhn =
     typeof window !== "undefined" && window.location.origin === "https://jhn.baronsmariani.org";
   const token = isJhn ? session?.access_token : null;
@@ -72,21 +206,31 @@ export default function PrincipalAgentMailPage() {
     return () => controller.abort();
   }, [token]);
 
-  async function read(event) {
-    event.preventDefault();
-    if (!token || !address || busy) return;
+  async function loadMessages(selected) {
+    if (!token || !selected || busy) return;
     const controller = requests.current;
     setBusy(true);
     setError("");
     setMessages(null);
     try {
-      const result = await mailRequest("receive", token, { address }, controller.signal);
+      const result = await mailRequest("receive", token, { address: selected }, controller.signal);
       if (!controller.signal.aborted) setMessages(result.messages || []);
     } catch (e) {
       if (!controller.signal.aborted) setError(describe(e));
     } finally {
       if (!controller.signal.aborted) setBusy(false);
     }
+  }
+
+  function read(event) {
+    event.preventDefault();
+    void loadMessages(address);
+  }
+
+  function openMailbox(selected) {
+    if (!boxes.some((box) => box.address === selected) || busy) return;
+    setAddress(selected);
+    void loadMessages(selected);
   }
 
   if (!isJhn)
@@ -119,6 +263,13 @@ export default function PrincipalAgentMailPage() {
       ) : (
         <section className="space-y-4">
           <p className="text-sm text-slate-300">Session ouverte · {session.user?.email}</p>
+          <ThreadObservation
+            thread={thread}
+            token={token}
+            onOpenMailbox={openMailbox}
+            canOpenMailbox={(selected) => boxes.some((box) => box.address === selected)}
+            busy={busy}
+          />
           <form onSubmit={read} className="space-y-3">
             <label className="block">
               Boîte
@@ -156,7 +307,7 @@ export default function PrincipalAgentMailPage() {
                   .join(", ")}
                 {message.receivedAt ? " · " + message.receivedAt : ""}
               </p>
-              <pre className="whitespace-pre-wrap break-words font-sans">{message.text || ""}</pre>
+              <MailMessageBody text={message.text} />
             </article>
           ))}
         </section>
