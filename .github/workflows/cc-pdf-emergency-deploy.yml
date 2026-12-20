@@ -44,6 +44,9 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build JHN
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.JHN_BUILD_PUBLIC_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.JHN_BUILD_PUBLIC_ANON_KEY }}
         run: pnpm --filter platform run build:jhn
 
       - name: Archive JHN site
