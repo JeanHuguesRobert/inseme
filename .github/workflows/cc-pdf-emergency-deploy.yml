@@ -1,7 +1,12 @@
-name: Emergency deploy JHN CC PDF
+name: Deploy or build JHN
 
 on:
   workflow_dispatch:
+    inputs:
+      artifact_only:
+        description: Build the JHN site for a separate deployment
+        type: boolean
+        default: false
 
 # Hosted CPU runners: keep ONNX Runtime, omit optional CUDA binaries.
 env:
@@ -11,7 +16,7 @@ jobs:
   deploy:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     env:
       NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
       NETLIFY_SITE_ID: bfe156be-6efe-4d28-9d45-4c60fb5de6b5
@@ -19,6 +24,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Require Netlify token
+        if: ${{ !inputs.artifact_only }}
         run: |
           if [ -z "${NETLIFY_AUTH_TOKEN:-}" ]; then
             echo "NETLIFY_AUTH_TOKEN secret is not configured" >&2
@@ -40,7 +46,19 @@ jobs:
       - name: Build JHN
         run: pnpm --filter platform run build:jhn
 
+      - name: Archive JHN site
+        if: inputs.artifact_only
+        run: tar -C apps/platform -czf "$RUNNER_TEMP/jhn-dist.tar.gz" dist-jhn
+
+      - uses: actions/upload-artifact@v4
+        if: inputs.artifact_only
+        with:
+          name: jhn-dist
+          path: ${{ runner.temp }}/jhn-dist.tar.gz
+          retention-days: 1
+
       - name: Deploy production
+        if: ${{ !inputs.artifact_only }}
         run: |
           pnpm exec netlify deploy \
             --prod \
@@ -50,6 +68,7 @@ jobs:
             --message "Emergency CC petition PDF route"
 
       - name: Verify canonical PDF
+        if: ${{ !inputs.artifact_only }}
         run: |
           URL="https://jhn.baronsmariani.org/cc/requete-conseil-constitutionnel-haute-corse-2026.pdf"
           curl -fsS -D /tmp/h -o /tmp/p.pdf --max-time 30 "$URL"
