@@ -44,6 +44,7 @@ function fixture({
   failAfter = false,
 } = {}) {
   const calls = [];
+  const payloads = [];
   const vault = {
     async withSecret(ref, fn) {
       return fn(ref.endsWith("api_key") ? token : account);
@@ -63,6 +64,7 @@ function fixture({
           : { configured: true };
       return new Response(JSON.stringify({ success: true, result }));
     }
+    payloads.push(JSON.parse(options.body));
     assert.equal(JSON.parse(options.body).model, CF_FREE_CHAT_MODEL);
     assert.equal(JSON.parse(options.body).stream, false);
     if (failAfter) throw Error(token);
@@ -70,6 +72,7 @@ function fixture({
   };
   return {
     calls,
+    payloads,
     run: (input = request) => runCloudflareFreeChat({ vault, request: input, fetchImpl }),
   };
 }
@@ -224,4 +227,55 @@ test("native tool history preserves parallel calls and correlated results", asyn
     assert.equal((await rejected.run({ ...request, messages })).code, "invalid_chat_request");
     assert.equal(rejected.calls.length, 0);
   }
+});
+
+test("uncapped generation is passed through without an infrastructure token ceiling", async () => {
+  const { max_tokens, ...uncapped } = request;
+  const f = fixture();
+  assert.equal((await f.run(uncapped)).ok, true);
+  assert.equal(Object.hasOwn(f.payloads[0], "max_tokens"), false);
+  assert.equal(Object.hasOwn(f.payloads[0], "max_completion_tokens"), false);
+  const explicit = fixture();
+  assert.equal((await explicit.run({ ...uncapped, max_tokens: 8192 })).ok, true);
+  assert.equal(explicit.payloads[0].max_tokens, 8192);
+  for (const invalid of [0, -1, 1.5, "512", null]) {
+    const rejected = fixture();
+    assert.equal((await rejected.run({ ...uncapped, max_tokens: invalid })).ok, false);
+    assert.equal(rejected.calls.length, 0);
+  }
+});
+
+test("uncapped request survives the actual Magistral route and large output is not rejected by size", async () => {
+  const { createRouter } = await import("../src/router.js");
+  const {
+    CF_FREE_CHAT_NODE,
+    createCloudflareFreeChatInvoker,
+    createCloudflareFreeJudgmentPort,
+    CF_FREE_CHAT_UNCAPPED_RESERVE_NEURONS,
+  } = await import("../src/cloudflare-free-chat.js");
+  assert.equal(CF_FREE_CHAT_UNCAPPED_RESERVE_NEURONS, 5492);
+  const { max_tokens, ...uncapped } = request;
+  const args = JSON.stringify({ content: "x".repeat(50000) });
+  const choice = {
+    finish_reason: "tool_calls",
+    message: {
+      content: null,
+      tool_calls: [{ id: "large", type: "function", function: { name: "read", arguments: args } }],
+    },
+  };
+  const f = fixture({ data: { ...answer, choices: [choice] } });
+  const router = createRouter({
+    map: [{ ...CF_FREE_CHAT_NODE }],
+    log: () => {},
+    invokeNode: createCloudflareFreeChatInvoker({
+      invokeAdmitted: async (input) => {
+        assert.deepEqual(input, uncapped);
+        return { ...(await f.run(input)), receipt_ref: "cop:event:fixture" };
+      },
+    }),
+  });
+  const result = await createCloudflareFreeJudgmentPort(router)(uncapped);
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(Object.hasOwn(f.payloads[0], "max_tokens"), false);
+  assert.equal(result.choice.message.tool_calls[0].function.arguments, args);
 });

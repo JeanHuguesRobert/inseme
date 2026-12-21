@@ -5,6 +5,18 @@
  * No generic API key export, model selection, fallback, or retries.
  */
 export const CF_FREE_CHAT_MODEL = "@cf/zai-org/glm-4.7-flash";
+// Provider capacity and prices (Cloudflare Workers AI model/pricing docs,
+// observed 2026-12-21). This is a conservative accounting envelope, NOT a
+// generation limit: assume a full context window for input AND for output.
+// A request without an explicit cap is passed through unchanged.
+export const CF_FREE_CHAT_CONTEXT_TOKENS = 131072;
+export const CF_FREE_CHAT_NEURONS_PER_M_INPUT = 5500;
+export const CF_FREE_CHAT_NEURONS_PER_M_OUTPUT = 36400;
+export const CF_FREE_CHAT_UNCAPPED_RESERVE_NEURONS = Math.ceil(
+  (CF_FREE_CHAT_CONTEXT_TOKENS *
+    (CF_FREE_CHAT_NEURONS_PER_M_INPUT + CF_FREE_CHAT_NEURONS_PER_M_OUTPUT)) /
+    1e6
+);
 const API = "https://api.cloudflare.com/client/v4";
 const obj = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
 const keys = (x, allowed) => obj(x) && Object.keys(x).every((k) => allowed.includes(k));
@@ -83,9 +95,8 @@ function validate(request) {
   if (
     !keys(request, ["messages", "tools", "tool_choice", "max_tokens"]) ||
     request.tool_choice !== "auto" ||
-    !Number.isSafeInteger(request.max_tokens) ||
-    request.max_tokens < 1 ||
-    request.max_tokens > 1024 ||
+    (Object.hasOwn(request, "max_tokens") &&
+      (!Number.isSafeInteger(request.max_tokens) || request.max_tokens < 1)) ||
     !Array.isArray(request.messages) ||
     request.messages.length < 1 ||
     request.messages.length > 12 ||
@@ -212,7 +223,8 @@ export async function runCloudflareFreeChat({ vault, request, fetchImpl = fetch 
                 t?.type === "function" &&
                 text(t.id, 200) &&
                 text(t.function?.name, 64) &&
-                text(t.function?.arguments, 40000)
+                typeof t.function?.arguments === "string" &&
+                t.function.arguments.trim().length > 0
             )
           )
             return fail("invalid_provider_result", "invalid_tool_calls", { usage });
@@ -225,7 +237,7 @@ export async function runCloudflareFreeChat({ vault, request, fetchImpl = fetch 
         // Provider result is untrusted data. Do not return arbitrary provider
         // fields, credentials, account identifiers or hidden reasoning.
         const projected = JSON.stringify(choice);
-        if (projected.length > 48000 || projected.includes(secret) || projected.includes(account))
+        if (projected.includes(secret) || projected.includes(account))
           return fail("invalid_provider_result", "unsafe_provider_result", { usage });
         return {
           ok: true,
@@ -285,7 +297,12 @@ export function createCloudflareFreeChatInvoker({ invokeAdmitted, otherwise } = 
     if (!nodeMatches(input.node) || typeof invokeAdmitted !== "function")
       return reply(fail("refused", "free_route_unconfigured"), 403);
     const { messages, tools, tool_choice, max_tokens } = input.payload || {};
-    const request = { messages, tools, tool_choice, max_tokens };
+    const request = {
+      messages,
+      tools,
+      tool_choice,
+      ...(max_tokens === undefined ? {} : { max_tokens }),
+    };
     if (!validate(request) || input.payload?.stream === true)
       return reply(fail("refused", "invalid_chat_request"), 400);
     let result;
