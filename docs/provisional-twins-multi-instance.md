@@ -12,7 +12,7 @@ issue: https://github.com/JeanHuguesRobert/inseme/issues/57
 license: CC BY-SA 4.0
 affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Corsica
 date: '2026-09-15'
-last_modified_at: '2026-12-10'
+last_modified_at: '2026-12-21'
 status: working-paper
 review:
   status: unreviewed
@@ -160,6 +160,18 @@ To prevent semantic conflation, the following concepts are strictly distinguishe
 | **External Source Identity (`ExternalIdentity`)** | The identity record on an external network (e.g., provider `'x'`, numeric ID `'12345'`).                        | Independent of Twin provisioning. Discovery does not equal provisioning. |
 | **Hydration Depth (H0–H3)**                       | The depth and coverage of information ingested about the Subject.                                               | Orthogonal to infrastructure promotion level.                            |
 | **Promotion Isolation Level (L0–L4)**             | The level of physical/storage isolation of the Twin.                                                            | Orthogonal to hydration depth.                                           |
+
+### 2.1. Situated Documentary Twin (*jumeau documentaire situé*) — Principal decision, 2026-12-21
+
+A **Situated Documentary Twin** (SDT) is an evolving, source-backed digital representation of a Subject, constituted from an explicitly identified observing standpoint. Its documentary purpose is to preserve and organize what is known of the referent, including the observer's own attributable encounters, without equating this knowledge with the referent or asserting authority to speak for them.
+
+This names the documentary form of the existing Provisional Twin pattern (§1.1–1.2), not a new identity type or a mandatory transitional stage. The minimal SDT may be a stable Subject reference and a single source-backed observation; it can remain documentary indefinitely. A richer representation does not thereby become sovereign, claimable or agentic. A referent's sovereign Personal Twin is their own governed self-representation, not the same map as an SDT maintained by another observer.
+
+The classification is multidimensional: standpoint (self or another observer), documentary or operational purpose, referent kind (living, deceased, collective, institutional), hydration and coupling, visibility, hosting, mandate and maturity are distinct axes. In particular, a posthumous twin may also be documentary and situated; a living person may be represented by several independently governed SDTs. Visibility does not follow from standpoint. Preserve provenance, correction and disagreement without compulsory fusion. No account or running agent is required for an SDT.
+
+This is the personal-scale application of [COP Memory — Map and Territory](../research/cop_memory_map_territory.md): the referent is the territory, each twin a map. A map selects traces according to purpose, scale, circumstances and available evidence. Even the referent's self-representation is a map. More faithful maps do not become the territory, nor does the existence of multiple maps establish a single authoritative representation. They may help orient renewed encounters with the Real and be corrected by their results.
+
+The first live public living-person example was verified on 2026-12-21 through the documentary register (Inseme commit `455429e`, [#204](https://github.com/JeanHuguesRobert/inseme/issues/204)). Reuse the existing `subject_ref`, situated `subject_root_ref`, `documentary_only` and `observer_ref` metadata; the name is a semantic classification, not a new database enum, claimability status or runtime requirement. For JHN, the [contextual-discussion-contribution Skill](https://github.com/JeanHuguesRobert/cogentia/blob/main/skills/contextual-discussion-contribution/SKILL.md) proposes, but does not automatically create, such a representation when preparing a contribution.
 
 ---
 
