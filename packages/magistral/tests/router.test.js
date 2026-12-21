@@ -521,3 +521,19 @@ test("HTTP 202 is a continuation acknowledgement, not a completed or accounted i
   assert.equal(router.registry.get("browser").successes, 1);
   assert.equal(fallbackCalls, 0);
 });
+
+test("quota deadline survives persistence and eligibility does not assert recovery", () => {
+  const registry = new NodeRegistry();
+  const map = [{ id: "quota", tier: "fast" }];
+  const now = Date.now();
+  registry.markExhausted("quota", "quota", now + 60000);
+  const loaded = new NodeRegistry();
+  loaded.loadFrom(JSON.parse(JSON.stringify(registry.serialize())));
+  assert.equal(buildRoutingSequence(map, "fast", loaded, { now: now + 59999 }).length, 0);
+  assert.equal(buildRoutingSequence(map, "fast", loaded, { now: now + 60000 }).length, 1);
+  assert.equal(loaded.get("quota").status, "exhausted");
+  loaded.recordSuccess("quota", now);
+  assert.equal(loaded.get("quota").retryAt, null);
+  loaded.disable("quota");
+  assert.equal(buildRoutingSequence(map, "fast", loaded, { now: now + 999999999 }).length, 0);
+});

@@ -84,12 +84,36 @@ function normalizeRegistryStatus(status) {
 // assuming one universal shape.
 const EXHAUSTION_SIGNALS = new Set(["usageLimitExceeded", "rateLimited"]);
 
+// Only explicit absolute times or standardized relative delays are reliable.
+export function parseRetryAfter(value, now = Date.now()) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const text = value.trim();
+  if (/^\d+$/.test(text)) {
+    const at = now + Number(text) * 1000;
+    return Number.isSafeInteger(at) ? at : null;
+  }
+  if (!/^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/.test(text)) return null;
+  const at = Date.parse(text);
+  return Number.isFinite(at) ? Math.max(now, at) : null;
+}
+
+function absoluteReset(value) {
+  if (
+    typeof value !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
+  )
+    return null;
+  const at = Date.parse(value);
+  return Number.isFinite(at) ? at : null;
+}
+
 export function classifyAcpError(err) {
   const data = err?.acpError?.data;
   const discriminant = data?.codexErrorInfo || data?.continuationErrorInfo || data?.errorCode;
   const detail = (data && data.message) || err?.message || "unknown_error";
   if (discriminant && EXHAUSTION_SIGNALS.has(discriminant)) {
-    return { exhausted: true, reason: `${discriminant}: ${detail}` };
+    const retryAt = absoluteReset(data?.resetAt) ?? absoluteReset(data?.retryAt);
+    return { exhausted: true, reason: `${discriminant}: ${detail}`, retryAt };
   }
   return { exhausted: false, reason: discriminant ? `${discriminant}: ${detail}` : detail };
 }
@@ -138,6 +162,11 @@ export function createMetricsSnapshot(map, registry, options = {}) {
       avgLatencyMs: avgLatency,
       lastError: state.lastError,
       exhaustedAt: state.exhaustedAt,
+      retryAt: state.retryAt ?? null,
+      retryEligible:
+        state.status === "exhausted" &&
+        Number.isFinite(state.exhaustedAt) &&
+        Date.now() >= (state.retryAt ?? state.exhaustedAt + DEFAULT_EXHAUSTION_TTL_MS),
     };
   });
 
@@ -169,7 +198,8 @@ export class NodeRegistry {
         failures: n.failures || 0,
         totalLatencyMs: n.totalLatencyMs || 0,
         lastError: n.lastError || null,
-        exhaustedAt: n.exhaustedAt || null,
+        exhaustedAt: n.exhaustedAt ?? null,
+        retryAt: Number.isFinite(n.retryAt) ? n.retryAt : null,
       });
     }
   }
@@ -196,6 +226,7 @@ export class NodeRegistry {
         totalLatencyMs: 0,
         lastError: null,
         exhaustedAt: null,
+        retryAt: null,
       });
     }
     return this._state.get(id);
@@ -213,6 +244,7 @@ export class NodeRegistry {
     const latency = Date.now() - startTime;
     s.status = "active";
     s.exhaustedAt = null;
+    s.retryAt = null;
     s.successes++;
     s.totalLatencyMs += latency;
     s.lastError = null;
@@ -226,10 +258,11 @@ export class NodeRegistry {
     this._dirty = true;
   }
 
-  markExhausted(id, reason) {
+  markExhausted(id, reason, retryAt = null) {
     const s = this.get(id);
     s.status = "exhausted";
     s.exhaustedAt = Date.now();
+    s.retryAt = Number.isFinite(retryAt) ? retryAt : null;
     s.lastError = reason;
     this._dirty = true;
   }
@@ -238,6 +271,7 @@ export class NodeRegistry {
     const s = this.get(id);
     s.status = "disabled";
     s.exhaustedAt = Infinity; // Permanently exhausted until enabled
+    s.retryAt = null;
     s.lastError = `Disabled: ${reason}`;
     this._dirty = true;
   }
@@ -246,6 +280,7 @@ export class NodeRegistry {
     const s = this.get(id);
     s.status = "active";
     s.exhaustedAt = null;
+    s.retryAt = null;
     s.lastError = null;
     this._dirty = true;
   }
@@ -298,12 +333,11 @@ export function buildRoutingSequence(map, tier, registry, options = {}) {
     const s = registry.get(n.id);
     if (s.status === "disabled") return false;
     if (s.status === "exhausted") {
-      if (s.exhaustedAt && Date.now() - s.exhaustedAt > exhaustionTtlMs) {
-        s.status = "active";
-        s.exhaustedAt = null;
-        return true;
-      }
-      return false;
+      // Eligibility is not proof of recovery. Only recordSuccess clears exhaustion.
+      return (
+        Number.isFinite(s.exhaustedAt) &&
+        (options.now ?? Date.now()) >= (s.retryAt ?? s.exhaustedAt + exhaustionTtlMs)
+      );
     }
     return true;
   };
@@ -495,7 +529,11 @@ export function createRouter({
             });
 
         if (res.status === 429 || res.status === 402 || res.status === 403) {
-          registry.markExhausted(node.id, `HTTP ${res.status}`);
+          registry.markExhausted(
+            node.id,
+            `HTTP ${res.status}`,
+            parseRetryAfter(res.headers.get("retry-after"))
+          );
           logEntry.error = `Exhausted: HTTP ${res.status}`;
           logEntry.latencyMs = Date.now() - startTime;
           logEntry.status = res.status;
@@ -787,7 +825,7 @@ export function createRouter({
         trafficLog.append(logEntry);
 
         if (classification.exhausted) {
-          registry.markExhausted(node.id, classification.reason);
+          registry.markExhausted(node.id, classification.reason, classification.retryAt);
           log(`[Magistral] Node ${node.id} marked exhausted: ${classification.reason}`);
         } else {
           registry.recordError(node.id, classification.reason);

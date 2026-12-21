@@ -43,3 +43,17 @@ test("recognizes rateLimited as an exhaustion signal alongside usageLimitExceede
   const result = classifyAcpError(err);
   assert.equal(result.exhausted, true);
 });
+
+test("uses explicit provider reset time but does not guess timezone", async () => {
+  const { parseRetryAfter } = await import("../src/router.js");
+  const now = Date.parse("2026-12-21T03:00:00Z");
+  assert.equal(parseRetryAfter("120", now), now + 120000);
+  assert.equal(parseRetryAfter("Mon, 21 Dec 2026 03:05:00 GMT", now), now + 300000);
+  assert.equal(parseRetryAfter("8:29 AM", now), null);
+  const err = {
+    acpError: { data: { codexErrorInfo: "usageLimitExceeded", message: "try again at 8:29 AM" } },
+  };
+  assert.equal(classifyAcpError(err).retryAt, null);
+  err.acpError.data.resetAt = "2026-12-21T04:00:00+01:00";
+  assert.equal(classifyAcpError(err).retryAt, now);
+});
