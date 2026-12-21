@@ -1,5 +1,7 @@
 /** Minimal ACP v1 stdio executor for the Deno Magistral pilot. */
 
+import { createProviderQueue } from "../../../src/provider-queue.js";
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const providerQueue = createAcpProviderQueue();
@@ -116,39 +118,13 @@ async function acquireProviderSlot(node, options) {
 }
 
 export function createAcpProviderQueue() {
-  const providerQueues = new Map();
-  return { acquire };
-
-  async function acquire(node, { onEnqueued = () => {} } = {}) {
-    const key = String(node.id || `${node.command || "acp"}:${node.cwd || ""}`);
-    let queue = providerQueues.get(key);
-    if (!queue) {
-      queue = { tail: Promise.resolve(), depth: 0 };
-      providerQueues.set(key, queue);
-    }
-    const queuePosition = queue.depth;
-    queue.depth += 1;
-    if (queuePosition > 0) onEnqueued({ queue_position: queuePosition });
-    const startedAt = Date.now();
-    const previous = queue.tail;
-    let releaseGate;
-    const done = new Promise((resolve) => {
-      releaseGate = resolve;
-    });
-    queue.tail = previous.then(() => done);
-    await previous;
-    let released = false;
-    return {
-      queue_position: queuePosition,
-      waited_ms: Date.now() - startedAt,
-      release() {
-        if (released) return;
-        released = true;
-        queue.depth -= 1;
-        releaseGate();
-      },
-    };
-  }
+  const queue = createProviderQueue();
+  return {
+    acquire(node, options) {
+      const key = String(node.id || `${node.command || "acp"}:${node.cwd || ""}`);
+      return queue.acquire(key, options);
+    },
+  };
 }
 
 async function executeAcpStdio({ node, payload, onSessionUpdate = () => {} }) {

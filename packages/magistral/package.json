@@ -8,6 +8,7 @@
     ".": "./src/router.js",
     "./router": "./src/router.js",
     "./acp": "./src/acp.js",
+    "./provider-queue": "./src/provider-queue.js",
     "./capabilities": "./src/capabilities.js",
     "./execution": "./src/execution.js",
     "./object-memory": "./src/object-memory.js",
