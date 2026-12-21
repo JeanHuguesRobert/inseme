@@ -144,6 +144,8 @@ authority or database schema is granted by this text.*
 
 ---
 
+**Principal clarification, 2026-12-21 (JHN):** standpoint and visibility are independent. JHN chooses maximal transparency for his documentary directory, with explicitly open, source-backed representations when appropriate. This preference is not a universal default for other observers, and does not authorize disclosure of protected third-party information. A public documentary representation of a living person is neither a claimable Personal Twin nor an agent. The existing public documentary register supports living and deceased persons; restricted seeds remain refused until an appropriate access-controlled projection is qualified.
+
 ## 2. Definitional Taxonomies
 
 To prevent semantic conflation, the following concepts are strictly distinguished:

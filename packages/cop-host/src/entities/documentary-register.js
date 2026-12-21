@@ -1,6 +1,6 @@
 /**
  * Minimal documentary Subject register projection.
- * A public historical seed is an immutable, versioned source; no account or agent is created.
+ * A deliberately public documentary seed is an immutable, versioned source; no account or agent is created.
  * The initial import is one semantic Act, persisted through the existing COP append RPC.
  * Deliberately rejects changes to an existing projection: correction requires a new governed act.
  */
@@ -13,6 +13,7 @@ import {
 
 const token = /^[a-z0-9][a-z0-9-]*$/;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const documentaryKinds = new Set(["deceased_person", "living_person"]);
 const pinned = /^https:\/\/github\.com\/[^/]+\/[^/]+\/blob\/[0-9a-f]{40}\//;
 function requireThat(condition, message) {
   if (!condition) throw new Error(message);
@@ -43,8 +44,8 @@ export function planDocumentaryRegister(seed, options) {
     requireThat(pinned.test(source.uri), "unpinned evidence");
   for (const s of seed.subjects) {
     requireThat(
-      token.test(s.id) && !subjects.has(s.id) && s.name && s.subject_kind === "deceased_person",
-      "invalid or repeated historical subject"
+      token.test(s.id) && !subjects.has(s.id) && s.name && documentaryKinds.has(s.subject_kind),
+      "invalid or repeated documentary subject"
     );
     requireThat(s.assertions.length > 0, "source evidence required");
     s.assertions.forEach(evidence);
@@ -103,7 +104,7 @@ export function planDocumentaryRegister(seed, options) {
       principal_id: null,
       status: "provisional",
       deployment_kind: "personal",
-      subject_kind: "deceased_person",
+      subject_kind: s.subject_kind,
       is_claimable: false,
       metadata: {
         documentary_only: true,
@@ -159,7 +160,7 @@ export function planDocumentaryRegister(seed, options) {
   };
 }
 
-// Only for the explicit administrative import of an already authorized public historical seed.
+// Only for the explicit administrative import of an already authorized public documentary seed.
 // One transaction, no DDL, no users changes, no destructive writes, no automatic correction.
 export function renderDocumentaryRegisterSql(plan) {
   const { rows, event, observerId, datasetHash, previous } = plan;
@@ -221,7 +222,7 @@ BEGIN
       INSERT INTO public.instances (host_instance_id,canonical_slug,display_name,bot_name,subject_ref,
         subject_root_ref,principal_id,status,deployment_kind,subject_kind,is_claimable,metadata)
       VALUES (${literal(observerId)}::uuid,r->>'canonical_slug',r->>'display_name',r->>'bot_name',
-        r->>'subject_ref',r->>'subject_root_ref',NULL,'provisional','personal','deceased_person',false,expected_metadata);
+        r->>'subject_ref',r->>'subject_root_ref',NULL,'provisional','personal',r->>'subject_kind',false,expected_metadata);
     ELSE
       IF existing.subject_ref IS DISTINCT FROM r->>'subject_ref'
         OR existing.subject_root_ref IS DISTINCT FROM r->>'subject_root_ref'
@@ -231,7 +232,7 @@ BEGIN
         OR existing.deployment_kind IS DISTINCT FROM 'personal'
         OR existing.principal_id IS NOT NULL OR existing.is_claimable
         OR existing.status IS DISTINCT FROM 'provisional'
-        OR existing.subject_kind IS DISTINCT FROM 'deceased_person'
+        OR existing.subject_kind IS DISTINCT FROM r->>'subject_kind'
         OR existing.metadata IS DISTINCT FROM expected_metadata
       THEN RAISE EXCEPTION 'existing projection differs; explicit correction required: %',r->>'canonical_slug'; END IF;
     END IF;
