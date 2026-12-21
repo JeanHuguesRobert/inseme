@@ -173,6 +173,12 @@ This is the personal-scale application of [COP Memory — Map and Territory](../
 
 The first live public living-person example was verified on 2026-12-21 through the documentary register (Inseme commit `455429e`, [#204](https://github.com/JeanHuguesRobert/inseme/issues/204)). Reuse the existing `subject_ref`, situated `subject_root_ref`, `documentary_only` and `observer_ref` metadata; the name is a semantic classification, not a new database enum, claimability status or runtime requirement. For JHN, the [contextual-discussion-contribution Skill](https://github.com/JeanHuguesRobert/cogentia/blob/main/skills/contextual-discussion-contribution/SKILL.md) proposes, but does not automatically create, such a representation when preparing a contribution.
 
+### 2.2. Visibility of the map and its documentary elements — Principal decision, 2026-12-21
+
+A situated representation is identified by its observer and referent, not by its disclosure level. Its existence and each source-backed identity assertion or reference to an own interaction have separate visibility decisions. One SDT may be initially restricted and later have an open projection, retaining the same representation reference. Adding open evidence must not disclose earlier restricted evidence, its locators, the fact that it exists, or counts derived from it. An open identity requires independently authorized open identity evidence; an interaction alone does not establish one. A source's audience and authorization to retain or disclose a reference are separate.
+
+The public view filters authorized open source references **before** grouping or deduplicating. The owner's view can include restricted references only within the authenticated observer scope and actual source permissions. Neither view is a second Subject registry. Source packets remain canonical; projections preserve references rather than duplicate content. The pure `projectDocumentaryReferences` function in `documentary-register.js` is the tested reference projection, not a storage access-control boundary. The existing public SQL import remains open-only until a protected identity and evidence projection is qualified. In particular, do not put restricted documentary metadata in the current publicly readable `instances` rows or in the broadly readable COP event log. Audit row-level policies, alias resolution and privileged functions before activating restricted SQL writes. See [#204](https://github.com/JeanHuguesRobert/inseme/issues/204).
+
 ---
 
 ## 3. Configuration & Capacity Inheritance

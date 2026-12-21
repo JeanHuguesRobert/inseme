@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { planDocumentaryRegister, renderDocumentaryRegisterSql } from "../src/entities/documentary-register.js";
+import { planDocumentaryRegister, renderDocumentaryRegisterSql, projectDocumentaryReferences } from "../src/entities/documentary-register.js";
 import { validateCopEventEnvelope } from "../../cop-core/src/cop-event-envelope.js";
 import { validateFractalogActRecord } from "../../cop-core/src/fractalog.js";
 const uri = "https://github.com/example/corpus/blob/" + "a".repeat(40) + "/register.json";
@@ -69,4 +69,35 @@ test("explicit open living-person representation retains standpoint and identity
  assert.doesNotMatch(sql,/INSERT INTO public\.users|UPDATE public\.instances/);
  assert.throws(()=>planDocumentaryRegister({...living,visibility:"restricted"},opts),/public seed/);
  assert.throws(()=>planDocumentaryRegister({...living,subjects:[{...living.subjects[0],subject_kind:"digital_native"}]},opts),/documentary subject/);
+});
+
+const scoped = { observer_ref:"twin:test", representation_ref:"twin:test:documentary:fixture:one", subject_ref:"subject:fixture:one" };
+const restrictedIdentity = {...scoped, kind:"identity", source_ref:"source:restricted:identity", visibility:"restricted", display_name:"Fixture Person"};
+const restrictedInteraction = {...scoped, kind:"own_interaction", source_ref:"source:restricted:exchange", visibility:"restricted"};
+const publicIdentity = {...scoped, kind:"identity", source_ref:"source:open:identity", visibility:"open", display_name:"Fixture Person"};
+const publicInteraction = {...scoped, kind:"own_interaction", source_ref:"source:open:exchange", visibility:"open"};
+const publicView = {observerRef:"twin:test", view:"public"};
+const ownerView = {observerRef:"twin:test", view:"owner"};
+test("private existence and references remain invisible in public directory",()=>{
+  assert.deepEqual(projectDocumentaryReferences([restrictedIdentity,restrictedInteraction],publicView),[]);
+  assert.deepEqual(projectDocumentaryReferences([restrictedIdentity,publicInteraction],publicView),[]);
+  assert.equal(projectDocumentaryReferences([restrictedIdentity,restrictedInteraction],ownerView).length,1);
+});
+test("one situated identity can acquire open evidence without disclosing restricted material",()=>{
+  const entries=[restrictedIdentity,restrictedInteraction,publicIdentity,publicInteraction];
+  const pub=projectDocumentaryReferences(entries,publicView), own=projectDocumentaryReferences(entries,ownerView);
+  assert.deepEqual(pub,projectDocumentaryReferences([publicIdentity,publicInteraction],publicView));
+  assert.equal(pub.length,1);assert.equal(own.length,1);
+  assert.equal(pub[0].representation_ref,own[0].representation_ref);
+  assert.equal(pub[0].references.length,2);assert.equal(own[0].references.length,4);
+  assert.deepEqual(projectDocumentaryReferences([...entries,...entries].reverse(),ownerView),own);
+  assert.deepEqual(projectDocumentaryReferences(entries,{observerRef:"twin:other",view:"owner"}),[]);
+});
+test("rejects visible identity and visibility conflicts; private conflict cannot leak into public result",()=>{
+  const conflict={...restrictedIdentity,subject_ref:"subject:fixture:other"};
+  assert.deepEqual(projectDocumentaryReferences([publicIdentity,conflict],publicView),projectDocumentaryReferences([publicIdentity],publicView));
+  assert.throws(()=>projectDocumentaryReferences([publicIdentity,conflict],ownerView),/subject conflict/);
+  assert.throws(()=>projectDocumentaryReferences([publicIdentity,{...publicIdentity,visibility:"restricted"}],ownerView),/visibility conflict/);
+  assert.throws(()=>projectDocumentaryReferences([publicIdentity,{...publicIdentity,display_name:"Another"}],ownerView),/label conflict/);
+  assert.throws(()=>projectDocumentaryReferences([{...publicIdentity,visibility:undefined}],publicView),/visibility required/);
 });

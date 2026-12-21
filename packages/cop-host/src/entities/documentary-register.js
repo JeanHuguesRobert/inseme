@@ -249,3 +249,88 @@ SELECT jsonb_build_object(
   'instances',(SELECT count(*) FROM public.instances)
 ) AS verification;`;
 }
+
+/**
+ * A directory projection is a view of immutable source references, not a
+ * second Subject registry. The caller supplies only sources it is entitled
+ * to read, and a verified observer scope for an owner's view. This pure
+ * projection is NOT an access-control boundary for storage or transport.
+ * Public projection excludes restricted records before grouping, counting,
+ * or comparing identities. Private sources cannot establish a public name,
+ * public existence, or disclose even the fact of a restricted attachment.
+ */
+export function projectDocumentaryReferences(entries, { observerRef, view = "public" } = {}) {
+  requireThat(typeof observerRef === "string" && observerRef.length > 0, "observer scope required");
+  requireThat(view === "public" || view === "owner", "invalid documentary view");
+  requireThat(Array.isArray(entries), "documentary references required");
+  const groups = new Map();
+  for (const entry of entries) {
+    if (entry?.observer_ref !== observerRef) continue;
+    if (entry.visibility !== "open" && entry.visibility !== "restricted")
+      throw new Error("explicit documentary visibility required");
+    if (view === "public" && entry.visibility !== "open") continue;
+    const { representation_ref, subject_ref, source_ref, kind, visibility } = entry;
+    requireThat(
+      [representation_ref, subject_ref, source_ref].every(
+        (v) => typeof v === "string" && v.length > 0
+      ),
+      "documentary reference required"
+    );
+    requireThat(
+      kind === "identity" || kind === "own_interaction",
+      "unsupported documentary reference kind"
+    );
+    let g = groups.get(representation_ref);
+    if (!g) {
+      g = {
+        representation_ref,
+        subject_ref,
+        observer_ref: observerRef,
+        identities: new Map(),
+        references: new Map(),
+      };
+      groups.set(representation_ref, g);
+    }
+    requireThat(
+      g.subject_ref === subject_ref,
+      "documentary subject conflict requires reconciliation"
+    );
+    const key = JSON.stringify([kind, source_ref]);
+    const prior = g.references.get(key);
+    if (prior)
+      requireThat(
+        prior.visibility === visibility,
+        "reference visibility conflict requires reconciliation"
+      );
+    else g.references.set(key, { kind, source_ref, visibility });
+    if (kind === "identity") {
+      requireThat(
+        typeof entry.display_name === "string" && entry.display_name.trim(),
+        "documentary identity label required"
+      );
+      const existing = g.identities.get(key);
+      if (existing)
+        requireThat(
+          existing.display_name === entry.display_name,
+          "identity label conflict requires reconciliation"
+        );
+      else g.identities.set(key, { display_name: entry.display_name, visibility });
+    }
+  }
+  const result = [];
+  for (const g of groups.values()) {
+    // An interaction does not itself authorize creation of a representation.
+    if (!g.identities.size) continue;
+    const names = [...new Set([...g.identities.values()].map((x) => x.display_name))].sort();
+    result.push({
+      representation_ref: g.representation_ref,
+      subject_ref: g.subject_ref,
+      observer_ref: g.observer_ref,
+      display_names: names,
+      references: [...g.references.values()].sort((a, b) =>
+        JSON.stringify(a).localeCompare(JSON.stringify(b))
+      ),
+    });
+  }
+  return result.sort((a, b) => a.representation_ref.localeCompare(b.representation_ref));
+}
