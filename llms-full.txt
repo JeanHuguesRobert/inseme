@@ -4,6 +4,15 @@
 
 ---
 
+## Public Corpus portal
+
+- [Portal](https://corpus.fractavolta.com/) — human and machine navigation
+- [LLM guide](https://corpus.fractavolta.com/llms.txt)
+- [Full text](https://corpus.fractavolta.com/llms-full.txt)
+- [Concepts](https://corpus.fractavolta.com/concepts)
+- [Living Books](https://corpus.fractavolta.com/livres-vivants)
+- [Contribute](https://corpus.fractavolta.com/contribuer)
+
 ## Section: research/potentics.md
 
 ---
@@ -3439,6 +3448,7 @@ René, merci. On continue.
 - [Research Index — barons-Mariani](index.md)
 - [Rossignol — l’âne qui interroge le Réel](rossignol.fr.md)
 - [Rossignol — the donkey who questions Reality](rossignol.md)
+- [Sources et programme de recherche](../projects/2038/annexes/sources-et-programme.md)
 - [The Booster Principle](booster_principle.md)
 - [Une loi ne vaut que par ses effets](../projects/capable/manuscript/03-effectivite.md)
 - [What is Potentics?](potentics.md)
@@ -3455,6 +3465,7 @@ René, merci. On continue.
 - [Cogentia Commons — Workflows](https://github.com/JeanHuguesRobert/cogentia/blob/main/research/cogentia_commons_workflows.md)
 - [Cogentia Workflows](https://github.com/JeanHuguesRobert/cogentia/blob/main/research/cogentia_workflows.md)
 - [FractaXXXX — A Generative Grammar of Possibilities](https://github.com/JeanHuguesRobert/cogentia/blob/main/research/fractaxxxx.md)
+- [Grille des Quatre Discours (G4D)](https://github.com/JeanHuguesRobert/cogentia/blob/main/research/grille_quatre_discours.md)
 - [Pipeline](https://github.com/JeanHuguesRobert/cogentia/blob/main/research/pipeline.md)
 - [Research Index — Cogentia](https://github.com/JeanHuguesRobert/cogentia/blob/main/research/index.md)
 - [The Cogentia Commons Living Corpus](https://github.com/JeanHuguesRobert/cogentia/blob/main/research/cogentia_commons_living_corpus.md)
@@ -3467,6 +3478,7 @@ René, merci. On continue.
 - Inseme
 - [Research Index — Inseme](https://github.com/JeanHuguesRobert/inseme/blob/main/research/index.md)
 - [Agent Brief — Representing Jean Hugues Noël Robert](https://github.com/JeanHuguesRobert/JeanHuguesRobert/blob/main/research/agent_brief.md)
+- [Convictions et finalités — comprendre la démarche](https://github.com/JeanHuguesRobert/JeanHuguesRobert/blob/main/CONVICTIONS.md)
 - [Corpus Start Here — Carte globale du Corpus](https://github.com/JeanHuguesRobert/JeanHuguesRobert/blob/main/research/corpus-map.md)
 - [Public Corpus Navigation](https://github.com/JeanHuguesRobert/JeanHuguesRobert/blob/main/research/public-navigation.md)
 - [MareNostrum](https://github.com/JeanHuguesRobert/marenostrum/blob/main/README.md)
@@ -3619,8 +3631,9 @@ Expected properties:
 
 Semantic query embeddings still follow the continuation boundary. Public
 hybrid search uses a cached query vector when one has been replayed into the
-daemon cache; otherwise it can report `semantic_continuation_required` and fall
-back to keyword search. Replay fulfilled semantic continuations with
+daemon cache; otherwise it falls back to keyword without producing a durable
+obligation. Explicit public semantic cache misses report
+`semantic_query_requires_admission`; request governed semantic work separately. Replay fulfilled semantic continuations with
 `embeddings search-with <result.json> --cache-query` or
 `embeddings cache-query <result.json>`.
 
