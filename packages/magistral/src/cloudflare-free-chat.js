@@ -124,10 +124,15 @@ function validate(request) {
   }
 }
 
-export async function runCloudflareFreeChat({ vault, request, fetchImpl = fetch } = {}) {
+// Only the trusted host supplies a work deadline. Do not start a second
+// timeout at each transport stage or infer a deadline from the model request.
+export async function runCloudflareFreeChat({ vault, request, fetchImpl = fetch, signal } = {}) {
   if (!validate(request)) return fail("refused", "invalid_chat_request");
   if (typeof vault?.withSecret !== "function" || typeof fetchImpl !== "function")
     return fail("refused", "provider_unconfigured");
+  if (signal !== undefined && !(signal instanceof AbortSignal))
+    return fail("refused", "invalid_work_deadline");
+  if (signal?.aborted) return fail("refused", "work_deadline_expired");
   let attempted = false;
   try {
     return await vault.withSecret("jhn-vault:cloudflare_api_key", async (secret) => {
@@ -138,11 +143,12 @@ export async function runCloudflareFreeChat({ vault, request, fetchImpl = fetch 
         const base = API + "/accounts/" + account;
         const headers = { Authorization: "Bearer " + secret, Accept: "application/json" };
         const get = async (path) => {
+          signal?.throwIfAborted();
           const res = await fetchImpl(base + path, {
             method: "GET",
             headers,
             redirect: "error",
-            signal: AbortSignal.timeout(12000),
+            signal,
           });
           if (!res.ok) return { ok: false };
           const b = await res.json().catch(() => null);
@@ -165,12 +171,13 @@ export async function runCloudflareFreeChat({ vault, request, fetchImpl = fetch 
           !settings.result
         )
           return fail("refused", "free_plan_unverified");
+        signal?.throwIfAborted();
         attempted = true;
         const res = await fetchImpl(base + "/ai/v1/chat/completions", {
           method: "POST",
           headers: { ...headers, "Content-Type": "application/json" },
           redirect: "error",
-          signal: AbortSignal.timeout(30000),
+          signal,
           body: JSON.stringify({
             ...request,
             model: CF_FREE_CHAT_MODEL,
@@ -253,6 +260,7 @@ export async function runCloudflareFreeChat({ vault, request, fetchImpl = fetch 
     if (error?.code === "COP_NATIVE_POOL_EXHAUSTED")
       return fail("daily_quota_exhausted", "native_pool_exhausted");
     if (error?.code === "COP_NATIVE_POOL_REFUSED") return fail("refused", "native_pool_refused");
+    if (!attempted && signal?.aborted) return fail("refused", "work_deadline_expired");
     return attempted
       ? fail("uncertain", "provider_outcome_unknown")
       : fail("provider_unavailable", "provider_preflight_unavailable");

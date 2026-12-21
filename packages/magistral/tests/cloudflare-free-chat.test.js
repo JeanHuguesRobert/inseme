@@ -42,6 +42,7 @@ function fixture({
   data = answer,
   failBefore = false,
   failAfter = false,
+  onFetch = () => {},
 } = {}) {
   const calls = [];
   const payloads = [];
@@ -55,6 +56,7 @@ function fixture({
     assert.equal(options.redirect, "error");
     assert.equal(options.headers.Authorization, "Bearer " + token);
     calls.push(options.method);
+    await onFetch(options);
     if (options.method === "GET") {
       if (failBefore) throw Error(token);
       const result = url.endsWith("/tokens/verify")
@@ -73,7 +75,8 @@ function fixture({
   return {
     calls,
     payloads,
-    run: (input = request) => runCloudflareFreeChat({ vault, request: input, fetchImpl }),
+    run: (input = request, signal) =>
+      runCloudflareFreeChat({ vault, request: input, fetchImpl, signal }),
   };
 }
 test("live-plan preflight precedes the single native tool-call POST; usage is preserved", async () => {
@@ -278,4 +281,46 @@ test("uncapped request survives the actual Magistral route and large output is n
   assert.equal(result.ok, true, JSON.stringify(result));
   assert.equal(Object.hasOwn(f.payloads[0], "max_tokens"), false);
   assert.equal(result.choice.message.tool_calls[0].function.arguments, args);
+});
+
+test("Cloudflare uses the exact admitted work signal for every GET and POST, never a local timeout", async () => {
+  const controller = new AbortController();
+  const f = fixture({ onFetch: (options) => assert.equal(options.signal, controller.signal) });
+  assert.equal((await f.run(request, controller.signal)).ok, true);
+  assert.deepEqual(f.calls, ["GET", "GET", "GET", "POST"]);
+  const noDeadline = fixture({ onFetch: (options) => assert.equal(options.signal, undefined) });
+  assert.equal((await noDeadline.run()).ok, true);
+});
+
+test("expired work never dispatches, including expiration between preflight and POST", async () => {
+  const expired = new AbortController();
+  expired.abort();
+  const f = fixture();
+  assert.equal((await f.run(request, expired.signal)).code, "work_deadline_expired");
+  assert.equal(f.calls.length, 0);
+  assert.equal((await f.run(request, {})).code, "invalid_work_deadline");
+  const during = new AbortController();
+  const before = fixture({
+    onFetch: (options) => {
+      if (options.method === "GET") during.abort();
+    },
+  });
+  assert.equal((await before.run(request, during.signal)).code, "work_deadline_expired");
+  assert.equal(before.calls.includes("POST"), false);
+});
+
+test("deadline during inference leaves an unknown outcome and never repeats the POST", async () => {
+  const c = new AbortController();
+  const f = fixture({
+    onFetch: (options) => {
+      if (options.method === "POST") {
+        c.abort();
+        options.signal.throwIfAborted();
+      }
+    },
+  });
+  const r = await f.run(request, c.signal);
+  assert.equal(r.outcome, "uncertain");
+  assert.equal(r.code, "provider_outcome_unknown");
+  assert.equal(f.calls.filter((x) => x === "POST").length, 1);
 });
