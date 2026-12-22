@@ -155,6 +155,37 @@ repository was hooked: deliveries from a repository outside the Vault allowlist
 are accepted and then ignored. Add a repository to `github_repo_allowlist` before
 creating its webhook.
 
+## Extension to Cogentia and Operium — 22 December 2026
+
+The Principal explicitly authorized the existing repository webhook observation
+perimeter to include Cogentia and Operium (Operium #87). The private JHN
+`github_repo_allowlist` configuration was updated from version 1 to 2 with
+the two additional repositories, retaining Inseme. The existing secret and
+Inseme hook were not changed.
+
+For the owner-operated registration, from the Inseme root on Fracta2:
+
+```bash
+node apps/platform/scripts/enroll-jhn-github-webhooks.mjs
+node apps/platform/scripts/enroll-jhn-github-webhooks.mjs --apply
+```
+
+The first invocation is read-only and never reads the webhook secret.
+The second creates only the two fixed hooks at the existing HTTPS
+endpoint, using the existing JHN Vault lease inside the owner-operated
+process and GitHub CLI's authenticated API, with the secret on stdin
+rather than argv, stdout or a file. Cogentia subscribes to push; Operium
+subscribes to push and workflow_run. The script refuses conflicting
+existing hooks, preserves the Inseme baseline, reconciles lost creation
+responses and returns only safe metadata. It is not a generic agent
+secret-use capability or a new delegated authority. An actual signed
+delivery remains necessary to qualify each hook.
+
+At publication, dry-run verified against production; registration and
+signed-delivery qualification remain outstanding. Keep the existing
+convergence polling as fallback until Cogentia's push-to-ONA wake and
+settlement are verified.
+
 Resume checklist:
 
 1. Commit, deploy and smoke-test the reviewed JHN webhook code.
