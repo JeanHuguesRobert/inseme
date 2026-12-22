@@ -1,3 +1,4 @@
+import { applyNativeObservation } from "./native-observation.js";
 /** Disposable SQLite projection. Source COP events remain authoritative. */
 export function createSqliteBudgetProjection(db, getHead) {
   db.exec(`CREATE TABLE IF NOT EXISTS cop_budget_balances (
@@ -64,7 +65,10 @@ export function createSqliteBudgetProjection(db, getHead) {
     }
     if (row.seq !== event.topic.seq - 1) throw Error("budget_projection_seq_conflict");
     const state = JSON.parse(row.snapshot);
-    if (kind === "ExecutionBudgetReservation") {
+    if (applyNativeObservation(state, event)) {
+      // Shared observation transition; no reservation row is created.
+    } else if (kind === "ExecutionBudgetReservation") {
+      if (state.pending_observation) throw Error("native_observation_pending");
       const r = p.reservation;
       if (getReservation.get(topic, r.reservation_id))
         throw Error("budget_projection_duplicate_reservation");

@@ -1,4 +1,5 @@
 import { parseNativeBudgetDimension, nativeWindowOpen } from "./native-budget-dimension.js";
+import { isObservationGrant, applyNativeObservation } from "./native-observation.js";
 /**
  * Reference execution-budget reservation ledger.
  *
@@ -325,6 +326,7 @@ function projectEventLedger({ budget_id, limits, events, require_authority_grant
   let authority_version = 0;
   let mandate_ref = null;
   let authoritative_limits = null;
+  let accounting_mode;
   let has_grant = false;
 
   for (const event of events) {
@@ -337,6 +339,7 @@ function projectEventLedger({ budget_id, limits, events, require_authority_grant
       mandate_ref = payload.mandate_ref || mandate_ref;
       authority_version = Math.max(authority_version, payload.authority_version || 1);
       authoritative_limits = normalizeGrantLimits(payload.limits, "grant.limits");
+      accounting_mode = payload.accounting_mode;
     }
   }
 
@@ -354,13 +357,27 @@ function projectEventLedger({ budget_id, limits, events, require_authority_grant
   const reservations = new Map();
   let reserved = zeros(active);
   let settled = zeros(active);
+  const observation = {
+    accounting_mode,
+    limits: effectiveLimits,
+    reserved,
+    settled,
+    pending_observation: null,
+  };
 
   for (const event of relevant) {
     const payload = event.payload || {};
     if (event.event_type === "ExecutionBudgetGrant" || payload.kind === "ExecutionBudgetGrant") {
       continue;
     }
+    observation.reserved = reserved;
+    observation.settled = settled;
+    if (applyNativeObservation(observation, event)) {
+      settled = observation.settled;
+      continue;
+    }
     if (event.event_type === "ExecutionBudgetReservation") {
+      if (observation.pending_observation) throw Error("native_observation_pending");
       if (reservations.has(payload.reservation?.reservation_id)) continue;
       const reservation = structuredClone(payload.reservation);
       reservations.set(reservation.reservation_id, reservation);
@@ -403,6 +420,9 @@ function projectEventLedger({ budget_id, limits, events, require_authority_grant
       authority_version,
       mandate_ref,
       has_grant,
+      ...(accounting_mode
+        ? { accounting_mode, pending_observation: observation.pending_observation }
+        : {}),
       limits: { ...effectiveLimits },
       reserved,
       settled,
@@ -433,6 +453,19 @@ export function recordExecutionBudgetGrant(store, input) {
   requireText(input?.principal_ref, "principal_ref");
   const normalizedLimits = normalizeGrantLimits(input.limits, "limits");
   const topic = input.topic_id || executionBudgetTopic(input.budget_id);
+  const mode = input.accounting_mode;
+  if (mode !== undefined && !isObservationGrant(mode, normalizedLimits))
+    throw TypeError("invalid_native_observation_grant");
+  // Accounting mode is immutable within one budget identity. No refill or
+  // reinterpretation of legacy reservations when the daily policy changes.
+  const earlier =
+    typeof store.lastBudgetGrant === "function"
+      ? store.lastBudgetGrant(topic)
+      : typeof store.listTopic === "function" || typeof store.replay === "function"
+        ? listTopicEvents(store, topic).find((e) => e.event_type === "ExecutionBudgetGrant")
+        : null;
+  if (earlier && earlier.payload.accounting_mode !== mode)
+    throw Error("budget_accounting_mode_conflict");
   const version =
     Number.isInteger(input.authority_version) && input.authority_version > 0
       ? input.authority_version
@@ -452,6 +485,7 @@ export function recordExecutionBudgetGrant(store, input) {
       mandate_ref: input.mandate_ref,
       principal_ref: input.principal_ref,
       limits: normalizedLimits,
+      ...(mode ? { accounting_mode: mode } : {}),
       authority_version: version,
       reason: input.reason || null,
       granted_at: new Date().toISOString(),
@@ -529,7 +563,9 @@ export function createEventSourcedExecutionBudgetLedger({
     const snap = cached.snapshot,
       active = activeHardDimensions(snap.limits);
     const payload = event.payload;
-    if (event.event_type === "ExecutionBudgetReservation") {
+    if (applyNativeObservation(snap, event)) {
+      // Shared transition above updates the cached balance.
+    } else if (event.event_type === "ExecutionBudgetReservation") {
       const reservation = structuredClone(payload.reservation);
       cached.reservations.set(reservation.reservation_id, reservation);
       snap.reserved = add(snap.reserved, reservation.demand, active);
@@ -594,6 +630,8 @@ export function createEventSourcedExecutionBudgetLedger({
       if (require_authority_grant && !state.snapshot.has_grant) {
         return { ok: false, error: "budget_not_authorized", snapshot: state.snapshot };
       }
+      if (state.snapshot.pending_observation)
+        return { ok: false, error: "native_observation_pending", snapshot: state.snapshot };
       const parsed = normalizeExactVector(demand, "demand", state.snapshot.limits);
       if (!parsed.ok) return rejectedVector(parsed, state.snapshot);
       const requested = parsed.vector;
@@ -733,6 +771,86 @@ export function createEventSourcedExecutionBudgetLedger({
           active
         ),
         snapshot: after.snapshot,
+      };
+    },
+
+    /** Durable admission with no quantity. Caller must have independently
+     * verified the issued policy and provider enforcement before invoking. */
+    startObservation({ idempotency_key, expected_version, request_hash } = {}) {
+      requireText(idempotency_key, "idempotency_key");
+      const state = current(),
+        snap = state.snapshot;
+      if (!snap.has_grant || !isObservationGrant(snap.accounting_mode, snap.limits))
+        return { ok: false, error: "native_observation_grant_required", snapshot: snap };
+      if (typeof request_hash !== "string" || !/^sha256:[a-f0-9]{64}$/.test(request_hash))
+        return { ok: false, error: "invalid_observation_request_hash", snapshot: snap };
+      const key = `execution-budget:observe-start:${budget_id}:${idempotency_key}`;
+      const observation_id = `observation:${budget_id}:${idempotency_key}`;
+      const prior = store.eventByIdempotency
+        ? store.eventByIdempotency(key)
+        : listTopicEvents(store, topic).find((e) => e.idempotency_key === key);
+      if (prior)
+        return prior.payload.request_hash === request_hash
+          ? { ok: true, duplicate: true, observation_id, event: prior, snapshot: snap }
+          : { ok: false, error: "native_observation_retry_mismatch", snapshot: snap };
+      if (expected_version !== snap.version) return conflict(snap);
+      const d = Object.keys(snap.limits)[0];
+      if (!nativeWindowOpen(d, now()))
+        return { ok: false, error: "native_budget_window_closed", snapshot: snap };
+      if (snap.pending_observation)
+        return { ok: false, error: "native_observation_pending", snapshot: snap };
+      if (snap.reserved[d] !== 0 || snap.available[d] <= 0)
+        return { ok: false, error: "budget_exhausted", snapshot: snap };
+      const result = append("ExecutionBudgetObservationStarted", expected_version, key, {
+        observation_id,
+        request_hash,
+      });
+      if (!result.ok) return conflict(current().snapshot);
+      return {
+        ok: true,
+        duplicate: !!result.duplicate,
+        observation_id,
+        event: result.event,
+        snapshot: current().snapshot,
+      };
+    },
+    /** Record actual usage even if it exceeds the grant. Do not authorize
+     * further work from a depleted/negative balance. Unknown stays pending. */
+    recordObservation({ observation_id, expected_version, usage, evidence } = {}) {
+      requireText(observation_id, "observation_id");
+      const state = current(),
+        snap = state.snapshot;
+      if (!snap.has_grant || !isObservationGrant(snap.accounting_mode, snap.limits))
+        return { ok: false, error: "native_observation_grant_required", snapshot: snap };
+      const parsed = normalizeExactVector(usage, "usage", snap.limits);
+      if (!parsed.ok) return rejectedVector(parsed, snap);
+      const key = `execution-budget:observe-record:${budget_id}:${observation_id}`;
+      const prior = store.eventByIdempotency
+        ? store.eventByIdempotency(key)
+        : listTopicEvents(store, topic).find((e) => e.idempotency_key === key);
+      if (prior)
+        return sameVector(prior.payload.usage, parsed.vector)
+          ? { ok: true, duplicate: true, event: prior, snapshot: snap }
+          : { ok: false, error: "native_observation_retry_mismatch", snapshot: snap };
+      if (expected_version !== snap.version) return conflict(snap);
+      if (snap.pending_observation?.observation_id !== observation_id)
+        return { ok: false, error: "native_observation_not_pending", snapshot: snap };
+      if (typeof evidence?.evidence_ref !== "string" || !evidence.evidence_ref)
+        return { ok: false, error: "native_reconciliation_evidence_required", snapshot: snap };
+      const d = Object.keys(snap.limits)[0];
+      if (!Number.isSafeInteger(snap.settled[d] + parsed.vector[d]))
+        return { ok: false, error: "native_observation_overflow", snapshot: snap };
+      const result = append("ExecutionBudgetObservationRecorded", expected_version, key, {
+        observation_id,
+        usage: parsed.vector,
+        evidence: structuredClone(evidence),
+      });
+      if (!result.ok) return conflict(current().snapshot);
+      return {
+        ok: true,
+        duplicate: !!result.duplicate,
+        event: result.event,
+        snapshot: current().snapshot,
       };
     },
 
