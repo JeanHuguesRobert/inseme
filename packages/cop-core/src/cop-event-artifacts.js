@@ -84,6 +84,26 @@ export function createMemoryArtifactStore() {
   };
 }
 
+// Android/Termux disallows hard links in its private app filesystem. Use
+// atomic rename under a per-object, exclusive publication lock. All Android
+// writers of this binding cooperate; a stranded lock fails closed if the
+// object is absent. Never delete an unknown owner's lock automatically.
+function publishAndroidArtifact(tmp, filePath) {
+  const lock = `${filePath}.publish-lock`;
+  try {
+    fs.mkdirSync(lock, { mode: 0o700 });
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+    if (fs.existsSync(filePath)) return;
+    throw Error("artifact_publication_busy");
+  }
+  try {
+    if (!fs.existsSync(filePath)) fs.renameSync(tmp, filePath);
+  } finally {
+    fs.rmdirSync(lock);
+  }
+}
+
 /** Publish a complete file without replacing an earlier object or sidecar. */
 function publishArtifactFile(filePath, bytes) {
   const tmp = `${filePath}.${randomUUID()}.tmp`;
@@ -94,10 +114,13 @@ function publishArtifactFile(filePath, bytes) {
     fs.fsyncSync(fd);
     fs.closeSync(fd);
     fd = undefined;
-    try {
-      fs.linkSync(tmp, filePath);
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error;
+    if (process.platform === "android") publishAndroidArtifact(tmp, filePath);
+    else {
+      try {
+        fs.linkSync(tmp, filePath);
+      } catch (error) {
+        if (error.code !== "EEXIST") throw error;
+      }
     }
     // POSIX directory durability; Windows does not support opening a directory
     // for fsync through this API. The complete file is still published atomically.

@@ -98,6 +98,17 @@ try {
     null
   );
   assert.equal(fs.existsSync(absent), false);
+  if (process.platform === "android") {
+    const other = Buffer.from("busy publication");
+    const otherPath = path.join(compressedRoot, hashArtifactBody(other).slice(7) + ".json.gz");
+    fs.mkdirSync(otherPath + ".publish-lock");
+    assert.throws(() => compressed.put(other), /publication_busy/);
+    assert.equal(fs.existsSync(otherPath), false);
+    assert.equal(fs.existsSync(otherPath + ".publish-lock"), true);
+    fs.rmdirSync(otherPath + ".publish-lock");
+    assert.equal(compressed.put(other).ok, true);
+    assert.equal(fs.existsSync(otherPath + ".publish-lock"), false);
+  }
   fs.writeFileSync(legacyPath, Buffer.from("corrupt"));
   assert.throws(() => raw.get(a.artifact_ref), /integrity_mismatch/);
   assert.throws(() => raw.put(body), /integrity_mismatch/);
