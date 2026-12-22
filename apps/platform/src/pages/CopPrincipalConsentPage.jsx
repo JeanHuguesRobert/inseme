@@ -26,12 +26,15 @@ export default function CopPrincipalConsentPage() {
   const creating = challengeId === "continuation" || repositoryCreating;
   // Owner-authenticated direct activation: no expiring challenge or
   // second confirmation. A deliberate POST is the Principal's one act.
-  const nativeResourceDirect = challengeId === "native-resource";
+  const nativeObservationDirect = challengeId === "native-observation";
+  const nativeResourceDirect = challengeId === "native-resource" || nativeObservationDirect;
   const stepBudgetDirect = challengeId === "step-budget";
   const standingDirect = challengeId === "standing" || nativeResourceDirect || stepBudgetDirect;
   const workDirect = challengeId === "work-commission";
   const mailRoute = /^(agent-mail(?:-provision)?)(-status)?$/.exec(challengeId || "");
   const [searchParams] = useSearchParams();
+  const nativeObservationVersion = searchParams.get("from") || "";
+  const validNativeObservationPlan = /^v[1-9]\d*$/.test(nativeObservationVersion);
   const stepBudgetCeiling = Number(searchParams.get("steps"));
   const stepBudgetPlanHash = searchParams.get("plan") || "";
   const validStepBudgetPlan =
@@ -118,7 +121,14 @@ export default function CopPrincipalConsentPage() {
     }
   }
   async function activateStanding() {
-    if (!standingDirect || !token || busy || (stepBudgetDirect && !validStepBudgetPlan)) return;
+    if (
+      !standingDirect ||
+      !token ||
+      busy ||
+      (stepBudgetDirect && !validStepBudgetPlan) ||
+      (nativeObservationDirect && !validNativeObservationPlan)
+    )
+      return;
     setBusy(true);
     setError("");
     try {
@@ -138,7 +148,12 @@ export default function CopPrincipalConsentPage() {
           },
           body: stepBudgetDirect
             ? JSON.stringify({ max_steps: stepBudgetCeiling, plan_hash: stepBudgetPlanHash })
-            : "{}",
+            : nativeObservationDirect
+              ? JSON.stringify({
+                  accounting_mode: "observed-serial/v1",
+                  expected_version: nativeObservationVersion,
+                })
+              : "{}",
           cache: "no-store",
         }
       );
@@ -169,8 +184,19 @@ export default function CopPrincipalConsentPage() {
   // the server applies the deterministic mandate and returns its receipt.
   // There is no approval button, temporary challenge or confirmation step.
   useEffect(() => {
-    if (!standingDirect || loading || !token || (stepBudgetDirect && !validStepBudgetPlan)) return;
-    const key = stepBudgetDirect ? stepBudgetPlanHash : challengeId;
+    if (
+      !standingDirect ||
+      loading ||
+      !token ||
+      (stepBudgetDirect && !validStepBudgetPlan) ||
+      (nativeObservationDirect && !validNativeObservationPlan)
+    )
+      return;
+    const key = stepBudgetDirect
+      ? stepBudgetPlanHash
+      : nativeObservationDirect
+        ? `native-observation:${nativeObservationVersion}`
+        : challengeId;
     if (directAttempted.current === key) return;
     directAttempted.current = key;
     void activateStanding();
@@ -182,6 +208,9 @@ export default function CopPrincipalConsentPage() {
     stepBudgetDirect,
     validStepBudgetPlan,
     stepBudgetPlanHash,
+    nativeObservationDirect,
+    nativeObservationVersion,
+    validNativeObservationPlan,
   ]);
   async function commissionWork() {
     if (!workDirect || !validWorkPlan || !token || busy) return;
@@ -307,9 +336,11 @@ export default function CopPrincipalConsentPage() {
           : standingDirect
             ? stepBudgetDirect
               ? "Extension du budget COP de John"
-              : nativeResourceDirect
-                ? "Financement quotidien des ressources natives"
-                : "Mandat permanent JHN"
+              : nativeObservationDirect
+                ? "Comptabilité native après observation"
+                : nativeResourceDirect
+                  ? "Financement quotidien des ressources natives"
+                  : "Mandat permanent JHN"
             : "Consentement COP — Principal JHN"}
       </h1>
       {!standingDirect && !workDirect ? (
@@ -416,6 +447,19 @@ export default function CopPrincipalConsentPage() {
             ) : (
               <p role="alert">Empreinte ou montant du plan invalide. Aucun budget modifié.</p>
             )
+          ) : nativeObservationDirect ? (
+            validNativeObservationPlan ? (
+              <p>
+                Amendement du mandat {nativeObservationVersion} : engagement durable exclusif et
+                comptabilisation du coût réel des travaux directs Cloudflare Free, sans réservation
+                quantitative prévisionnelle. Le quota de 10 000 Neurons par jour UTC, zéro USD, les
+                données publiques, les allocations explicites et l'admission COP restent inchangés.
+                Le nouveau mode s'applique au prochain grant quotidien, sans réinitialiser celui du
+                jour.
+              </p>
+            ) : (
+              <p role="alert">Version du mandat absente ou invalide. Aucun amendement effectué.</p>
+            )
           ) : nativeResourceDirect ? (
             <p>
               Ratification de la politique permanente Cloudflare Free : 10 000 Neurons par jour UTC,
@@ -439,7 +483,11 @@ export default function CopPrincipalConsentPage() {
               </button>
             </div>
           ) : null}
-          {!!token && !receipt && !error && (!stepBudgetDirect || validStepBudgetPlan) ? (
+          {!!token &&
+          !receipt &&
+          !error &&
+          (!stepBudgetDirect || validStepBudgetPlan) &&
+          (!nativeObservationDirect || validNativeObservationPlan) ? (
             <p role="status">
               {busy ? "Activation du mandat en cours…" : "Vérification de votre session Supabase…"}
             </p>
