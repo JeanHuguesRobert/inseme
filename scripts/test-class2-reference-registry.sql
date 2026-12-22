@@ -28,13 +28,21 @@ BEGIN
       RETURN result;
     END $fn$
   $draw$;
+  -- The allocator may use the dedicated class-2 draw helper introduced by
+  -- migration 20261222215706, or the original common class-1 draw.
+  EXECUTE $draw2$
+    CREATE FUNCTION pg_temp.draw_representation_code() RETURNS text LANGUAGE sql VOLATILE SET search_path=pg_catalog AS $fn$
+      SELECT '2'||substr(pg_temp.draw_code(),2)
+    $fn$
+  $draw2$;
   -- Clone current deployed logic; only relation/function names are remapped.
   SELECT pg_get_functiondef('identity_registry.allocate_representation(text,text,text)'::regprocedure) INTO STRICT definition;
-  definition:=replace(replace(replace(replace(replace(definition,
+  definition:=replace(replace(replace(replace(replace(replace(definition,
     'identity_registry.allocate_representation','pg_temp.allocate_representation'),
     'identity_registry.representation_codes','pg_temp.fixture_codes'),
     'identity_registry.representation_events','pg_temp.fixture_events'),
     'identity_registry.draw_code','pg_temp.draw_code'),
+    'identity_registry.draw_representation_code','pg_temp.draw_representation_code'),
     'public.instances','pg_temp.fixture_instances');
   IF definition LIKE '%identity_registry.%' OR definition LIKE '%public.instances%' THEN
     RAISE EXCEPTION 'fixture_remapping_incomplete';
