@@ -63,6 +63,59 @@ try {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
+console.log("\n[Test 2b] verified immutable filesystem bindings...");
+const bindingsTmp = fs.mkdtempSync(path.join(os.tmpdir(), "cop-art-bindings-"));
+try {
+  const body = Buffer.from([0, 1, 2, 255]);
+  const rawRoot = path.join(bindingsTmp, "raw");
+  const raw = createFsArtifactStore({ rootDir: rawRoot });
+  const a = raw.put(body);
+  const hex = a.payload_hash.slice(7);
+  const legacyPath = path.join(rawRoot, hex.slice(0, 2), hex + ".bin");
+  assert.deepEqual(fs.readFileSync(legacyPath), body);
+  const compressedRoot = path.join(bindingsTmp, "compressed");
+  const binding = {
+    rootDir: compressedRoot,
+    layout: "flat",
+    compression: "gzip",
+    suffix: ".json.gz",
+    sidecars: false,
+    contentType: "application/json",
+  };
+  const compressed = createFsArtifactStore(binding);
+  assert.deepEqual(compressed.put(body), a, "physical binding must not change identity");
+  const file = path.join(compressedRoot, hex + ".json.gz");
+  const before = fs.statSync(file);
+  compressed.put(body);
+  assert.equal(fs.statSync(file).mtimeMs, before.mtimeMs);
+  assert.deepEqual(fs.readdirSync(compressedRoot), [hex + ".json.gz"]);
+  const readOnly = createFsArtifactStore({ ...binding, readOnly: true });
+  assert.deepEqual(readOnly.get(a.artifact_ref).body, body);
+  assert.throws(() => readOnly.put(body), /read_only/);
+  const absent = path.join(bindingsTmp, "absent");
+  assert.equal(
+    createFsArtifactStore({ rootDir: absent, readOnly: true }).get(a.artifact_ref),
+    null
+  );
+  assert.equal(fs.existsSync(absent), false);
+  fs.writeFileSync(legacyPath, Buffer.from("corrupt"));
+  assert.throws(() => raw.get(a.artifact_ref), /integrity_mismatch/);
+  assert.throws(() => raw.put(body), /integrity_mismatch/);
+  assert.equal(fs.readFileSync(legacyPath, "utf8"), "corrupt", "never overwrite corrupt evidence");
+  fs.writeFileSync(file, Buffer.from("invalid gzip"));
+  assert.throws(() => compressed.get(a.artifact_ref));
+  assert.throws(() => compressed.put(body));
+  assert.throws(
+    () => createFsArtifactStore({ ...binding, suffix: "/../escape" }),
+    /invalid_artifact_binding/
+  );
+  console.log(
+    "  ✓ unchanged identity, legacy layout, deduplication, read-only mount, corruption rejection"
+  );
+} finally {
+  fs.rmSync(bindingsTmp, { recursive: true, force: true });
+}
+
 console.log("\n[Test 3] externalize threshold...");
 const small = externalizeRawBody("tiny", memArt, { threshold_bytes: 100 });
 assert.equal(small.externalized, false);

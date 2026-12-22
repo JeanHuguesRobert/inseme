@@ -55,6 +55,12 @@ Short implementation note for #28 (append-only event profile).
 
 See `docs/cop-append-only-mvp-status.md` for #28 closeout evidence.
 
+## Verified filesystem bindings (2026-12-22)
+
+The existing `createFsArtifactStore` publishes complete content-addressed files without replacement and checks the logical byte digest on every read and repeated put. The default sharded `.bin` layout, reference syntax and metadata remain compatible. Optional flat layout, gzip encoding, suffix and sidecar settings are physical bindings, not additional identity systems. Existing flat `.json.gz` objects and `.json` manifests can be mounted in place with `sidecars: false`; `readOnly: true` performs no directory or metadata creation. Missing metadata is not evidence of a creation date. A corrupted object is an explicit error, never a successful duplicate or an automatic replacement.
+
+`packages/cop-core/bin/artifact-store.js` exposes the same store to non-JS local handlers in batches (`put`/`get`, explicit JSON binding, base64 transport of exact bytes). Compression is transparent to the content identity: the digest of a gzip-backed logical artifact is over its decoded bytes. An existing backup whose artifact is the compressed byte sequence itself (e.g. the journal snapshot protocol below) retains that distinct identity; do not silently rehash or rename it. These are storage bindings, not a second event ledger or authority grant. See Operium #21 for the observed Issue archive reality test.
+
 ## Off-node journal recovery — Lean Mode (2026-12-19, #179)
 
 Principal decision: for John's trusted Supabase JHN locality, do not add application-layer encryption or a separate recovery-key lifecycle. Use the existing private storage and access boundary. This placement decision does not require the same storage policy for independently governed localities. TLS and the provider's ordinary storage protections remain unchanged.
