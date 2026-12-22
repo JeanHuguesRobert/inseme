@@ -7,7 +7,8 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { createCopEventEnvelope } from "./cop-event-envelope.js";
+import { createCopEventEnvelope, hashPayload } from "./cop-event-envelope.js";
+import { createGovernedDispatchJournal } from "./governed-dispatch.js";
 import { matchHardUsage } from "./execution-budget.js";
 import { normalizeResourceAssessments } from "./resource-assessment.js";
 import { evaluateMeasuredRisk } from "./measured-risk.js";
@@ -33,14 +34,14 @@ import { evaluateMeasuredRisk } from "./measured-risk.js";
  * @param {object} store
  * @param {GovernedActInput} input
  */
-export function recordGovernedAct(store, input) {
+export function recordGovernedAct(store, input, { stableActId = null } = {}) {
   require(input.principal_ref, "principal_ref");
   require(input.mandate_ref, "mandate_ref");
   require(input.logical_agent_ref, "logical_agent_ref");
   require(input.handler_instance_ref, "handler_instance_ref");
   require(input.capability, "capability");
 
-  const actId = randomUUID();
+  const actId = stableActId || randomUUID();
   const topicId = input.topic_id || `act:${actId}`;
   const outcome = input.outcome || "ok";
   const correlation = `governed-act:${actId}`;
@@ -361,7 +362,22 @@ export async function invokeGovernedCapability(options) {
     };
   }
 
-  // 2. Budget reservation if ledger provided
+  // 2. Budget reservation if ledger provided. Replay-safe handlers opt in
+  // to durable provider facts on the same canonical store. No new authority.
+  const durable = handler.durableDispatch === true;
+  const notDispatched = (error) => ({
+    ok: false,
+    error,
+    called_provider: false,
+    act_id: null,
+    receipt: null,
+  });
+  if (durable && (!ledger || !idempotency_key || !identity.topic_id))
+    return notDispatched("durable_dispatch_identity_required");
+  let journal = null,
+    dispatchState = null,
+    dispatchIntent = null,
+    recoveredObservation = null;
   let reservation = null;
   if (ledger) {
     const snap = ledger.snapshot();
@@ -386,6 +402,52 @@ export async function invokeGovernedCapability(options) {
       };
     }
     const reserveKey = `${keyBase}:reserve`;
+    if (durable) {
+      journal = createGovernedDispatchJournal({
+        store,
+        topic_id: topicId,
+        idempotency_key: keyBase,
+        binding: {
+          budget_id: snap.budget_id,
+          reservation_key: reserveKey,
+          principal_ref: identity.principal_ref,
+          mandate_ref: identity.mandate_ref,
+          mandate_version: identity.version_pin ?? null,
+          logical_agent_ref: identity.logical_agent_ref,
+          handler_id: handler.id,
+          capability,
+          input_hash: hashPayload(input),
+          demand_hash: hashPayload(demand || snap.limits),
+          context_hash: hashPayload({
+            packet_id,
+            provisional_cost,
+            forecasts,
+            resource_assessments,
+            effectiveRisk,
+            effectiveExposure,
+            priorExposure,
+            observed_exposure,
+            action_category: identity.action_category ?? null,
+          }),
+        },
+      });
+      const prior = journal.inspect();
+      if (!prior.ok) return notDispatched(prior.error);
+      if (prior.status === "outcome_unknown")
+        return notDispatched("governed_dispatch_outcome_unknown");
+      dispatchState = journal.prepare();
+      if (!dispatchState.ok) return notDispatched(dispatchState.error);
+      if (dispatchState.status === "outcome_unknown")
+        return notDispatched("governed_dispatch_outcome_unknown");
+      if (dispatchState.status === "provider_observed") {
+        if (
+          store.auditTopicCommitment(topicId)?.ok !== true ||
+          store.auditTopicCommitment("execution-budget:" + snap.budget_id)?.ok !== true
+        )
+          return notDispatched("governed_dispatch_commitment_invalid");
+        recoveredObservation = dispatchState.result.payload.observation;
+      }
+    }
     const resResult = ledger.reserve({
       idempotency_key: reserveKey,
       expected_version: snap.version,
@@ -414,11 +476,22 @@ export async function invokeGovernedCapability(options) {
       };
     }
     reservation = resResult.reservation;
+    if (journal && !recoveredObservation) {
+      // A serialized append is the dispatch fence. Concurrent contenders
+      // cannot release the winner's reservation or repeat its provider call.
+      dispatchIntent = journal.begin(reservation.reservation_id);
+      if (!dispatchIntent.ok) return notDispatched(dispatchIntent.error);
+    }
+    if (
+      recoveredObservation &&
+      (!resResult.duplicate || !["reserved", "settled"].includes(reservation.status))
+    )
+      return notDispatched("governed_dispatch_reservation_mismatch");
   }
 
   // 3. Hard-budget preflight after reservation and before the provider.
   // A handler without this seam keeps the previous full-vector path.
-  if (reservation) {
+  if (reservation && !recoveredObservation) {
     const preflight = handler.preflightExecutionBudget || preflightExecutionBudget;
     if (typeof preflight === "function") {
       let verdict;
@@ -500,7 +573,7 @@ export async function invokeGovernedCapability(options) {
     observed_prior_exposure: priorExposure,
   });
 
-  if (!preCallGrant.granted) {
+  if (!recoveredObservation && !preCallGrant.granted) {
     // A revoked mandate must never reach the provider. If releasing its
     // reservation fails, preserve that accounting residue in the receipt:
     // denying execution does not imply the budget has been restored.
@@ -560,14 +633,47 @@ export async function invokeGovernedCapability(options) {
   let outcome = "ok";
   let handlerError = null;
   let calledProvider = false;
-  try {
-    effect = await handler.invoke(input);
+  if (recoveredObservation) {
+    // This is historical provider consumption, not a second invocation.
+    ({ effect, outcome } = recoveredObservation);
     calledProvider = true;
-  } catch (err) {
-    calledProvider = true;
-    outcome = "failed";
-    handlerError = err;
-    effect = handlerFailureEffect(err);
+    if (recoveredObservation.error) handlerError = new Error(recoveredObservation.error);
+  } else {
+    try {
+      effect = dispatchIntent
+        ? await handler.invoke(input, { dispatch_ref: dispatchIntent.intent.event_id })
+        : await handler.invoke(input);
+      calledProvider = true;
+    } catch (err) {
+      calledProvider = true;
+      outcome = "failed";
+      handlerError = err;
+      effect = handlerFailureEffect(err);
+    }
+    if (journal) {
+      let observedEffect;
+      try {
+        observedEffect = jsonSafeEffect(effect);
+      } catch {
+        return {
+          ...notDispatched("governed_dispatch_observation_not_serializable"),
+          called_provider: true,
+          dispatch_ref: dispatchIntent.intent.event_id,
+        };
+      }
+      const saved = journal.observe(dispatchIntent.intent.event_id, {
+        outcome,
+        effect: observedEffect,
+        error: handlerError ? String(handlerError.message || handlerError) : null,
+      });
+      if (!saved.ok)
+        return {
+          ...notDispatched(saved.error),
+          called_provider: true,
+          dispatch_ref: dispatchIntent.intent.event_id,
+        };
+      effect = saved.result.payload.observation.effect;
+    }
   }
 
   // 6. Settlement / Release
@@ -597,7 +703,7 @@ export async function invokeGovernedCapability(options) {
     ...(effect?.resource_assessments || []),
   ]);
 
-  const actResult = recordGovernedAct(store, {
+  const actInput = {
     principal_ref: identity.principal_ref,
     mandate_ref: identity.mandate_ref,
     logical_agent_ref: identity.logical_agent_ref,
@@ -612,13 +718,32 @@ export async function invokeGovernedCapability(options) {
     resource_assessments: combinedAssessments,
     measured_risk: effectiveRisk,
     observed_exposure: observed_exposure || effect?.observed_exposure || null,
-  });
-
+  };
   const settlementUnresolved = executionBudgetSettlement?.mode === "unresolved";
+  // Preserve the durable observation until canonical settlement succeeds.
+  // The final four-event Act chain commits atomically under the same stable ID.
+  if (journal && settlementUnresolved)
+    return {
+      ...notDispatched("execution_budget_settlement_unresolved"),
+      called_provider: true,
+      execution_budget_settlement: executionBudgetSettlement,
+    };
+  let actResult;
+  if (journal) {
+    const committed = store.transaction((tx) =>
+      recordGovernedAct(tx, actInput, {
+        stableActId: dispatchState.prepared.payload.governed_act_id,
+      })
+    );
+    if (!committed.ok || !committed.value?.ok)
+      return { ...notDispatched("governed_act_commit_unresolved"), called_provider: true };
+    actResult = committed.value;
+  } else actResult = recordGovernedAct(store, actInput);
   return {
     ok: outcome === "ok" && !settlementUnresolved,
     outcome,
     called_provider: calledProvider,
+    ...(recoveredObservation ? { replayed_provider_result: true } : {}),
     effect,
     act_id: actResult.act_id,
     receipt: actResult.receipt,
@@ -651,6 +776,10 @@ function releaseReservation(ledger, reservation, idempotency_key) {
     expected_version: ledger.snapshot().version,
     idempotency_key,
   });
+}
+
+function jsonSafeEffect(effect) {
+  return effect === undefined ? null : JSON.parse(JSON.stringify(effect));
 }
 
 function handlerFailureEffect(err) {

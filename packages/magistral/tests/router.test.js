@@ -537,3 +537,49 @@ test("quota deadline survives persistence and eligibility does not assert recove
   loaded.disable("quota");
   assert.equal(buildRoutingSequence(map, "fast", loaded, { now: now + 999999999 }).length, 0);
 });
+
+test("ACP text-only route refuses native tools before invoking the provider", async () => {
+  let calls = 0;
+  const router = createRouter({
+    map: [{ id: "acp", model: "codex-local", tier: "guide", adapter: "acp_stdio" }],
+    log: () => {},
+    invokeNode: async () => {
+      calls++;
+      throw Error("unexpected provider invocation");
+    },
+  });
+  await assert.rejects(
+    router.route(
+      {
+        model: "guide",
+        messages: [{ role: "user", content: "fixture" }],
+        tools: [
+          { type: "function", function: { name: "observe", parameters: { type: "object" } } },
+        ],
+      },
+      "guide"
+    ),
+    /native_tool_route_unavailable/
+  );
+  assert.equal(calls, 0);
+});
+
+test("records client correlation without leaking it into model payload", async () => {
+  const router = createRouter({
+    map: [{ id: "native", model: "fixture", tier: "fast", url: "http://localhost" }],
+    log: () => {},
+    invokeNode: async ({ payload }) => {
+      assert.equal(payload._client_request_id, undefined);
+      return new Response(JSON.stringify({ choices: [{ message: { content: "ok" } }] }), {
+        status: 200,
+      });
+    },
+  });
+  const res = await router.route({
+    model: "fast",
+    _client_request_id: "dispatch-fixture",
+    messages: [{ role: "user", content: "fixture" }],
+  });
+  assert.equal(res.status, 200);
+  assert.equal(router.trafficLog.getEntries()[0].clientRequestId, "dispatch-fixture");
+});

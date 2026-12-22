@@ -444,7 +444,16 @@ export function createRouter({
       (n) => n.no_fallback_on_error === true && (n.tier === tier || n.model === payload.model)
     );
     const planned = buildRoutingSequence(eligibleMap, tier, registry);
-    const sequence = pinned.length ? planned.filter((n) => pinned.includes(n)) : planned;
+    const candidates = pinned.length ? planned.filter((n) => pinned.includes(n)) : planned;
+    // ACP stdio currently maps messages to text only and cannot deliver native
+    // OpenAI function calls. Never silently degrade a native-tool request.
+    const requiresNativeTools = Array.isArray(payload.tools) && payload.tools.length > 0;
+    const sequence = requiresNativeTools
+      ? candidates.filter((n) => n.adapter !== "acp_stdio")
+      : candidates;
+    if (requiresNativeTools && candidates.length > 0 && sequence.length === 0) {
+      throw new Error("native_tool_route_unavailable");
+    }
     const reqId = `req_${Date.now().toString(36)}`;
 
     if (sequence.length === 0) {
@@ -505,6 +514,9 @@ export function createRouter({
       // Base log entry
       const logEntry = {
         id: reqId,
+        ...(typeof clientId === "string" && /^[a-zA-Z0-9_.:-]{1,128}$/.test(clientId)
+          ? { clientRequestId: clientId }
+          : {}),
         ts: new Date().toISOString(),
         nodeId: node.id,
         tier: node.tier,
