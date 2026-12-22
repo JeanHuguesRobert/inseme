@@ -334,3 +334,224 @@ export function projectDocumentaryReferences(entries, { observerRef, view = "pub
   }
   return result.sort((a, b) => a.representation_ref.localeCompare(b.representation_ref));
 }
+
+/**
+ * Reference-only documentary import. Separate batches by disclosure scope.
+ * The operator must verify source custody, identity resolution and the
+ * explicit disclosure decision before invoking this administrative planner.
+ * Mixed declared visibility is rejected; actual source custody is checked by the operator.
+ */
+export function planSituatedDocumentaryImport(seed, options) {
+  const { observerRef, observerId, observerSlug, actorRef, recordedAt } = options;
+  requireThat(seed?.schema === "subject-directory.references/v1", "reference seed required");
+  requireThat(["open", "restricted"].includes(seed.visibility), "explicit visibility required");
+  requireThat(
+    token.test(observerSlug) &&
+      observerSlug !== "restricted" &&
+      uuid.test(observerId) &&
+      typeof observerRef === "string" &&
+      observerRef &&
+      actorRef &&
+      Number.isFinite(Date.parse(recordedAt)),
+    "verified observer options required"
+  );
+  const s = seed.subject;
+  requireThat(
+    s &&
+      token.test(s.namespace) &&
+      token.test(s.id) &&
+      documentaryKinds.has(s.subject_kind) &&
+      typeof s.name === "string" &&
+      s.name.trim() &&
+      s.name.length <= 200,
+    "invalid documentary identity"
+  );
+  const slug = `${observerSlug}-${s.namespace}-${s.id}`;
+  requireThat(slug.length <= 79, "documentary slug too long");
+  const subject_ref = `subject:${s.namespace}:${s.id}`;
+  const representation_ref = `twin:${observerSlug}:documentary:${s.namespace}:${s.id}`;
+  requireThat(
+    Array.isArray(seed.references) && seed.references.length > 0 && seed.references.length <= 100,
+    "documentary references required"
+  );
+  const refs = new Map();
+  for (const r of seed.references) {
+    requireThat(
+      ["identity", "own_interaction"].includes(r.kind) &&
+        r.visibility === seed.visibility &&
+        typeof r.source_ref === "string" &&
+        r.source_ref.length <= 2048 &&
+        pinned.test(r.source_ref),
+      "reference scope or provenance mismatch"
+    );
+    const ref = { kind: r.kind, source_ref: r.source_ref, visibility: r.visibility };
+    refs.set(JSON.stringify([ref.kind, ref.source_ref]), ref);
+  }
+  const references = [...refs.values()].sort((a, b) =>
+    JSON.stringify(a).localeCompare(JSON.stringify(b))
+  );
+  const identityEvidence = references.some((r) => r.kind === "identity");
+  const openIdentity = seed.open_identity === true;
+  requireThat(
+    !openIdentity || (seed.visibility === "open" && identityEvidence),
+    "open identity evidence required"
+  );
+  const identity = {
+    canonical_slug: slug,
+    display_name: s.name,
+    subject_ref,
+    representation_ref,
+    subject_kind: s.subject_kind,
+    observer_ref: observerRef,
+  };
+  const dataset = {
+    identity,
+    visibility: seed.visibility,
+    open_identity: openIdentity,
+    references,
+  };
+  const datasetHash = hashPayload(dataset);
+  const scope =
+    seed.visibility === "restricted"
+      ? `restricted:${observerSlug}:references`
+      : `${observerSlug}:references`;
+  const key = `documentary-reference-import:${scope}:${datasetHash}`;
+  const record = createFractalogActRecord({
+    record_id: `flr:${key}`,
+    act_id: `act:${key}`,
+    act_kind: "subject.documentary-reference.import",
+    act_phase: "committed",
+    owner_instance_ref: observerRef,
+    owner_instance_id: observerId,
+    time: { recorded_at: recordedAt },
+    authority: {
+      basis: "explicit principal request",
+      execution_path: "authenticated Supabase administrative connector",
+      cop_mandate_verified: false,
+    },
+    trace: { dataset_hash: datasetHash, references },
+    effect: {
+      projection: "public.instances+documentary_references",
+      identity,
+      visibility: seed.visibility,
+      open_identity: openIdentity,
+    },
+    visibility: seed.visibility,
+    idempotency_key: key,
+  });
+  const event = fractalogRecordToCopEnvelope(record, {
+    topic_id: `subject-directory:${scope}`,
+    actor_ref: actorRef,
+    subject_ref: observerRef,
+  });
+  return {
+    identity,
+    references,
+    identityEvidence,
+    openIdentity,
+    visibility: seed.visibility,
+    observerId,
+    datasetHash,
+    event,
+  };
+}
+
+/** One atomic, replayable reference import; never recopy source text. */
+export function renderSituatedDocumentaryImportSql(plan) {
+  const {
+    identity,
+    references,
+    identityEvidence,
+    openIdentity,
+    visibility,
+    observerId,
+    datasetHash,
+    event,
+  } = plan;
+  const literal = (x) => "'" + String(x).replaceAll("'", "''") + "'";
+  const json = (x) => literal(JSON.stringify(x)) + "::jsonb";
+  return `DO $situated$
+DECLARE
+  input jsonb := ${json(identity)};
+  refs jsonb := ${json(references)};
+  owner_id uuid;
+  instance public.instances;
+  e public.cop_event_log;
+  r jsonb;
+  receipt_meta jsonb := ${json(event.meta)};
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended(input->>'representation_ref',0));
+  SELECT i.principal_id INTO owner_id FROM public.instances i JOIN public.users u ON u.id=i.principal_id
+   WHERE i.id=${literal(observerId)}::uuid AND i.subject_root_ref=input->>'observer_ref'
+     AND i.status='autonomous';
+  IF owner_id IS NULL THEN RAISE EXCEPTION 'observer account binding missing'; END IF;
+  SELECT * INTO instance FROM public.instances WHERE canonical_slug=input->>'canonical_slug';
+  IF NOT FOUND THEN
+    IF EXISTS(SELECT 1 FROM public.instances WHERE subject_root_ref=input->>'representation_ref'
+        OR (subject_ref=input->>'subject_ref' AND metadata->>'observer_ref'=input->>'observer_ref'))
+    THEN RAISE EXCEPTION 'documentary identity conflict requires reconciliation'; END IF;
+    IF NOT ${identityEvidence ? "true" : "false"} OR
+      (${literal(visibility)}='open' AND NOT ${openIdentity ? "true" : "false"})
+    THEN RAISE EXCEPTION 'identity creation requires explicit evidence'; END IF;
+    INSERT INTO public.instances(host_instance_id,canonical_slug,display_name,bot_name,
+      subject_ref,subject_root_ref,status,deployment_kind,subject_kind,is_claimable,metadata,
+      documentary_visibility,documentary_owner_id)
+    VALUES(${literal(observerId)}::uuid,input->>'canonical_slug',input->>'display_name',input->>'display_name',
+      input->>'subject_ref',input->>'representation_ref','provisional','personal',input->>'subject_kind',
+      false,jsonb_build_object('documentary_only',true,'observer_ref',input->>'observer_ref'),
+      ${literal(visibility)},owner_id) RETURNING * INTO instance;
+  ELSE
+    IF instance.subject_ref IS DISTINCT FROM input->>'subject_ref'
+      OR instance.subject_root_ref IS DISTINCT FROM input->>'representation_ref'
+      OR instance.display_name IS DISTINCT FROM input->>'display_name'
+      OR instance.subject_kind IS DISTINCT FROM input->>'subject_kind'
+      OR instance.metadata->>'observer_ref' IS DISTINCT FROM input->>'observer_ref'
+      OR instance.metadata->>'documentary_only' IS DISTINCT FROM 'true'
+      OR instance.principal_id IS NOT NULL OR instance.is_claimable OR instance.status<>'provisional'
+      OR (instance.documentary_owner_id IS NOT NULL AND instance.documentary_owner_id<>owner_id)
+      OR (instance.documentary_owner_id IS NULL AND instance.host_instance_id IS DISTINCT FROM ${literal(observerId)}::uuid)
+    THEN RAISE EXCEPTION 'existing documentary identity requires reconciliation'; END IF;
+    IF instance.documentary_visibility='restricted' AND ${literal(visibility)}='open' THEN
+      IF NOT ${openIdentity ? "true" : "false"} THEN RAISE EXCEPTION 'explicit open identity evidence required'; END IF;
+      UPDATE public.instances SET documentary_visibility='open' WHERE id=instance.id;
+    END IF;
+    IF instance.documentary_owner_id IS NULL THEN
+      UPDATE public.instances SET documentary_owner_id=owner_id WHERE id=instance.id;
+    END IF;
+  END IF;
+  FOR r IN SELECT value FROM jsonb_array_elements(refs) LOOP
+    INSERT INTO public.documentary_references(instance_id,kind,source_ref,visibility)
+     VALUES(instance.id,r->>'kind',r->>'source_ref',r->>'visibility') ON CONFLICT DO NOTHING;
+    IF NOT EXISTS(SELECT 1 FROM public.documentary_references d WHERE d.instance_id=instance.id
+       AND d.kind=r->>'kind' AND d.source_ref=r->>'source_ref' AND d.visibility=r->>'visibility')
+    THEN RAISE EXCEPTION 'reference visibility conflict requires reconciliation'; END IF;
+  END LOOP;
+  IF ${literal(visibility)}='restricted' THEN
+    receipt_meta := receipt_meta || jsonb_build_object('documentary_owner_id',owner_id::text);
+  END IF;
+  SELECT * INTO e FROM public.cop_event_log WHERE idempotency_key=${literal(event.idempotency_key)};
+  IF NOT FOUND THEN
+    SELECT * INTO e FROM public.cop_event_append(
+      p_topic_id=>${literal(event.topic.id)},p_event_type=>${literal(event.event_type)},
+      p_actor_id=>${literal(event.actor_ref)},p_epistemic_status=>${literal(event.epistemic_status)},
+      p_origin_ref=>${literal(event.origin_ref)},p_payload=>${json(event.payload)},
+      p_meta=>receipt_meta,p_idempotency_key=>${literal(event.idempotency_key)},
+      p_payload_hash=>${literal(event.payload_hash)},p_visibility=>${literal(visibility)},
+      p_event_id=>${literal(event.event_id)}::uuid);
+  END IF;
+  IF e.payload #>> '{trace,dataset_hash}' IS DISTINCT FROM ${literal(datasetHash)}
+    OR e.payload #> '{trace,references}' IS DISTINCT FROM refs
+    OR e.payload #> '{effect,identity}' IS DISTINCT FROM input
+    OR e.visibility IS DISTINCT FROM ${literal(visibility)}
+    OR e.topic_id IS DISTINCT FROM ${literal(event.topic.id)}
+    OR (${literal(visibility)}='restricted' AND e.meta->>'documentary_owner_id' IS DISTINCT FROM owner_id::text)
+  THEN RAISE EXCEPTION 'documentary receipt conflict'; END IF;
+END
+$situated$;
+SELECT jsonb_build_object('instance_id',(SELECT id FROM public.instances WHERE canonical_slug=${literal(identity.canonical_slug)}),
+  'receipt_id',(SELECT event_id FROM public.cop_event_log WHERE idempotency_key=${literal(event.idempotency_key)}),
+  'receipt_count',(SELECT count(*) FROM public.cop_event_log WHERE idempotency_key=${literal(event.idempotency_key)}),
+  'identity_visibility',(SELECT documentary_visibility FROM public.instances WHERE canonical_slug=${literal(identity.canonical_slug)}),
+  'references_count',(SELECT count(*) FROM public.documentary_references d JOIN public.instances i ON i.id=d.instance_id
+    WHERE i.canonical_slug=${literal(identity.canonical_slug)})) AS verification;`;
+}

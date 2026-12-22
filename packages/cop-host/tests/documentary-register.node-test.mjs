@@ -101,3 +101,30 @@ test("rejects visible identity and visibility conflicts; private conflict cannot
   assert.throws(()=>projectDocumentaryReferences([publicIdentity,{...publicIdentity,display_name:"Another"}],ownerView),/label conflict/);
   assert.throws(()=>projectDocumentaryReferences([{...publicIdentity,visibility:undefined}],publicView),/visibility required/);
 });
+
+test("reference import binds one identity, separates receipt partitions and rejects mixed sources",async()=>{
+ const {planSituatedDocumentaryImport,renderSituatedDocumentaryImportSql}=await import("../src/entities/documentary-register.js");
+ const subject={namespace:"fixture",id:"one",name:"Synthetic subject",subject_kind:"living_person"};
+ const seed={schema:"subject-directory.references/v1",subject,visibility:"restricted",references:[
+  {kind:"identity",source_ref:uri,visibility:"restricted"},
+  {kind:"own_interaction",source_ref:uri+"#exchange",visibility:"restricted"}]};
+ const a=planSituatedDocumentaryImport(seed,opts);
+ const b=planSituatedDocumentaryImport({...seed,visibility:"open",open_identity:true,references:[
+  {kind:"identity",source_ref:uri+"#open",visibility:"open"}]},opts);
+ assert.equal(a.identity.representation_ref,b.identity.representation_ref);
+ assert.equal(a.identity.subject_ref,b.identity.subject_ref);
+ assert.equal(a.event.visibility,"restricted");
+ assert.match(a.event.topic.id,/^subject-directory:restricted:/);
+ assert.doesNotMatch(b.event.topic.id,/^subject-directory:restricted:/);
+ assert.ok(validateCopEventEnvelope(a.event).ok);
+ assert.ok(validateFractalogActRecord(a.event.payload).ok);
+ assert.equal(a.event.idempotency_key,planSituatedDocumentaryImport({...seed,references:[...seed.references].reverse()},opts).event.idempotency_key);
+ assert.doesNotMatch(JSON.stringify(b),/#exchange/);
+ assert.throws(()=>planSituatedDocumentaryImport({...seed,visibility:"open"},opts),/scope or provenance/);
+ assert.throws(()=>planSituatedDocumentaryImport({...seed,open_identity:true},opts),/open identity evidence/);
+ assert.throws(()=>planSituatedDocumentaryImport({...seed,references:[{...seed.references[0],source_ref:"https://example.com"}]},opts),/provenance/);
+ const sql=renderSituatedDocumentaryImportSql(a);
+ assert.match(sql,/documentary_owner_id/);assert.match(sql,/reference visibility conflict/);
+ assert.match(sql,/public\.cop_event_append/);assert.match(sql,/explicit open identity evidence required/);
+ assert.doesNotMatch(sql,/INSERT INTO public\.users/);
+});

@@ -7,6 +7,7 @@ import {
   resolveInstanceId,
   setCurrentInstance,
   initializeInstanceCore,
+  loadConfigTable,
 } from "../src/config/instanceConfig.core.js";
 
 // Helper to set up mock cache state for testing without real Supabase connection
@@ -266,7 +267,6 @@ test("7. getAllConfigKeys gathers inheritable keys across host chain", () => {
   assert.ok(keys.includes("parent_key"));
 });
 
-
 test("8. JHN Principal and delegate subjects are instance-local", () => {
   const rootId = "00000000-0000-0000-0000-000000000001";
   const childId = "22222222-2222-2222-2222-222222222222";
@@ -305,4 +305,43 @@ test("8. JHN Principal and delegate subjects are instance-local", () => {
   });
   assert.equal(getConfig("nasa_principal_subject", undefined, "child"), "child-subject");
   assert.equal(getConfig("nasa_principal_subject", undefined, "jhn"), "root-subject");
+});
+
+test("9. Privileged config cache excludes documentary identities and their aliases/config", async () => {
+  const rootId = "00000000-0000-0000-0000-000000000001";
+  const docId = "22222222-2222-2222-2222-222222222222";
+  setupMockConfigState({});
+  const cache = globalThis.__INSTANCE_DATA_CACHE_V1__;
+  const rows = {
+    instances: [
+      { id: rootId, canonical_slug: "jhn" },
+      { id: docId, canonical_slug: "private-fixture", metadata: { documentary_only: true } },
+    ],
+    instance_aliases: [{ alias: "fixture-alias", instance_id: docId }],
+    instance_config: [
+      { key: "ROOT_KEY", instance_id: rootId, value: "yes" },
+      { key: "DOC_KEY", instance_id: docId, value: "hidden" },
+    ],
+  };
+  cache.supabase = {
+    from(table) {
+      return {
+        select() {
+          return table === "instance_config"
+            ? {
+                order() {
+                  return { range: async () => ({ data: rows[table] }) };
+                },
+              }
+            : Promise.resolve({ data: rows[table] });
+        },
+      };
+    },
+  };
+  await loadConfigTable(true);
+  assert.equal(getConfig("ROOT_KEY", undefined, rootId), "yes");
+  assert.equal(resolveInstanceId("private-fixture"), "private-fixture");
+  assert.equal(resolveInstanceId("fixture-alias"), "fixture-alias");
+  assert.equal(getConfig("DOC_KEY", undefined, docId), undefined);
+  assert.ok(!JSON.stringify(cache.instancesMeta).includes("private-fixture"));
 });

@@ -120,8 +120,13 @@ async function fetchAllRows(supabaseClient) {
   const aliasesMap = Object.create(null);
   const instancesMeta = Object.create(null);
 
+  // Documentary maps are not operational twins. Do not retain their
+  // identities, aliases or config in a service-role runtime cache.
+  const documentaryIds = new Set(
+    instances.filter((i) => i?.metadata?.documentary_only === true).map((i) => i.id)
+  );
   for (const inst of instances) {
-    if (inst?.id) {
+    if (inst?.id && !documentaryIds.has(inst.id)) {
       instancesMeta[inst.id] = inst;
       if (inst.canonical_slug) {
         aliasesMap[String(inst.canonical_slug).trim().toLowerCase()] = inst.id;
@@ -130,13 +135,13 @@ async function fetchAllRows(supabaseClient) {
   }
 
   for (const a of aliases) {
-    if (a?.alias && a?.instance_id) {
+    if (a?.alias && a?.instance_id && !documentaryIds.has(a.instance_id)) {
       aliasesMap[String(a.alias).trim().toLowerCase()] = a.instance_id;
     }
   }
 
   for (const row of all) {
-    if (row?.key) {
+    if (row?.key && !documentaryIds.has(row.instance_id)) {
       const k = String(row.key).trim().toLowerCase();
       const instId = row.instance_id || rootInstanceId;
       if (!instancesConfig[instId]) {
