@@ -128,3 +128,34 @@ test("reference import binds one identity, separates receipt partitions and reje
  assert.match(sql,/public\.cop_event_append/);assert.match(sql,/explicit open identity evidence required/);
  assert.doesNotMatch(sql,/INSERT INTO public\.users/);
 });
+
+test("retained own interactions reconcile immutable revisions without exposing text or creating identities",async()=>{
+ const {planRetainedOwnInteraction,renderSituatedDocumentaryImportSql}=await import("../src/entities/documentary-register.js");
+ const source="https://github.com/example/corpus/blob/"+"b".repeat(40)+"/interaction_packets/packets/2026/fixture.yaml";
+ const previous=source.replace("b".repeat(40),"a".repeat(40));
+ const instance={documentary_only:true,principal_bound:false,is_claimable:false,status:"provisional",
+  observer_ref:"twin:test",subject_ref:"subject:fixture:one",subject_root_ref:"twin:test:documentary:fixture:one",
+  canonical_slug:"test-fixture-one",display_name:"Fixture",subject_kind:"living_person",
+  documentary_visibility:"open",documentary_references:[]};
+ const packet={type:"interaction_packet",id:"fixture",status:"sent",direction:"outbound",visibility:"public",
+  source_register:"public",subject_ref:instance.subject_ref,representation_ref:instance.subject_root_ref,
+  interaction:{publication_actor:"principal:test",contribution_url:"https://example.invalid/fixture",observation_status:"verified"},
+  public_text_projection:{text_snapshot:"OWN_TEXT_NOT_FOR_PROJECTION",archive_visibility:"public",authorization:"explicit fixture consent"}};
+ const readPacket=async()=>({verified:true,repositoryVisibility:"public",packet});
+ const o={...opts,principalRef:"principal:test"};
+ const run=(i=instance,reader=readPacket)=>planRetainedOwnInteraction({instance:i,source,readPacket:reader},o);
+ const ready=await run();
+ assert.equal(ready.status,"ready");assert.equal(ready.plan.identityEvidence,false);
+ assert.equal(ready.plan.openIdentity,false);
+ assert.doesNotMatch(JSON.stringify(ready),/OWN_TEXT_NOT_FOR_PROJECTION/);
+ assert.match(renderSituatedDocumentaryImportSql(ready.plan),/interaction source revision requires reconciliation/);
+ const attached={...instance,documentary_references:[{kind:"own_interaction",source_ref:previous,visibility:"open"}]};
+ assert.equal((await run(attached)).status,"already_referenced");
+ await assert.rejects(run(attached,async loc=>({verified:true,repositoryVisibility:"public",packet:loc.revision==="a".repeat(40)?{...packet,public_text_projection:{text_snapshot:"old changed"}}:packet})),/revision conflict/);
+ await assert.rejects(run({...instance,documentary_visibility:"restricted"}),/separate decision/);
+ await assert.rejects(run(instance,async()=>({verified:true,repositoryVisibility:"private",packet})),/custody mismatch/);
+ await assert.rejects(run(instance,async()=>({verified:true,repositoryVisibility:"public",packet:{...packet,status:"superseded"}})),/not resolved/);
+ await assert.rejects(run({...instance,subject_ref:"subject:fixture:other"}),/identity mismatch/);
+ await assert.rejects(run(instance,async()=>({verified:true,repositoryVisibility:"public",packet:{...packet,public_text_projection:{text_snapshot:"draft"}}})),/retention evidence/);
+ await assert.rejects(run({...instance,documentary_references:[{kind:"own_interaction",source_ref:previous.replace("example/corpus","example/private"),visibility:"restricted"}]}),/cross-custody transfer/);
+});

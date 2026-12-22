@@ -520,6 +520,13 @@ BEGIN
     END IF;
   END IF;
   FOR r IN SELECT value FROM jsonb_array_elements(refs) LOOP
+    IF r->>'kind'='own_interaction' AND EXISTS(
+      SELECT 1 FROM public.documentary_references d
+      WHERE d.instance_id=instance.id AND d.kind='own_interaction'
+      AND regexp_replace(d.source_ref,'/blob/[0-9a-f]{40}/','/blob/@/')
+        = regexp_replace(r->>'source_ref','/blob/[0-9a-f]{40}/','/blob/@/')
+      AND d.source_ref<>r->>'source_ref')
+    THEN RAISE EXCEPTION 'interaction source revision requires reconciliation'; END IF;
     INSERT INTO public.documentary_references(instance_id,kind,source_ref,visibility)
      VALUES(instance.id,r->>'kind',r->>'source_ref',r->>'visibility') ON CONFLICT DO NOTHING;
     IF NOT EXISTS(SELECT 1 FROM public.documentary_references d WHERE d.instance_id=instance.id
@@ -554,4 +561,140 @@ SELECT jsonb_build_object('instance_id',(SELECT id FROM public.instances WHERE c
   'identity_visibility',(SELECT documentary_visibility FROM public.instances WHERE canonical_slug=${literal(identity.canonical_slug)}),
   'references_count',(SELECT count(*) FROM public.documentary_references d JOIN public.instances i ON i.id=d.instance_id
     WHERE i.canonical_slug=${literal(identity.canonical_slug)})) AS verification;`;
+}
+
+/** Reconcile an explicitly retained, already resolved own contribution.
+ * Source readers are injected by the operator and must verify Git revision
+ * and repository custody. The output contains references, never prose.
+ * No creation, promotion, identity inference or automatic disclosure.
+ */
+export async function planRetainedOwnInteraction({ instance, source, readPacket }, options) {
+  requireThat(typeof readPacket === "function", "verified packet reader required");
+  requireThat(
+    instance?.documentary_only === true &&
+      !instance.principal_bound &&
+      instance.is_claimable === false &&
+      instance.status === "provisional" &&
+      instance.observer_ref === options.observerRef,
+    "existing situated identity required"
+  );
+  const parts = /^subject:([a-z0-9][a-z0-9-]*):([a-z0-9][a-z0-9-]*)$/.exec(
+    instance.subject_ref || ""
+  );
+  requireThat(
+    parts &&
+      instance.subject_root_ref ===
+        `twin:${options.observerSlug}:documentary:${parts[1]}:${parts[2]}` &&
+      instance.canonical_slug === `${options.observerSlug}-${parts[1]}-${parts[2]}`,
+    "resolved identity mismatch"
+  );
+  const locator =
+    /^https:\/\/github\.com\/([a-zA-Z0-9_-]+\/[a-zA-Z0-9_.-]+)\/blob\/([0-9a-f]{40})\/(interaction_packets\/packets\/\d{4}\/[a-zA-Z0-9_.-]+\.yaml)$/;
+  const parse = (ref) => {
+    const m = locator.exec(ref || "");
+    requireThat(m, "pinned interaction packet required");
+    return { repository: m[1], revision: m[2], path: m[3], stable: m[1] + "/" + m[3] };
+  };
+  const loc = parse(source);
+  const current = await readPacket(loc);
+  const packet = current?.packet;
+  requireThat(
+    current?.verified === true && ["public", "private"].includes(current.repositoryVisibility),
+    "source custody not verified"
+  );
+  const visibility =
+    packet?.visibility === "public"
+      ? "open"
+      : packet?.visibility === "restricted"
+        ? "restricted"
+        : null;
+  requireThat(
+    visibility &&
+      packet.source_register === current.repositoryVisibility &&
+      (visibility === "open") === (current.repositoryVisibility === "public"),
+    "packet custody mismatch"
+  );
+  requireThat(
+    packet.type === "interaction_packet" &&
+      packet.status === "sent" &&
+      !packet.superseded_by &&
+      packet.direction === "outbound" &&
+      packet.interaction?.publication_actor === options.principalRef &&
+      packet.subject_ref === instance.subject_ref &&
+      packet.representation_ref === instance.subject_root_ref &&
+      typeof packet.id === "string" &&
+      packet.id.length > 0,
+    "retained own interaction not resolved"
+  );
+  const textOf = (p) =>
+    p?.public_text_projection?.text_snapshot ?? p?.interaction?.own_text_snapshot;
+  const snapshot = (p) => {
+    const i = p?.interaction;
+    const text = textOf(p);
+    requireThat(
+      typeof i?.contribution_url === "string" &&
+        /^https:\/\//.test(i.contribution_url) &&
+        typeof text === "string" &&
+        text.length > 0,
+      "own published contribution evidence required"
+    );
+    return { id: p.id, actor: i.publication_actor, url: i.contribution_url, text };
+  };
+  requireThat(
+    visibility === "open"
+      ? packet.interaction?.observation_status === "verified" &&
+          packet.public_text_projection?.archive_visibility === "public" &&
+          typeof packet.public_text_projection?.authorization === "string" &&
+          packet.public_text_projection.authorization.trim()
+      : typeof packet.interaction?.retention_authority === "string" &&
+          packet.interaction.retention_authority.trim(),
+    "explicit retention evidence required"
+  );
+  const actual = snapshot(packet);
+  requireThat(
+    visibility !== "open" || instance.documentary_visibility === "open",
+    "identity disclosure is a separate decision"
+  );
+  requireThat(Array.isArray(instance.documentary_references), "targeted reference lookup required");
+  const candidates = instance.documentary_references.filter((r) => r.kind === "own_interaction");
+  // Check only same repository/path revisions. Cross-custody transfer and
+  // changes to the observed contribution require a separate reconciliation.
+  requireThat(
+    !candidates.some((r) => {
+      const prior = parse(r.source_ref);
+      return prior.path === loc.path && prior.repository !== loc.repository;
+    }),
+    "cross-custody transfer requires explicit reconciliation"
+  );
+  const same = candidates.filter((r) => parse(r.source_ref).stable === loc.stable);
+  requireThat(same.length <= 1, "duplicate source reference requires reconciliation");
+  if (same.length === 1) {
+    const r = same[0];
+    requireThat(r.visibility === visibility, "reference disclosure conflict");
+    if (r.source_ref !== source) {
+      const old = await readPacket(parse(r.source_ref));
+      requireThat(
+        old?.verified === true &&
+          old.repositoryVisibility === current.repositoryVisibility &&
+          hashPayload(snapshot(old.packet)) === hashPayload(actual),
+        "observed contribution revision conflict"
+      );
+    }
+    return { status: "already_referenced", source_ref: r.source_ref, visibility };
+  }
+  const plan = planSituatedDocumentaryImport(
+    {
+      schema: "subject-directory.references/v1",
+      visibility,
+      subject: {
+        namespace: parts[1],
+        id: parts[2],
+        name: instance.display_name,
+        subject_kind: instance.subject_kind,
+      },
+      references: [{ kind: "own_interaction", source_ref: source, visibility }],
+    },
+    options
+  );
+  return { status: "ready", visibility, plan };
 }
