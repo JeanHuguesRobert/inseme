@@ -5,7 +5,7 @@ set -euo pipefail
 umask 077
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 migrations="${1:-$repo/apps/platform/supabase/migrations}"
-candidate="${2:-$repo/scripts/class1-documentary-migration-candidate.sql}"
+candidate="${2:-$repo/apps/platform/supabase/migrations/20261222225438_class1_documentary_account_reference.sql}"
 : "${PG_BIN:?Point PG_BIN to an installed or extracted PostgreSQL bin directory}"
 work="$(mktemp -d /tmp/class1-qualification.XXXXXX)"
 started=0

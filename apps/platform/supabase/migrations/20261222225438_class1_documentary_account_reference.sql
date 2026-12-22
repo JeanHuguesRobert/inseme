@@ -1,4 +1,4 @@
--- Cogentia #323: candidate migration, not applied.
+-- Cogentia #323: additive class-1 documentary reservation and account binding.
 -- Preserve the existing class-1 allocation namespace and historical record_id.
 -- Subject and verified account bindings are independent; only an already
 -- authorized administrative caller may reserve a Subject or bind it to a
