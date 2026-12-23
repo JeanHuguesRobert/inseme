@@ -65,5 +65,11 @@ export { default as CommentForm } from "./components/CommentForm";
 export { default as ReactionPicker } from "./components/ReactionPicker";
 
 // Logging infrastructure
-export * from "./lib/logging/node-logger.js";
-export * from "./lib/logging/edge-logger.js";
+export { nodeLogger, logFunctionExecution, withLogging } from "./lib/logging/node-logger.js";
+export {
+  edgeLogger,
+  setConfigAdapter,
+  logRequest,
+  logResponse,
+  logError,
+} from "./lib/logging/edge-logger.js";

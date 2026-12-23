@@ -10,7 +10,6 @@ import {
   TASK_COMMANDS,
   isValidStatus,
   isValidPriority,
-  parseTaskCommand as kudocracyParseTaskCommand,
   normalizeStatusArg,
 } from "./taskMetadata.js";
 
@@ -95,15 +94,6 @@ export function isTaskBlocked(post) {
  */
 export function getStatusHistory(post) {
   return getMetadata(post, "status_history", []);
-}
-
-/**
- * Parse task command from comment content
- * Returns { type, args } or null if not a command
- * Proxy to kudocracy implementation
- */
-export function parseTaskCommand(content) {
-  return kudocracyParseTaskCommand(content);
 }
 
 /**

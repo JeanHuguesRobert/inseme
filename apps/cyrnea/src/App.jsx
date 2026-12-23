@@ -1,19 +1,20 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import * as registry from "./generated/brique-registry.js";
 import { Routes, Route, useLocation, useParams } from "react-router-dom";
-import {
-  BarmanDashboard,
-  ClientMiniApp,
-  VocalConversation,
-  RadioView,
-  getRoomIdFromURL,
-} from "@inseme/brique-cyrnea";
-import { BlogHome, BlogPost, BlogEditor, GazettePage } from "@inseme/brique-blog";
+import { getRoomIdFromURL } from "@inseme/brique-cyrnea";
 import LegalPage from "./pages/LegalPage";
 import { useCurrentUser, isDeleted } from "@inseme/cop-host";
 import { InsemeProvider } from "@inseme/room";
 import { getSupabase } from "@inseme/cop-host/client/supabase.js";
 import { useLogger } from "@inseme/cop-host/lib/axiom.js";
+
+const BarmanDashboard = lazy(registry.BRIQUE_COMPONENTS["cyrnea:/bar"]);
+const ClientMiniApp = lazy(registry.BRIQUE_COMPONENTS["cyrnea:/app"]);
+const VocalConversation = lazy(registry.BRIQUE_COMPONENTS["cyrnea:/vocal"]);
+const RadioView = lazy(registry.BRIQUE_COMPONENTS["cyrnea:/radio"]);
+const BlogHome = lazy(registry.BRIQUE_COMPONENTS["blog:/blog"]);
+const BlogPost = lazy(registry.BRIQUE_COMPONENTS["blog:/blog/:slug"]);
+const BlogEditor = lazy(registry.BRIQUE_COMPONENTS["blog:/blog/new"]);
 
 function App() {
   const { currentUser: user } = useCurrentUser();
@@ -47,21 +48,23 @@ function App() {
         showLifecycleOverlay: false,
       }}
     >
-      <Routes>
-        <Route path="/bar/:roomId" element={<BarmanDashboard roomId={roomId} />} />
-        <Route path="/vocal/:roomId" element={<VocalConversation />} />
-        <Route path="/radio/:roomId" element={<RadioView />} />
-        <Route path="/blog" element={<BlogHome />} />
-        <Route path="/blog/new" element={<BlogEditor />} />
-        <Route path="/blog/:slug" element={<BlogPost />} />
-        <Route path="/blog/:slug/edit" element={<BlogEditor />} />
-        <Route path="/gazette" element={<GazetteView />} />
-        <Route path="/gazette/:name" element={<GazetteView />} />
-        <Route path="/legal/terms" element={<LegalPage type="terms" />} />
-        <Route path="/legal/privacy" element={<LegalPage type="privacy" />} />
-        <Route path="/app/:roomId" element={<ClientMiniApp roomId={roomId} />} />
-        <Route path="*" element={<ClientMiniApp roomId={roomId} />} />
-      </Routes>
+      <Suspense fallback={<div>Chargement...</div>}>
+        <Routes>
+          <Route path="/bar/:roomId" element={<BarmanDashboard roomId={roomId} />} />
+          <Route path="/vocal/:roomId" element={<VocalConversation />} />
+          <Route path="/radio/:roomId" element={<RadioView />} />
+          <Route path="/blog" element={<BlogHome />} />
+          <Route path="/blog/new" element={<BlogEditor />} />
+          <Route path="/blog/:slug" element={<BlogPost />} />
+          <Route path="/blog/:slug/edit" element={<BlogEditor />} />
+          <Route path="/gazette" element={<GazetteView />} />
+          <Route path="/gazette/:name" element={<GazetteView />} />
+          <Route path="/legal/terms" element={<LegalPage type="terms" />} />
+          <Route path="/legal/privacy" element={<LegalPage type="privacy" />} />
+          <Route path="/app/:roomId" element={<ClientMiniApp roomId={roomId} />} />
+          <Route path="*" element={<ClientMiniApp roomId={roomId} />} />
+        </Routes>
+      </Suspense>
     </InsemeProvider>
   );
 }

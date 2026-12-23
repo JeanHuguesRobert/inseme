@@ -12,12 +12,6 @@ export { initializeTheBar, initializeTheUser } from "./src/singletons/index.js";
 export { useTheBar } from "./src/hooks/useTheBar.js";
 export { useTheUser } from "./src/hooks/useTheUser.js";
 
-// Export des composants principaux
-export { default as ClientMiniApp } from "./src/pages/ClientMiniApp";
-export { default as BarmanDashboard } from "./src/pages/BarmanDashboard";
-export { default as VocalConversation } from "./src/pages/VocalConversation";
-export { default as RadioView } from "./src/pages/RadioView";
-
 // Export des écrans
 export { default as LegendsScreen } from "./src/screens/LegendsScreen";
 export { default as CityScreen } from "./src/screens/CityScreen";
