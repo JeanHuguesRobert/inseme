@@ -99,7 +99,7 @@ This project is licensed under the **MIT License**.
 **Author: Jean Hugues Noël Robert**
 
 - Project supported by the **C.O.R.S.I.C.A.** association.
-- [LePP.fr](https://lepp.fr) community.
+- Corte civic initiative: [U Pertitellu — documentary site](https://pertitellu.baronsmariani.org/).
 
 ---
 

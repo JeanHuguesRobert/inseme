@@ -105,7 +105,7 @@ Ce projet est sous licence **MIT**.
 **Auteur : Jean Hugues Noël Robert**
 
 - Projet porté par l'association **C.O.R.S.I.C.A.**
-- U Pertitellu (Corte) : `pertitellu.baronsmariani.org` (nouvelle URL canonique prévue, **non encore mise en ligne** ; historique : `lepp.fr`, abandonné).
+- [U Pertitellu (Corte)](https://pertitellu.baronsmariani.org/) : site documentaire public rétabli le 23 décembre 2026 sur Fracta2 (41 PDF municipaux et quatre travaux documentaires). Les fonctions participatives restent à restaurer ([migration #59](https://github.com/JeanHuguesRobert/inseme/issues/59)). L’ancien domaine `lepp.fr` est abandonné.
 
 ---
 

@@ -2,7 +2,7 @@
 title: Inseme
 author: unknown
 date: '2026-06-22'
-last_modified_at: '2026-12-10'
+last_modified_at: '2026-12-23'
 document_role: source
 document_kind: documentation
 visibility: public
@@ -52,6 +52,8 @@ remain politically neutral: it provides infrastructure for citizens, collectives
 rather than supporting a party, candidate, or electoral campaign.
 
 ## Start Here
+
+**U Pertitellu — Corte (23 December 2026):** the [public documentary site](https://pertitellu.baronsmariani.org/) is back online, hosted on Fracta2. It provides access to 41 historical municipal PDF documents and four documentary studies. Interactive civic capabilities are not yet restored; their migration from Survey to Inseme is tracked in [issue #59](https://github.com/JeanHuguesRobert/inseme/issues/59). This civic initiative is distinct from the neutral software infrastructure.
 
 **Public web entry points (13 November 2026):** [John / Agent JHN](https://jhn.baronsmariani.org/) presents a reachable public landing page; authenticated functions must be tested separately. The planned [Olé Olé presence service](docs/oleole-mvp-spec.md) is tracked by [issue #47](https://github.com/JeanHuguesRobert/inseme/issues/47): `oleole.acorsica.org` responds, but currently presents a page titled “John”, so the Olé Olé deployment is **not verified as such**.
 

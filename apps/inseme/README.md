@@ -111,7 +111,7 @@ Ce projet est sous licence **MIT**.
 **Auteur : Jean Hugues Noël Robert**
 
 - Projet porté par l'association **C.O.R.S.I.C.A.** (Président Fondateur : Jean Hugues Noël Robert).
-- Communauté [LePP.fr](https://lepp.fr).
+- Initiative civique cortenaise : [U Pertitellu — site documentaire](https://pertitellu.baronsmariani.org/).
 - Fait avec ❤️ à Corte, Corse.
 
 ---

@@ -11,6 +11,10 @@ The national Le Petit Parti host is separately reserved at `lepp.baronsmariani.o
 A previously verified shared contact route `contact@baronsmariani.org` is used
 by the local instance configuration.
 
+## Live documentary release — 23 December 2026
+
+The Principal activated the prepared documentary release on Fracta2. [Public HTTPS](https://pertitellu.baronsmariani.org/) and exact deployed HTML were verified; `/health` reports `static-preview` and `backend_ready:false`. The API remains unavailable (503) and compiled SPA assets remain private. See the [verification checkpoint](https://github.com/JeanHuguesRobert/inseme/issues/59#issuecomment-8011176672). The preparation instructions below document the 12 December baseline; statements about an uninstalled vhost apply to that historical baseline. The civic backend acceptance gates remain in force.
+
 ## Documentary slice — 12 December 2026
 
 The public release may consist of a single generated inert HTML page, without
