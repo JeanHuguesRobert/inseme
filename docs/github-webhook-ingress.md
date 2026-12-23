@@ -246,3 +246,18 @@ const feed = buildActivityFeed(store, { viewer_clearance: "restricted", limit: 5
 
 Items carry `activity_kind`: observation | work_proposal | human_decision | publication | security |
 governance | system.
+
+### Barons-Mariani push observation — 23 December 2026
+
+The existing owner-operated enrollment now also accepts exactly
+`JeanHuguesRobert/barons-Mariani`, push only. It retains the existing
+endpoint, secret lease and baseline hooks. The private allowlist must
+include this repository before the owner applies the enrollment.
+On the ONA side, the local convergence target declares the exact
+`refs/heads/main` binding for preview reconciliation. Its verified
+result forwards to resource fabrication and then Capable publication
+through the existing durable wake stream. A push is an observation,
+not a revision selector, publication grant or executable command.
+Keep periodic reconciliation until an actual signed push and its
+downstream settlement have been observed. The owner-operated secret
+lease remains outside the agent's delegated capabilities.

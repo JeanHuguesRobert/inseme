@@ -19,6 +19,7 @@ const source='JeanHuguesRobert/inseme';
 const targets=Object.freeze({
  'JeanHuguesRobert/cogentia':['push'],
  'JeanHuguesRobert/operium':['push','workflow_run'],
+ 'JeanHuguesRobert/barons-Mariani':['push'],
 });
 const fail=code=>Object.assign(new Error('enrollment refused'),{code});
 const exactEvents=(actual,expected)=>Array.isArray(actual)&&
