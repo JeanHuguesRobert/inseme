@@ -1,10 +1,9 @@
-import React, { useState, useEffect } from "react";
-import { 
-  PropositionList, 
-  CreateProposition, 
-  DelegationManager, 
-  GovernanceSettings, 
-  VotingDashboard 
+import React, { lazy, useState, useEffect } from "react";
+import {
+  CreateProposition,
+  DelegationManager,
+  GovernanceSettings,
+  VotingDashboard,
 } from "@inseme/brique-kudocracy";
 import AuthModal from "../components/common/AuthModal";
 import { Link } from "react-router-dom";
@@ -12,6 +11,10 @@ import { PRIMARY_COLOR, SECONDARY_COLOR } from "../constants.js";
 import SiteFooter from "../components/layout/SiteFooter";
 import { useCurrentUser } from "@inseme/cop-host";
 import { getSupabase } from "../lib/supabase.js";
+
+const PropositionList = lazy(
+  () => import("@inseme/brique-kudocracy/components/kudocracy/PropositionList")
+);
 
 export default function Kudocracy() {
   // const { supabase } = useSupabase();

@@ -2,10 +2,7 @@
 // Point d'entrée pour les consultations
 // Exporte les consultations disponibles et les utilitaires de catalogue
 
-import ConsultationQuasquara from "./ConsultationQuasquara";
-import { ConsultationDemocratieLocale } from "@inseme/brique-communes";
-// Catalogue et composants des consultations, sans dépendance vers leur écran d’accueil.
-export { ConsultationQuasquara, ConsultationDemocratieLocale };
+// Catalogue documentaire indépendant des composants de rendu.
 
 /**
  * Structure de fédération des consultations :
@@ -49,7 +46,6 @@ export const CONSULTATIONS = [
     slug: "quasquara-2024",
     title: "L'affaire de Quasquara",
     description: "Consultation sur la croix de Quasquara à Corte",
-    component: ConsultationQuasquara,
     scope: "local",
     federated: false,
     imported: false,
@@ -68,7 +64,6 @@ export const CONSULTATIONS = [
     slug: "democratie-locale-2024",
     title: "Baromètre de la démocratie locale",
     description: "Comment fonctionne la démocratie dans votre commune ?",
-    component: ConsultationDemocratieLocale,
     scope: "national",
     federated: true,
     imported: false, // Corte est le hub, donc hébergée

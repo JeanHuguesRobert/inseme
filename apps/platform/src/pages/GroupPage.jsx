@@ -1,5 +1,7 @@
 import { useCurrentUser } from "@inseme/cop-host";
-import { GroupDetail } from "@inseme/brique-group";
+import { lazy } from "react";
+
+const GroupDetail = lazy(() => import("@inseme/brique-group/pages/PageGroupDetail"));
 
 /**
  * Page détail d'un groupe

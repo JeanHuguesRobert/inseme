@@ -71,7 +71,10 @@ import { BriqueRoute } from "./components/common/BriqueRoute";
 
 // Consultation active (module séparé)
 import ConsultationsHome from "./pages/consultations/ConsultationsHome";
-import { ConsultationQuasquara, ConsultationDemocratieLocale } from "./pages/consultations";
+import ConsultationQuasquara from "./pages/consultations/ConsultationQuasquara";
+const ConsultationDemocratieLocale = lazy(
+  () => import("@inseme/brique-communes/pages/ConsultationDemocratieLocale")
+);
 
 import FractalFeedPage from "./pages/FractalFeedPage";
 import CafeSessionPage from "./pages/CafeSessionPage";
@@ -168,14 +171,28 @@ export function App() {
         <Route path="/consultations" element={<ConsultationsHome />} />
         <Route path="/consultation" element={<ConsultationQuasquara />} />
         <Route path="/consultation/quasquara" element={<ConsultationQuasquara />} />
-        <Route path="/consultation/democratie-locale" element={<ConsultationDemocratieLocale />} />
+        <Route
+          path="/consultation/democratie-locale"
+          element={
+            <LazyRoute>
+              <ConsultationDemocratieLocale />
+            </LazyRoute>
+          }
+        />
         <Route path="/transparence" element={<Transparence />} />
         <Route path="/transparence/engagement" element={<TransparenceLanding />} />
         <Route path="/transparence/communes" element={<TransparenceVitrine />} />
         <Route path="/engagement" element={<TransparenceLanding />} />
         <Route path="/methodologie" element={<Methodologie />} />
         <Route path="/audit" element={<Audit />} />
-        <Route path="/kudocracy" element={<Kudocracy />} />
+        <Route
+          path="/kudocracy"
+          element={
+            <LazyRoute>
+              <Kudocracy />
+            </LazyRoute>
+          }
+        />
         <Route path="/propositions/:id" element={<Proposition />} />
         <Route path="/proposition/:id" element={<Proposition />} />
         {/* John = primary conversational surface for personal Twin (JHN) */}
@@ -233,7 +250,9 @@ export function App() {
           path="/social"
           element={
             <FeatureRoute feature={FEATURES.SOCIAL}>
-              <Social />
+              <LazyRoute>
+                <Social />
+              </LazyRoute>
             </FeatureRoute>
           }
         />
@@ -304,7 +323,14 @@ export function App() {
         />
         <Route path="/subscriptions" element={<SubscriptionFeed />} />
         <Route path="/groups/new" element={<GroupCreate />} />
-        <Route path="/groups/:id" element={<GroupPage />} />
+        <Route
+          path="/groups/:id"
+          element={
+            <LazyRoute>
+              <GroupPage />
+            </LazyRoute>
+          }
+        />
         <Route path="/groups/:id/edit" element={<GroupEdit />} />
         <Route path="/posts/new" element={<PostCreate />} />
         <Route path="/posts/:id" element={<PostPage />} />

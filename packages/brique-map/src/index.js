@@ -5,7 +5,6 @@ export { default as GeoportalControls } from "./components/GeoportalControls";
 export { default as LocateControl } from "./components/LocateControl";
 export { default as AddressSearchControl } from "./components/AddressSearchControl";
 export { default as MapControls } from "./components/MapControls";
-export { default as MapPage } from "./pages/MapPage";
 
 export * from "./lib/locationParser.js";
 

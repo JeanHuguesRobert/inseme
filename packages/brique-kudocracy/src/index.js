@@ -20,7 +20,6 @@ export {
   PetitionLinks,
   PetitionUrlField,
 } from "./components/common/PetitionLink";
-export { default as PropositionList } from "./components/kudocracy/PropositionList";
 export { default as CreateProposition } from "./components/kudocracy/CreateProposition";
 export { default as DelegationManager } from "./components/kudocracy/DelegationManager";
 export { default as GovernanceSettings } from "./components/kudocracy/GovernanceSettings";

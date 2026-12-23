@@ -1,9 +1,8 @@
 // src/pages/Social.jsx
 
-import { useState, useEffect, useCallback } from "react";
+import { lazy, useState, useEffect, useCallback } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useCurrentUser } from "@inseme/cop-host";
-import { GroupList } from "@inseme/brique-group";
 import PostList from "../components/social/PostList";
 import { getSupabase } from "../lib/supabase.js";
 import { GROUP_TYPES, POST_TYPES } from "../../../../packages/cop-host/src/lib/socialMetadata.js";
@@ -11,6 +10,8 @@ import { canWrite } from "@inseme/cop-host";
 import SiteFooter from "../components/layout/SiteFooter";
 import { MOVEMENT_NAME } from "../constants.js";
 import { detectGazetteAssignments } from "../lib/gazetteAssignments.js";
+
+const GroupList = lazy(() => import("@inseme/brique-group/pages/PageGroupList"));
 
 /**
  * Page principale Social - Vue d'ensemble groupes + posts
