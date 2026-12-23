@@ -110,3 +110,7 @@ Ce projet est sous licence **MIT**.
 ---
 
 ### #PERTITELLU | CORTI CAPITALE
+
+## Parked capabilities
+
+The unused Chromatic CLI dependency was parked on 2026-12-23. Storybook sources and configuration were not removed. If visual cloud testing becomes necessary again, recover the historical dependency declaration at [853451a](https://github.com/JeanHuguesRobert/inseme/blob/853451a47af13a93f527ca966601a4c343857a51/apps/platform/package.json) and qualify the then-current version.

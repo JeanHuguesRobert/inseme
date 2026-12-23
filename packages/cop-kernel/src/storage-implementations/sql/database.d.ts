@@ -19,7 +19,7 @@ export interface TransactionDriver {
   rollback(): Promise<void>;
 }
 
-export type DriverType = "sqlite" | "postgres" | "mysql";
+export type DriverType = "sqlite" | "postgres";
 
 export interface ConnectionConfig {
   uri: string;

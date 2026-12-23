@@ -139,3 +139,7 @@ This project is licensed under the **MIT License**.
 ---
 
 ### #PERTITELLU | CORTI CAPITALE
+
+## Parked capabilities
+
+The unused MySQL driver was parked on 2026-12-23. Its implementation and dedicated tests remain recoverable from [853451a](https://github.com/JeanHuguesRobert/inseme/tree/853451a47af13a93f527ca966601a4c343857a51/packages/cop-kernel/src/storage-implementations/sql). SQLite, PostgreSQL and injected connections remain supported; restore and qualify MySQL only if an actual consumer requires it.

@@ -38,12 +38,6 @@ export class DatabaseService {
           createConnectionFn = createBrowserSqliteConnection;
         } else throw new Error("SQLite n'est supporté dans aucun environnement détecté.");
         break;
-      case "mysql":
-        if (typeof process !== "undefined" && process.versions && process.versions.node) {
-          const { createNodeMySQLConnection } = await import("../sql/mysql/node-mysql.js");
-          createConnectionFn = createNodeMySQLConnection;
-        } else throw new Error("MySQL n'est supporté que dans un environnement Node.js.");
-        break;
       default:
         throw new Error(`Type de driver SQL inconnu: ${this.config.driverType}`);
     }

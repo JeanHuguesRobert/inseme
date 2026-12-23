@@ -22,7 +22,6 @@
   "dependencies": {
     "@inseme/cop-core": "workspace:*",
     "@supabase/supabase-js": "^2.117.1",
-    "mysql2": "^3.24.4",
     "yaml": "^2.9.1"
   },
   "engines": {

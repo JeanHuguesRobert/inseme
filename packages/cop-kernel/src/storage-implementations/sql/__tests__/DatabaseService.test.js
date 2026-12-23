@@ -106,3 +106,9 @@ test("DatabaseService in Injection Mode", async (t) => {
     });
   });
 });
+
+// An unimplemented driver uses the existing unknown-driver path.
+test("unsupported driver is rejected without opening a connection", async () => {
+  const dbService = new DatabaseService({ driverType: "mysql" });
+  await assert.rejects(dbService.ensureConnection(), /Type de driver SQL inconnu/);
+});
