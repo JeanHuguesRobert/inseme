@@ -107,7 +107,6 @@ export function applyBehavioralAnonymization(messages, baseName = "Participant")
   });
 }
 
-import { BRIQUES, CONSOLIDATED_PROMPTS } from "../generated/brique-registry.js";
 import { User } from "@inseme/cop-host";
 
 /**
@@ -121,7 +120,8 @@ import { User } from "@inseme/cop-host";
  *
  * The `localIdentity` state preserves the user's chosen pseudo even before they exist in Supabase.
  */
-export function useInseme(roomName, user, supabase, config, isSpectator) {
+export function useInseme(roomName, user, supabase, config, isSpectator, registry) {
+  const { BRIQUES, CONSOLIDATED_PROMPTS } = registry;
   // 0. Configuration Management
   // Stabilizes the configuration object to avoid unnecessary re-renders in sub-hooks.
   const effectiveConfig = useMemo(() => {
@@ -663,7 +663,7 @@ export function useInseme(roomName, user, supabase, config, isSpectator) {
         : "";
 
     return `${base}${modeInstructions}\n\n[INSTRUCTIONS GOUVERNANCE] : Utilise le modèle ${modelId}. ${roleContext}`;
-  }, [roomMetadata, userRole]);
+  }, [roomMetadata, userRole, CONSOLIDATED_PROMPTS]);
 
   const {
     isOphéliaThinking,
@@ -674,6 +674,7 @@ export function useInseme(roomName, user, supabase, config, isSpectator) {
     gabrielConfig,
     updateGabrielConfig,
   } = useOpheliaAgent({
+    briques: BRIQUES,
     messages,
     roomData,
     roomMetadata,
@@ -1023,6 +1024,7 @@ export function useInseme(roomName, user, supabase, config, isSpectator) {
 
   // Simplified Return Object
   return {
+    registry,
     roomName,
     user,
     currentUser: effectiveUser,

@@ -1,6 +1,7 @@
 //
 //
 import { useState, useEffect } from "react";
+import * as registry from "./generated/brique-registry.js";
 import { supabase } from "./lib/supabase.js";
 import { AuthModal } from "@inseme/room";
 import { InsemeRoom, InsemeProvider } from "@inseme/room";
@@ -81,7 +82,13 @@ function AppContent() {
   };
 
   return (
-    <InsemeProvider roomName={roomName} user={user} supabase={supabase} isSpectator={isSpectator}>
+    <InsemeProvider
+      registry={registry}
+      roomName={roomName}
+      user={user}
+      supabase={supabase}
+      isSpectator={isSpectator}
+    >
       <div className="min-h-screen bg-[#0A0A0B] text-white selection:bg-emerald-500/30">
         {/* Navigation */}
         <nav className="fixed top-0 left-0 right-0 z-50 bg-[#0A0A0B]/80 backdrop-blur-md border-b border-white/5">

@@ -702,12 +702,6 @@ export const config = {
   }
 
   if (!BRIQUE_PROFILE) {
-    const roomPath = resolve(ROOT, "packages/room");
-    if (existsSync(roomPath)) {
-      const registryPath = generateFrontendRegistry(roomPath, briques);
-      if (registryPath) generatedFiles.add(registryPath);
-    }
-
     const opheliaPath = resolve(ROOT, "packages/brique-ophelia/edge/lib");
     if (existsSync(opheliaPath)) {
       const toolsRegistryPath = generateToolsRegistry(opheliaPath, briques);

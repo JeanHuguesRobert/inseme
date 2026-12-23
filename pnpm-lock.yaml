@@ -1386,9 +1386,6 @@ importers:
 
   packages/room:
     dependencies:
-      '@inseme/brique-cyrnea':
-        specifier: workspace:*
-        version: link:../brique-cyrnea
       '@inseme/cop-host':
         specifier: workspace:*
         version: link:../cop-host

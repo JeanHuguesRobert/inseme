@@ -1,11 +1,11 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { performWebSearch } from "../../ophelia/index.js";
 import { safeEval } from "../utils/SafeEval.proxy.js";
-import { BRIQUES } from "../generated/brique-registry.js";
 import { getConfig } from "@inseme/cop-host";
 import { OPHELIA_ID } from "../constants.js";
 
 export function useOpheliaAgent({
+  briques,
   messages,
   roomData,
   roomMetadata,
@@ -98,7 +98,7 @@ export function useOpheliaAgent({
                 {
                   role: "system",
                   content:
-                    BRIQUES.find((b) => b.id === "ophelia")?.prompts?.["task-gabriel"] ||
+                    briques.find((b) => b.id === "ophelia")?.prompts?.["task-gabriel"] ||
                     "Tu es Gabriel, l'ange gardien personnel...",
                 },
                 ...history,
@@ -126,6 +126,7 @@ export function useOpheliaAgent({
       }
     },
     [
+      briques,
       gabrielConfig,
       isOphéliaThinking,
       messages,
@@ -241,7 +242,7 @@ export function useOpheliaAgent({
           user_id: effectiveUser.id,
           user_name: effectiveUser.name,
           speech_stats: speechStats,
-          brique_tools: BRIQUES.flatMap((b) => b.tools || []),
+          brique_tools: briques.flatMap((b) => b.tools || []),
           pivot_lang: pivotLang,
           is_silent: isSilent,
         };
@@ -365,6 +366,7 @@ export function useOpheliaAgent({
       }
     },
     [
+      briques,
       isOphéliaThinking,
       messages,
       roomMetadata,

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import * as registry from "./generated/brique-registry.js";
 import { Routes, Route, useLocation, useParams } from "react-router-dom";
 import {
   BarmanDashboard,
@@ -36,6 +37,7 @@ function App() {
 
   return (
     <InsemeProvider
+      registry={registry}
       roomName={roomId}
       user={user}
       supabase={supabase}

@@ -1,26 +1,27 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { BarChart3, FileText, Vote, Users } from "lucide-react";
 import { useInsemeContext } from "../InsemeContext";
 import { Chat } from "./Chat";
 import { Results } from "./Results";
 import { VoteButtons } from "./VoteButtons";
 import { ModernMediaLayer } from "./ModernMediaLayer";
-import { BRIQUES, BRIQUE_COMPONENTS } from "../generated/brique-registry.js";
-
-// Lazy loading du WikiPage s'il est disponible
-const WikiPage = React.lazy(() => {
-  const wikiComponent = BRIQUE_COMPONENTS["wiki:/wiki/:slug"];
-  return wikiComponent ? wikiComponent() : Promise.resolve({ default: () => null });
-});
-
-// Lazy loading du GroupDetail s'il est disponible
-const GroupPage = React.lazy(() => {
-  const groupComponent = BRIQUE_COMPONENTS["group:/groups/:id"];
-  return groupComponent ? groupComponent() : Promise.resolve({ default: () => null });
-});
-
 function RoomLayout({ slots = {}, onToggleBoard, isBoardOpen, isSpectator, roomName }) {
-  const { terminology, group, roomData } = useInsemeContext();
+  const { terminology, group, roomData, registry } = useInsemeContext();
+  const { BRIQUES, BRIQUE_COMPONENTS } = registry;
+  const WikiPage = useMemo(
+    () =>
+      React.lazy(
+        BRIQUE_COMPONENTS["wiki:/wiki/:slug"] || (() => Promise.resolve({ default: () => null }))
+      ),
+    [BRIQUE_COMPONENTS]
+  );
+  const GroupPage = useMemo(
+    () =>
+      React.lazy(
+        BRIQUE_COMPONENTS["group:/groups/:id"] || (() => Promise.resolve({ default: () => null }))
+      ),
+    [BRIQUE_COMPONENTS]
+  );
   const [activeTab, setActiveTab] = useState("participation"); // 'participation', 'wiki' or 'group'
 
   // Vérifier si les briques sont disponibles dans le registre

@@ -9,10 +9,11 @@ export function InsemeProvider({
   user,
   supabase,
   config = {},
+  registry,
   isSpectator = false,
 }) {
   // console.log("[InsemeProvider] Rendering provider for room:", roomName);
-  const inseme = useInseme(roomName, user, supabase, config, isSpectator);
+  const inseme = useInseme(roomName, user, supabase, config, isSpectator, registry);
 
   return <InsemeContext.Provider value={inseme}>{children}</InsemeContext.Provider>;
 }
