@@ -85,3 +85,59 @@ test("positive acknowledgement requires append or durable spool", async () => {
     assert.equal((await response.json()).durable, durable);
   }
 });
+
+test("webhook policy reads current JHN Vault keys without permanent cache", async () => {
+  const { readWebhookConfig } =
+    await import("../apps/platform/netlify/profiles/jhn/edge-functions/github-webhook.js");
+  let allowlist = ["example/old"],
+    unavailable = false,
+    reads = 0;
+  const config = {
+    newSupabase(admin) {
+      assert.equal(admin, true);
+      return {
+        from(name) {
+          assert.equal(name, "instance_config");
+          return {
+            select(columns) {
+              assert.equal(columns, "key,value_json,value");
+              return {
+                eq(field, id) {
+                  assert.equal(field, "instance_id");
+                  assert.equal(id, "00000000-0000-0000-0000-000000000001");
+                  return {
+                    async in(field, keys) {
+                      assert.equal(field, "key");
+                      assert.deepEqual(keys, [
+                        "github_webhook_secret",
+                        "github_repo_allowlist",
+                        "cop_artifact_bucket",
+                      ]);
+                      reads++;
+                      return unavailable
+                        ? { error: { message: "fixture failure" } }
+                        : {
+                            data: [
+                              { key: "github_webhook_secret", value: secret },
+                              { key: "github_repo_allowlist", value_json: [...allowlist] },
+                            ],
+                          };
+                    },
+                  };
+                },
+              };
+            },
+          };
+        },
+      };
+    },
+  };
+  const first = await readWebhookConfig(config);
+  assert.deepEqual(first.table.github_repo_allowlist.value_json, ["example/old"]);
+  allowlist = ["example/repo"];
+  const second = await readWebhookConfig(config);
+  assert.deepEqual(second.table.github_repo_allowlist.value_json, ["example/repo"]);
+  unavailable = true;
+  await assert.rejects(readWebhookConfig(config), /webhook_vault_read_failed/);
+  assert.equal(reads, 3);
+});

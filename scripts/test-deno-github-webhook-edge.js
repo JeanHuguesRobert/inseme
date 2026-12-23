@@ -41,7 +41,7 @@ assert.ok(
 );
 assert.ok(code.includes("new Response("), "Must return native Response object");
 assert.ok(
-  code.includes("loadInstanceConfig"),
+  code.includes("readWebhookConfig"),
   "Must load webhook configuration from the instance Vault"
 );
 assert.ok(

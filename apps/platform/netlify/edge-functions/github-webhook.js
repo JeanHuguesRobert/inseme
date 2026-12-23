@@ -23,10 +23,21 @@ const DEFAULT_ARTIFACT_BUCKET = "cop-artifacts";
  * Bootstrap Supabase credentials remain host-only; the webhook secret itself
  * is never duplicated in Netlify environment configuration.
  */
+// Admission policy is live Vault state, not the process-lifetime instance
+// cache. Fetch only the three required keys, never all instance configs.
+export async function readWebhookConfig(config) {
+  const supabase = config.newSupabase(true);
+  if (!supabase) throw new Error("webhook_vault_client_unavailable");
+  const { data, error } = await supabase
+    .from("instance_config")
+    .select("key,value_json,value")
+    .eq("instance_id", "00000000-0000-0000-0000-000000000001")
+    .in("key", ["github_webhook_secret", "github_repo_allowlist", "cop_artifact_bucket"]);
+  if (error || !Array.isArray(data)) throw new Error("webhook_vault_read_failed");
+  return { config, table: Object.fromEntries(data.map((row) => [row.key, row])) };
+}
 async function loadWebhookConfig() {
-  const config = await import("@inseme/cop-host/config/instanceConfig.edge.js");
-  const table = await config.loadInstanceConfig();
-  return { config, table };
+  return readWebhookConfig(await import("@inseme/cop-host/config/instanceConfig.edge.js"));
 }
 
 function vaultValue(table, key) {
