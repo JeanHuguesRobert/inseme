@@ -1284,9 +1284,6 @@ importers:
       '@inseme/kudocracy':
         specifier: workspace:*
         version: link:../kudocracy
-      '@inseme/ui':
-        specifier: workspace:*
-        version: link:../ui
       '@loglayer/transport-axiom':
         specifier: ^3.3.0
         version: 3.3.0(@axiomhq/js@2.0.0)

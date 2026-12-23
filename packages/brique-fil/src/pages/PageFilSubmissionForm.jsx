@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { getSupabase, useCurrentUser, getFederationConfig, AuthModal } from "@inseme/cop-host";
+import { getSupabase, useCurrentUser, getFederationConfig } from "@inseme/cop-host";
+import { ConnectedAuthModal } from "@inseme/ui";
 
 export default function FilSubmissionForm() {
   const { currentUser } = useCurrentUser();
@@ -109,7 +110,10 @@ export default function FilSubmissionForm() {
   return (
     <div className="max-w-xl mx-auto p-4">
       {showAuthModal && (
-        <AuthModal onClose={() => setShowAuthModal(false)} onSuccess={() => setShowAuthModal(false)} />
+        <ConnectedAuthModal
+          onClose={() => setShowAuthModal(false)}
+          onSuccess={() => setShowAuthModal(false)}
+        />
       )}
 
       <h1 className="text-2xl font-bold mb-6">Ajouter au Fil</h1>
@@ -129,7 +133,8 @@ export default function FilSubmissionForm() {
           />
           {duplicateWarning && (
             <div className="mt-2 p-3 bg-amber-50 text-amber-800 text-sm rounded border border-amber-200">
-              ⚠️ Un lien identique a déjà été posté il y a moins de 24h. Cliquez à nouveau sur "Publier" pour confirmer.
+              ⚠️ Un lien identique a déjà été posté il y a moins de 24h. Cliquez à nouveau sur
+              "Publier" pour confirmer.
             </div>
           )}
         </div>
@@ -146,7 +151,9 @@ export default function FilSubmissionForm() {
         </div>
 
         <div>
-          <label className="block text-sm font-bold text-gray-700 mb-1">Commentaire (optionnel)</label>
+          <label className="block text-sm font-bold text-gray-700 mb-1">
+            Commentaire (optionnel)
+          </label>
           <textarea
             className="w-full p-3 border rounded bg-gray-50 focus:bg-white transition-colors"
             rows={4}
@@ -183,7 +190,9 @@ export default function FilSubmissionForm() {
             type="submit"
             disabled={loading}
             className={`flex-1 py-3 rounded font-bold text-white transition-all ${
-              loading ? "bg-gray-400 cursor-not-allowed" : "bg-bauhaus-black hover:scale-[1.02] active:scale-95 shadow-lg"
+              loading
+                ? "bg-gray-400 cursor-not-allowed"
+                : "bg-bauhaus-black hover:scale-[1.02] active:scale-95 shadow-lg"
             }`}
           >
             {loading ? "Envoi..." : "Publier"}

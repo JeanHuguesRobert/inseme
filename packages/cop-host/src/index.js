@@ -58,7 +58,6 @@ export * from "./contexts/CurrentUserContext.js";
 
 // Components
 export { default as CommentSection } from "./components/Cop-hostCommentSection";
-export { default as AuthModal } from "./components/Cop-hostAuthModal";
 export { default as FacebookShareButton } from "./components/FacebookShareButton";
 export { default as ShareMenu } from "./components/ShareMenu";
 export { Icon as default, Icon } from "./components/Cop-hostIcon";

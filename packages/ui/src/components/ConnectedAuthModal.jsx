@@ -1,11 +1,8 @@
 import { useState } from "react";
-import { getSupabase } from "../client/supabase.js";
-import { ANONYMOUS_EMAIL } from "../lib/permissions.js";
-import { useCurrentUser } from "../lib/useCurrentUser.js";
-import { loadInstanceConfig } from "../config/instanceConfig.client.js";
-import { AuthModal as SharedAuthModal } from "@inseme/ui";
+import { getSupabase, ANONYMOUS_EMAIL, useCurrentUser, loadInstanceConfig } from "@inseme/cop-host";
+import SharedAuthModal from "./UiAuthModal";
 
-export default function AuthModal({ onClose, onSuccess }) {
+export default function ConnectedAuthModal({ onClose, onSuccess }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const { refreshUser } = useCurrentUser();
