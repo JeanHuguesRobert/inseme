@@ -13,7 +13,7 @@ import {
 } from "@inseme/cop-host";
 import { isAnonymous } from "@inseme/cop-host";
 import { getDisplayName } from "@inseme/cop-host";
-import { validatePetitionUrl } from "@inseme/brique-kudocracy";
+import { validatePetitionUrl } from "@inseme/kudocracy";
 import { PetitionUrlField } from "../common/PetitionLink";
 
 export default function IncidentEditorForm({ post, currentUser }) {

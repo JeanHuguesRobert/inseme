@@ -7,7 +7,7 @@ import { InsemeRoom, InsemeProvider } from "@inseme/room";
 import { SaaSDashboard } from "./components/SaaS/SaaSDashboard";
 import { LandingPage } from "./components/SaaS/LandingPage";
 import { LegalPage } from "@inseme/ui";
-import { LEGAL_PATHS } from "@inseme/brique-kudocracy";
+import { LEGAL_PATHS } from "@inseme/kudocracy";
 import { LogOut, UserCheck } from "lucide-react";
 import { CurrentUserProvider, useCurrentUser } from "@inseme/cop-host";
 

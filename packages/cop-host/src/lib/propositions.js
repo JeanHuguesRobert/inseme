@@ -1,6 +1,6 @@
 import { getSupabase } from "../client/supabase.js";
 import { appendOrMergeLastModifiedBy } from "./socialMetadata.js";
-import { validatePetitionUrl } from "@inseme/brique-kudocracy";
+import { validatePetitionUrl } from "@inseme/kudocracy";
 
 export async function createPropositionWithTags({
   userId,

@@ -28,7 +28,7 @@
     "@axiomhq/js": "^2.0.0",
     "@axiomhq/logging": "^0.4.1",
     "@axiomhq/react": "^0.4.1",
-    "@inseme/brique-kudocracy": "workspace:*",
+    "@inseme/kudocracy": "workspace:*",
     "@inseme/ui": "workspace:*",
     "@loglayer/transport-axiom": "^3.3.0",
     "@ngrok/ngrok": "^1.7.0",

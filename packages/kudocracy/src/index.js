@@ -1,5 +1,6 @@
-export * from "@inseme/brique-kudocracy";
-export * from "@inseme/cop-kernel";
+export * from "./governance.js";
+export * from "./Kudocracytasks.js";
+export * from "./petitions.js";
 
 /**
  * Chemins vers les fichiers légaux (servis via /public/generated/kudocracy/)

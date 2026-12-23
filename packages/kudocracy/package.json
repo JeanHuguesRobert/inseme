@@ -10,9 +10,5 @@
     "collective",
     "kudocracy"
   ],
-  "license": "MIT",
-  "dependencies": {
-    "@inseme/brique-kudocracy": "workspace:*",
-    "@inseme/cop-kernel": "workspace:*"
-  }
+  "license": "MIT"
 }

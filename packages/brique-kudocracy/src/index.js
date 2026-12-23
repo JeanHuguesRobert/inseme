@@ -28,17 +28,6 @@ export { default as PropositionCard } from "./components/kudocracy/PropositionCa
 export { default as VoteButton } from "./components/kudocracy/VoteButton";
 export { default as VotingDashboard } from "./components/kudocracy/VotingDashboard";
 
-export * from "./governance.js";
-export * from "./Kudocracytasks.js";
-export * from "./lib/petitions.js";
 export * from "./hooks/useVoteRecommendation.js";
 export * from "./constants.js";
 export { createPropositionWithTags } from "@inseme/cop-host";
-
-/**
- * Chemins vers les fichiers légaux (servis via /public/generated/kudocracy/)
- */
-export const LEGAL_PATHS = {
-  TERMS_OF_USE: "/generated/kudocracy/legal/terms-of-use.md",
-  PRIVACY_POLICY: "/generated/kudocracy/legal/privacy-policy.md",
-};

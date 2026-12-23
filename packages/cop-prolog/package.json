@@ -15,6 +15,7 @@
   ],
   "license": "MIT",
   "dependencies": {
+    "@inseme/kudocracy": "workspace:*",
     "tau-prolog": "^0.3.4"
   }
 }

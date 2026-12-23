@@ -57,11 +57,14 @@ Provides tools for ensuring the integrity and auditability of the decision-makin
 
 ## 🛠️ Project Structure
 
+The core is dependency-free. The UI brique and COP Host depend on it, not the reverse.
+
 ```
 packages/kudocracy/
 ├── src/
-│   ├── models/        # Governance model definitions
-│   ├── logic/         # Core voting and delegation logic
+│   ├── governance.js # Governance models and vote calculation
+│   ├── Kudocracytasks.js # Task commands and statuses
+│   ├── petitions.js # Petition URL validation and extraction
 │   └── index.js       # Main entry point
 └── package.json       # Dependencies and metadata
 ```

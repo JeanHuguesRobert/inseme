@@ -1,6 +1,6 @@
 import { getSupabase } from "@inseme/cop-host";
 import { appendOrMergeLastModifiedBy } from "../../../cop-host/src/lib/socialMetadata.js";
-import { validatePetitionUrl } from "./petitions";
+import { validatePetitionUrl } from "@inseme/kudocracy";
 
 export async function createPropositionWithTags({
   userId,

@@ -21,7 +21,7 @@ import {
   FileText,
   Link,
 } from "lucide-react";
-import { GOVERNANCE_MODELS } from "../../../../../packages/brique-kudocracy/src/governance.js";
+import { GOVERNANCE_MODELS } from "@inseme/kudocracy";
 
 export function SaaSDashboard({ user, onSelectRoom }) {
   const [rooms, setRooms] = useState([]);

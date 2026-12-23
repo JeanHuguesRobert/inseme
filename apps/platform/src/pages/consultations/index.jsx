@@ -192,7 +192,7 @@ export function needsSync(consultation) {
 export {
   extractPetitionsFromConsultation as getConsultationPetitions,
   hasPetitions,
-} from "@inseme/brique-kudocracy";
+} from "@inseme/kudocracy";
 
 // Historique des consultations :
 // - ConsultationQuasquara : Décembre 2024 - L'affaire de la croix de Quasquara (local)

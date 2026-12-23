@@ -6,7 +6,7 @@ import { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { CONSULTATIONS } from "./index";
 import { getDynamicConfig, CONSULTATION_SCOPES } from "../../constants.js";
-import { extractPetitionsFromConsultation } from "@inseme/brique-kudocracy";
+import { extractPetitionsFromConsultation } from "@inseme/kudocracy";
 import { PetitionLinks } from "../../components/common/PetitionLink";
 import {
   getActiveConsultations,

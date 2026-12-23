@@ -448,15 +448,15 @@ importers:
       '@dnd-kit/utilities':
         specifier: ^3.2.2
         version: 3.2.2(react@19.3.0)
-      '@inseme/brique-kudocracy':
-        specifier: workspace:*
-        version: link:../../packages/brique-kudocracy
       '@inseme/brique-wiki':
         specifier: workspace:*
         version: link:../../packages/brique-wiki
       '@inseme/cop-host':
         specifier: workspace:*
         version: link:../../packages/cop-host
+      '@inseme/kudocracy':
+        specifier: workspace:*
+        version: link:../../packages/kudocracy
       '@inseme/room':
         specifier: workspace:*
         version: link:../../packages/room
@@ -1281,9 +1281,9 @@ importers:
       '@axiomhq/react':
         specifier: ^0.4.1
         version: 0.4.1(@axiomhq/logging@0.4.1(@axiomhq/js@2.0.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@inseme/brique-kudocracy':
+      '@inseme/kudocracy':
         specifier: workspace:*
-        version: link:../brique-kudocracy
+        version: link:../kudocracy
       '@inseme/ui':
         specifier: workspace:*
         version: link:../ui
@@ -1344,18 +1344,14 @@ importers:
 
   packages/cop-prolog:
     dependencies:
+      '@inseme/kudocracy':
+        specifier: workspace:*
+        version: link:../kudocracy
       tau-prolog:
         specifier: ^0.3.4
         version: 0.3.4
 
-  packages/kudocracy:
-    dependencies:
-      '@inseme/brique-kudocracy':
-        specifier: workspace:*
-        version: link:../brique-kudocracy
-      '@inseme/cop-kernel':
-        specifier: workspace:*
-        version: link:../cop-kernel
+  packages/kudocracy: {}
 
   packages/labels: {}
 

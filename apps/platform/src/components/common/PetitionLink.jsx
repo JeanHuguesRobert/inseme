@@ -7,7 +7,7 @@ import {
   PETITION_SCOPES,
   validatePetitionUrl,
   getRecommendedPlatforms,
-} from "@inseme/brique-kudocracy";
+} from "@inseme/kudocracy";
 
 /**
  * Icône clipboard/pétition en SVG (réutilisée dans plusieurs variantes)
