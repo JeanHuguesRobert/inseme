@@ -976,7 +976,7 @@ export default function CitizenMap({
 | `ingest_wiki_pages.js`       | Wiki interne        | ✅ Actif |
 | `ingest_conseils.js`         | Conseils municipaux | ✅ Actif |
 | `ingest_file.js`             | Documents PDF       | ✅ Actif |
-| `scrape-cortideri.js`        | Scraping            | ✅ Actif |
+| `scrape-cortideri.js`        | Scraping            | Suspendu (2026-12-23, sources dans Git 010a8ad) |
 
 ### 5.2. Nouveaux scripts requis
 

@@ -24,6 +24,20 @@ review:
 
 # Cortideri Ingestion Script
 
+## Parked collection — 2026-12-23
+
+The Principal decided to defer fresh Corti d'Eri scraping rather than maintain
+Cheerio and its vulnerable transitive dependency graph. The three historical
+Corte agenda/map/news crawlers (each duplicated in platform and brique-communes)
+are parked alongside it because they also import Cheerio and have no identified
+scheduled consumer. Their original source and dependency manifest are preserved
+at [Inseme 010a8ad](https://github.com/JeanHuguesRobert/inseme/tree/010a8ad205708be2dc95fc20ccb38eae1dd81db7).
+
+Restore only the collectors that are useful when collection resumes, and qualify
+a maintained parser and a clean dependency graph then. Existing collected
+records, sources, database schema and downstream ingestion remain unchanged.
+There is no active scraping command or compatibility wrapper.
+
 ## What it does
 
 Transforms `cortideri_items` into `knowledge_chunks` with:
@@ -39,7 +53,7 @@ Transforms `cortideri_items` into `knowledge_chunks` with:
 
 - ✅ Migration `001_rag_infrastructure.sql` applied
 - ✅ `OPENAI_API_KEY` in `.env` or configured via vault (see `docs/CONFIGURATION_VAULT.md`)
-- ✅ `cortideri_items` table populated (run `npm run scrape:cortideri` first)
+- Existing `cortideri_items` records (the historical scraper is currently parked).
 
 ## Usage
 
