@@ -19,6 +19,23 @@ function requireThat(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+// An explicit representation key is stable across revisions, independent of
+// both the Subject and the observer. Preserve all legacy default references.
+function documentaryIdentity(observerSlug, namespace, subjectId, representationId) {
+  const base = `twin:${observerSlug}:documentary:${namespace}:${subjectId}`;
+  if (representationId === undefined) {
+    return { slug: `${observerSlug}-${namespace}-${subjectId}`, ref: base };
+  }
+  requireThat(
+    typeof representationId === "string" &&
+      representationId.length <= 64 &&
+      token.test(representationId),
+    "invalid representation id"
+  );
+  const ref = `${base}:representation:${representationId}`;
+  return { slug: `doc-${hashPayload(ref).slice(7)}`, ref };
+}
+
 export function planDocumentaryRegister(seed, options) {
   const { observerRef, observerId, observerSlug, sourceUri, actorRef, recordedAt } = options;
   requireThat(
@@ -94,12 +111,13 @@ export function planDocumentaryRegister(seed, options) {
         subject_ref: ref(r.subject),
         object_ref: ref(r.object),
       }));
+    const identity = documentaryIdentity(observerSlug, seed.namespace, s.id, s.representation_id);
     return {
-      canonical_slug: `${observerSlug}-${seed.namespace}-${s.id}`,
+      canonical_slug: identity.slug,
       display_name: s.name,
       bot_name: s.name, // required legacy column, no logical agent provisioned
       subject_ref: ref(s.id),
-      subject_root_ref: `twin:${observerSlug}:documentary:${seed.namespace}:${s.id}`,
+      subject_root_ref: identity.ref,
       host_instance_id: observerId,
       principal_id: null,
       status: "provisional",
@@ -217,7 +235,7 @@ BEGIN
     expected_metadata := (r->'metadata') || jsonb_build_object('recording_event_id',e.event_id);
     SELECT * INTO existing FROM public.instances WHERE canonical_slug=r->>'canonical_slug';
     IF NOT FOUND THEN
-      IF EXISTS(SELECT 1 FROM public.instances WHERE subject_ref=r->>'subject_ref' AND host_instance_id=${literal(observerId)}::uuid)
+      IF EXISTS(SELECT 1 FROM public.instances WHERE subject_root_ref=r->>'subject_root_ref')
       THEN RAISE EXCEPTION 'identity conflict requires reconciliation: %',r->>'subject_ref'; END IF;
       INSERT INTO public.instances (host_instance_id,canonical_slug,display_name,bot_name,subject_ref,
         subject_root_ref,principal_id,status,deployment_kind,subject_kind,is_claimable,metadata)
@@ -366,10 +384,11 @@ export function planSituatedDocumentaryImport(seed, options) {
       s.name.length <= 200,
     "invalid documentary identity"
   );
-  const slug = `${observerSlug}-${s.namespace}-${s.id}`;
+  const keyIdentity = documentaryIdentity(observerSlug, s.namespace, s.id, s.representation_id);
+  const slug = keyIdentity.slug;
   requireThat(slug.length <= 79, "documentary slug too long");
   const subject_ref = `subject:${s.namespace}:${s.id}`;
-  const representation_ref = `twin:${observerSlug}:documentary:${s.namespace}:${s.id}`;
+  const representation_ref = keyIdentity.ref;
   requireThat(
     Array.isArray(seed.references) && seed.references.length > 0 && seed.references.length <= 100,
     "documentary references required"
@@ -487,8 +506,7 @@ BEGIN
   IF owner_id IS NULL THEN RAISE EXCEPTION 'observer account binding missing'; END IF;
   SELECT * INTO instance FROM public.instances WHERE canonical_slug=input->>'canonical_slug';
   IF NOT FOUND THEN
-    IF EXISTS(SELECT 1 FROM public.instances WHERE subject_root_ref=input->>'representation_ref'
-        OR (subject_ref=input->>'subject_ref' AND metadata->>'observer_ref'=input->>'observer_ref'))
+    IF EXISTS(SELECT 1 FROM public.instances WHERE subject_root_ref=input->>'representation_ref')
     THEN RAISE EXCEPTION 'documentary identity conflict requires reconciliation'; END IF;
     IF NOT ${identityEvidence ? "true" : "false"} OR
       (${literal(visibility)}='open' AND NOT ${openIdentity ? "true" : "false"})
@@ -581,11 +599,15 @@ export async function planRetainedOwnInteraction({ instance, source, readPacket 
   const parts = /^subject:([a-z0-9][a-z0-9-]*):([a-z0-9][a-z0-9-]*)$/.exec(
     instance.subject_ref || ""
   );
+  requireThat(parts, "resolved identity mismatch");
+  const base = documentaryIdentity(options.observerSlug, parts[1], parts[2]);
+  const prefix = `${base.ref}:representation:`;
+  const representationId = instance.subject_root_ref?.startsWith(prefix)
+    ? instance.subject_root_ref.slice(prefix.length)
+    : undefined;
+  const expected = documentaryIdentity(options.observerSlug, parts[1], parts[2], representationId);
   requireThat(
-    parts &&
-      instance.subject_root_ref ===
-        `twin:${options.observerSlug}:documentary:${parts[1]}:${parts[2]}` &&
-      instance.canonical_slug === `${options.observerSlug}-${parts[1]}-${parts[2]}`,
+    instance.subject_root_ref === expected.ref && instance.canonical_slug === expected.slug,
     "resolved identity mismatch"
   );
   const locator =
@@ -689,6 +711,7 @@ export async function planRetainedOwnInteraction({ instance, source, readPacket 
       subject: {
         namespace: parts[1],
         id: parts[2],
+        ...(representationId === undefined ? {} : { representation_id: representationId }),
         name: instance.display_name,
         subject_kind: instance.subject_kind,
       },

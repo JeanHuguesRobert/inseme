@@ -149,6 +149,11 @@ test("retained own interactions reconcile immutable revisions without exposing t
  assert.equal(ready.plan.openIdentity,false);
  assert.doesNotMatch(JSON.stringify(ready),/OWN_TEXT_NOT_FOR_PROJECTION/);
  assert.match(renderSituatedDocumentaryImportSql(ready.plan),/interaction source revision requires reconciliation/);
+ const explicit=(await import("../src/entities/documentary-register.js")).planSituatedDocumentaryImport({schema:"subject-directory.references/v1",subject:{namespace:"fixture",id:"one",name:"Fixture",subject_kind:"living_person",representation_id:"second"},visibility:"open",open_identity:true,references:[{kind:"identity",source_ref:uri,visibility:"open"}]},opts).identity;
+ const second={...instance,canonical_slug:explicit.canonical_slug,subject_root_ref:explicit.representation_ref};
+ const secondReady=await run(second,async()=>({verified:true,repositoryVisibility:"public",packet:{...packet,representation_ref:second.subject_root_ref}}));
+ assert.equal(secondReady.plan.identity.representation_ref,second.subject_root_ref);
+ assert.equal(secondReady.plan.identity.canonical_slug,second.canonical_slug);
  const attached={...instance,documentary_references:[{kind:"own_interaction",source_ref:previous,visibility:"open"}]};
  assert.equal((await run(attached)).status,"already_referenced");
  await assert.rejects(run(attached,async loc=>({verified:true,repositoryVisibility:"public",packet:loc.revision==="a".repeat(40)?{...packet,public_text_projection:{text_snapshot:"old changed"}}:packet})),/revision conflict/);
@@ -158,4 +163,30 @@ test("retained own interactions reconcile immutable revisions without exposing t
  await assert.rejects(run({...instance,subject_ref:"subject:fixture:other"}),/identity mismatch/);
  await assert.rejects(run(instance,async()=>({verified:true,repositoryVisibility:"public",packet:{...packet,public_text_projection:{text_snapshot:"draft"}}})),/retention evidence/);
  await assert.rejects(run({...instance,documentary_references:[{kind:"own_interaction",source_ref:previous.replace("example/corpus","example/private"),visibility:"restricted"}]}),/cross-custody transfer/);
+});
+
+// An explicit stable key selects a distinct Double, not a revision or a new Subject.
+test("same Subject and observer may have independent representations with separate visibility",async()=>{
+ const {planSituatedDocumentaryImport,renderSituatedDocumentaryImportSql}=await import("../src/entities/documentary-register.js");
+ const subject={namespace:"fixture",id:"one",name:"Synthetic subject",subject_kind:"living_person"};
+ const seed={schema:"subject-directory.references/v1",subject,visibility:"restricted",references:[{kind:"identity",source_ref:uri,visibility:"restricted"}]};
+ const legacy=planSituatedDocumentaryImport(seed,opts);
+ const a=planSituatedDocumentaryImport({...seed,subject:{...subject,representation_id:"study-a"}},opts);
+ const b=planSituatedDocumentaryImport({...seed,subject:{...subject,representation_id:"study-b"},visibility:"open",open_identity:true,references:[{kind:"identity",source_ref:uri+"#other",visibility:"open"}]},opts);
+ assert.equal(legacy.identity.representation_ref,"twin:test:documentary:fixture:one");
+ assert.equal(a.identity.subject_ref,b.identity.subject_ref);
+ assert.equal(a.identity.observer_ref,b.identity.observer_ref);
+ assert.notEqual(a.identity.representation_ref,b.identity.representation_ref);
+ assert.notEqual(a.identity.canonical_slug,b.identity.canonical_slug);
+ const revised=planSituatedDocumentaryImport({...seed,subject:{...subject,representation_id:"study-a"},references:[{kind:"identity",source_ref:uri+"#revision",visibility:"restricted"}]},opts);
+ assert.equal(revised.identity.representation_ref,a.identity.representation_ref);
+ assert.notEqual(revised.event.idempotency_key,a.event.idempotency_key);
+ assert.throws(()=>planSituatedDocumentaryImport({...seed,subject:{...subject,representation_id:""}},opts),/invalid representation id/);
+ assert.doesNotMatch(renderSituatedDocumentaryImportSql(a),/OR \(subject_ref=input/);
+ const entries=[{...a.identity,kind:"identity",source_ref:uri,visibility:"restricted"},{...b.identity,kind:"identity",source_ref:uri+"#other",visibility:"open"}];
+ assert.equal(projectDocumentaryReferences(entries,ownerView).length,2);
+ assert.equal(projectDocumentaryReferences(entries,publicView).length,1);
+ const bulk=planDocumentaryRegister({...s,subjects:s.subjects.map(x=>({...x,representation_id:"study-a"}))},opts);
+ assert.notEqual(bulk.rows[0].subject_root_ref,planDocumentaryRegister(s,opts).rows[0].subject_root_ref);
+ assert.equal(bulk.rows[0].subject_ref,planDocumentaryRegister(s,opts).rows[0].subject_ref);
 });
