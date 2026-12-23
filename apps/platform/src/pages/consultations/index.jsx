@@ -4,13 +4,8 @@
 
 import ConsultationQuasquara from "./ConsultationQuasquara";
 import { ConsultationDemocratieLocale } from "@inseme/brique-communes";
-import ConsultationsHome from "./ConsultationsHome";
-
-// Page d'accueil des consultations (nouvelle route /)
-export default ConsultationsHome;
-
-// Export nommé pour accès direct
-export { ConsultationQuasquara, ConsultationDemocratieLocale, ConsultationsHome };
+// Catalogue et composants des consultations, sans dépendance vers leur écran d’accueil.
+export { ConsultationQuasquara, ConsultationDemocratieLocale };
 
 /**
  * Structure de fédération des consultations :

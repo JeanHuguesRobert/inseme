@@ -70,10 +70,8 @@ import { BRIQUES } from "./generated/brique-registry.js";
 import { BriqueRoute } from "./components/common/BriqueRoute";
 
 // Consultation active (module séparé)
-import ConsultationsHome, {
-  ConsultationQuasquara,
-  ConsultationDemocratieLocale,
-} from "./pages/consultations";
+import ConsultationsHome from "./pages/consultations/ConsultationsHome";
+import { ConsultationQuasquara, ConsultationDemocratieLocale } from "./pages/consultations";
 
 import FractalFeedPage from "./pages/FractalFeedPage";
 import CafeSessionPage from "./pages/CafeSessionPage";

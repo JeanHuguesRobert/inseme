@@ -12,7 +12,7 @@ import { getConfig } from "../common/config/instanceConfig.client.js";
 import { isOleoleFacade } from "@inseme/brique-oleole/src/lib/facade-host.js";
 import JhnLandingPage from "./JhnLandingPage";
 import { isPersonalTwin } from "../lib/jhnNavigation.js";
-import ConsultationsHome from "./consultations";
+import ConsultationsHome from "./consultations/ConsultationsHome";
 
 const OleoleHome = lazy(() => import("@inseme/brique-oleole/src/pages/OleoleHome.jsx"));
 
@@ -26,12 +26,14 @@ export default function HomeRoute() {
     );
   }
 
-  if (isPersonalTwin({
-    deploymentKind:getConfig("deployment_kind"),
-    appProfile:getConfig("application_profile"),
-    subdomain:getConfig("subdomain"),
-    host:typeof window !== "undefined" ? window.location.hostname : "",
-  })) {
+  if (
+    isPersonalTwin({
+      deploymentKind: getConfig("deployment_kind"),
+      appProfile: getConfig("application_profile"),
+      subdomain: getConfig("subdomain"),
+      host: typeof window !== "undefined" ? window.location.hostname : "",
+    })
+  ) {
     return <JhnLandingPage />;
   }
   return <ConsultationsHome />;
