@@ -2,7 +2,6 @@
 // llama-repl-realtime.js
 import { spawn, execSync } from "child_process";
 import readline from "readline";
-import fetch from "node-fetch";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";

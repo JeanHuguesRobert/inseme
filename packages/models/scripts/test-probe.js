@@ -1,5 +1,3 @@
-import fetch from "node-fetch";
-
 const BASE_URL = process.env.AI_URL || "http://localhost:8880";
 const PROVIDER_URL = process.argv[2] || "https://api.groq.com/openai/v1";
 const API_KEY = process.env.GROQ_API_KEY || process.argv[3];

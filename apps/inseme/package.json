@@ -7,7 +7,7 @@
   "license": "MIT",
   "homepage": "https://LePP.fr",
   "engines": {
-    "node": ">=24 <25"
+    "node": ">=24"
   },
   "scripts": {
     "dev": "pnpm run compile:briques && vite",

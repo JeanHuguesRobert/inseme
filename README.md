@@ -153,7 +153,7 @@ maturity across every surface.
 
 ### Prerequisites
 
-- **Node.js 24** (the root `.node-version` is canonical; applications require `>=24 <25`);
+- **Node.js >=24** (the root `.node-version` selects the Node 24 baseline; the main CI and Fracta2 also use Node 26);
 - **pnpm 12.26.0** (declared by the root `packageManager` field);
 - Netlify CLI for local function/edge-function backends;
 - Supabase CLI only when working on local database migrations or services.

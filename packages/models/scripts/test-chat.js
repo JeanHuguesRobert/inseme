@@ -1,5 +1,3 @@
-import fetch from "node-fetch";
-
 const BASE_URL = process.env.AI_URL || "http://localhost:8880";
 const MODEL = process.argv[2] || "magistral"; // Default to routing via magistral
 const PROMPT = process.argv[3] || "Hello, are you there?";

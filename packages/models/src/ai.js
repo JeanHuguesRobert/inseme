@@ -4,7 +4,6 @@ import { spawn } from "child_process";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import fetch from "node-fetch";
 import { KokoroTTS } from "kokoro-js";
 import WebSocket, { WebSocketServer } from "ws";
 import dotenv from "dotenv";

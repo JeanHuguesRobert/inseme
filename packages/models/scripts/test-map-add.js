@@ -1,5 +1,3 @@
-import fetch from "node-fetch";
-
 const BASE_URL = process.env.AI_URL || "http://localhost:8880";
 
 // A dummy node to add

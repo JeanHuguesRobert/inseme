@@ -6,7 +6,6 @@
  */
 
 import { GoogleAIFileManager, GoogleAICacheManager } from "@google/generative-ai/server";
-import fetch from "node-fetch";
 import path from "path";
 import fs from "fs/promises";
 import os from "os";

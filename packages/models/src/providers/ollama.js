@@ -5,8 +5,6 @@
  * Supports mxbai-embed-large (1024 dims) and other Ollama embedding models.
  */
 
-import fetch from "node-fetch";
-
 const DEFAULT_OLLAMA_URL = process.env.MAGISTRAL_OLLAMA_URL || "http://127.0.0.1:11434";
 const DEFAULT_MODEL = "mxbai-embed-large";
 const DEFAULT_DIMENSIONS = 1024;

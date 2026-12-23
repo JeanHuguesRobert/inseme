@@ -35,7 +35,6 @@ import readline from "readline";
 import { spawn, execSync } from "child_process";
 import { createClient } from "@supabase/supabase-js";
 import dotenv from "dotenv";
-import fetch from "node-fetch";
 
 // Charger les variables d'environnement depuis .env
 dotenv.config();

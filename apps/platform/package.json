@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "engines": {
-    "node": ">=24 <25"
+    "node": ">=24"
   },
   "scripts": {
     "test": "node scripts/test-runner.js",
@@ -79,7 +79,6 @@
     "@inseme/room": "workspace:*",
     "@inseme/ui": "workspace:*",
     "@loglayer/transport-axiom": "^3.3.0",
-    "@mistralai/mistralai": "^2.7.0",
     "@ngrok/ngrok": "^1.7.0",
     "@supabase/supabase-js": "^2.117.1",
     "@tailwindcss/typography": "^0.5.20",
@@ -99,7 +98,6 @@
     "loglayer": "^9.4.0",
     "lucide-react": "^0.577.0",
     "minimist": "^1.2.8",
-    "node-fetch": "^3.3.2",
     "npm-ls": "^1.0.0",
     "openai": "^7.23.0",
     "pg": "^8.23.0",

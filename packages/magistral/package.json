@@ -37,7 +37,6 @@
   },
   "dependencies": {
     "@inseme/cop-core": "workspace:*",
-    "@inseme/cop-kernel": "workspace:*",
-    "node-fetch": "^3.3.2"
+    "@inseme/cop-kernel": "workspace:*"
   }
 }
