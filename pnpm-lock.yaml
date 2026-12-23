@@ -243,6 +243,9 @@ importers:
       lint-staged:
         specifier: ^17.5.1
         version: 17.5.1
+      netlify-cli:
+        specifier: ^27.23.0
+        version: 27.23.0(@types/node@26.6.2)(picomatch@4.0.7)(rollup@4.63.4)(supports-color@11.0.0)
       prettier:
         specifier: ^3.9.9
         version: 3.9.9
@@ -336,9 +339,6 @@ importers:
       minimist:
         specifier: ^1.2.8
         version: 1.2.8
-      netlify-cli:
-        specifier: ^27.23.0
-        version: 27.23.0(@types/node@26.6.2)(picomatch@4.0.7)(rollup@4.63.4)(supports-color@11.0.0)
       openai:
         specifier: ^7.23.0
         version: 7.23.0(undici@8.14.0)(ws@8.23.1)(zod@4.6.7)
@@ -669,9 +669,6 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^6.1.1
         version: 6.1.1(vite@8.4.1(@types/node@26.6.2)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
-      netlify-cli:
-        specifier: ^27.23.0
-        version: 27.23.0(@types/node@26.6.2)(picomatch@4.0.7)(rollup@4.63.4)(supports-color@11.0.0)
       tailwindcss:
         specifier: ^4.3.3
         version: 4.3.3
@@ -1145,15 +1142,6 @@ importers:
 
   packages/brique-ophelia:
     dependencies:
-      '@axiomhq/js':
-        specifier: ^2.0.0
-        version: 2.0.0
-      '@axiomhq/logging':
-        specifier: ^0.4.1
-        version: 0.4.1(@axiomhq/js@2.0.0)
-      '@axiomhq/react':
-        specifier: ^0.4.1
-        version: 0.4.1(@axiomhq/logging@0.4.1(@axiomhq/js@2.0.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@inseme/cop-host':
         specifier: workspace:*
         version: link:../cop-host
@@ -1169,12 +1157,6 @@ importers:
       '@inseme/ui':
         specifier: workspace:*
         version: link:../ui
-      '@loglayer/transport-axiom':
-        specifier: ^3.3.0
-        version: 3.3.0(@axiomhq/js@2.0.0)
-      loglayer:
-        specifier: ^9.4.0
-        version: 9.4.0
       react:
         specifier: ^19.3.0
         version: 19.3.0
@@ -3101,10 +3083,6 @@ packages:
   '@netlify/server-dev@0.1.10':
     resolution: {integrity: sha512-YLy/fAEcpyDL+QF7NxGI8QKVg1dYAL5H85qpv76ngyGhZlO1Hy3juwlujQdGMIjwKizVQg2bg6egNEfIl1BrgQ==}
     engines: {node: '>=22.12.0'}
-
-  '@netlify/serverless-functions-api@2.23.0':
-    resolution: {integrity: sha512-sMa2wKiod8CjtPDXk9uZHDGO1ZxCtnybZaHhc7vX/WzO7Y3h3SWr00V8cgPpB1sLmbyFwv8IYZzyOcKpuGLlnw==}
-    engines: {node: '>=18.0.0'}
 
   '@netlify/serverless-functions-api@2.24.0':
     resolution: {integrity: sha512-wDmDnoHVvgDSZTMURUOtqOnsr6SJdWc2DGXtZFRlDau3vC8pgOFxjelS8WBI4TRo8T2eCyjvC0P1E20uL7VU8w==}
@@ -11029,12 +11007,8 @@ snapshots:
   '@netlify/server-dev@0.1.10':
     dependencies:
       '@netlify/dev-utils': 6.1.1
-      '@netlify/serverless-functions-api': 2.23.0
+      '@netlify/serverless-functions-api': 2.24.0
       get-port: 7.2.0
-
-  '@netlify/serverless-functions-api@2.23.0':
-    dependencies:
-      '@netlify/types': 2.8.0
 
   '@netlify/serverless-functions-api@2.24.0':
     dependencies:
