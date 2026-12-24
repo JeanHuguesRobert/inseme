@@ -264,6 +264,12 @@ export function createSqliteCopEventStore(filename, { guardBudgetHistory = false
     listTopic(id) {
       return topicRows.all(id).map((r) => JSON.parse(r.envelope));
     },
+    listBudgetTopics() {
+      return auditTopics
+        .all()
+        .map((row) => row.topic)
+        .filter((topic) => topic.startsWith("execution-budget:"));
+    },
     replay() {
       return allRows.all().map((r) => JSON.parse(r.envelope));
     },
