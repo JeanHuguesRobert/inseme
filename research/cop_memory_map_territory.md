@@ -474,3 +474,36 @@ explicit gaps, competing observations and dated confidence.
 This clarification extends the map/territory invariant and the cognitive
 assistant principle, rather than introducing a new runtime type. Its
 operational qualification is incremental through real work.
+
+### Organic cartography and stigmergic evaporation — 2026-12-24
+
+The Principal explicitly connects organic cartography with stigmergy:
+exploration leaves attributable modifications in the shared map, which
+orient further explorations without explicit coordination. Retain the dates
+of those modifications so that a later mechanism may distinguish active
+guidance from older documentary evidence.
+
+Reuse the existing [Mission trace decay contract](cop_mission_stigmergy_exploration.md#9-trace-decay-and-reinforcement)
+and [FractaCache cooling and informational viscosity](https://github.com/JeanHuguesRobert/cogentia/blob/main/research/locality_principle.md#stigmergic-evaporation-cooling-and-glacial-retention).
+Evaporation concerns the situated operational attraction of a trace, not
+the deletion of its authoritative history. The freshness of evidence and
+its operational salience are distinct.
+
+For temporal provenance, distinguish the date of the event (when known),
+the date of observation or verification, the date of recording, the dated
+revision of the map, and the date of substantive reinforcement or
+contradiction. Preserve the precision and provenance of each; do not
+substitute a recording date for an unknown observation date. A formatting
+change, a migration, a read, or a duplicate import is not in itself new
+evidence or substantive reinforcement. Prefer dates already available in
+canonical observation records, Git revisions and FractaLog receipts;
+introduce additional metadata only where a real gap warrants it.
+
+An eventual derived guidance projection may use a context-dependent
+decay policy, with explicit reasons for reinforcement, contradiction,
+supersession or reactivation. Historical events, durable facts, current
+conditions and open questions need not have the same decay behavior.
+Do not cool away unresolved obligations or evidence needed for recovery.
+This applies equally to documentary Doubles, Corsica2038 and the
+territorial twin Olé Olé. No universal decay constant, new database schema,
+or production evaporation engine is decided by this clarification.
