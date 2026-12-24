@@ -431,3 +431,46 @@ Every representation is an approximation; its usefulness depends on knowing its 
 Every useful representation is situated: it depends on the circumstances of action, interpretation and use.
 A judgment is also a representation: it must remain tied to the circumstances that make it intelligible.
 ```
+
+## Organic cartography — Principal clarification, 2026-12-24
+
+The map emerges organically from exploration of the Territory. Whenever
+ordinary work encounters relevant evidence, the agent should capitalize it
+within the existing mandate and canonical corpus, at a scale proportionate
+to its likely reuse. Retrieve the resulting map when orienting subsequent
+work; observations, corrections and unresolved questions then enrich it
+again. Cognitive capitalization should, as far as possible, be a by-product
+of action rather than a separate burden on the Principal.
+
+This is not specific to natural persons or situated documentary twins. It
+applies to any documented referent, resource, project or evolving system:
+a territory, a program, an institution, a technical architecture or a corpus.
+Do not require a separate comprehensive survey before useful work can begin,
+nor interpret unexplored areas as empty or the accumulated map as exhaustive.
+
+Applications explicitly identified by the Principal:
+
+- Corsica2038: investigations undertaken during ordinary work can enrich its
+  documentary observatory, source references, and working representations of
+  territorial needs, capacities and options. Distinguish evidence and candidate
+  proposals from adopted program decisions.
+- Olé Olé, the digital twin of Corsica: relevant situated observations may
+  enrich the territorial map through its existing qualified ingestion and
+  projection paths, with provenance, spatial and temporal scope, uncertainty
+  and applicable access rules. Do not equate reported observations with
+  independently verified measurements.
+- Situated documentary twins: relevant prior encounters and attributable
+  exchanges can inform future encounters, through the canonical interaction
+  references and their authorized visibility.
+
+The intended benefit is lower marginal human cognitive load and increasing
+reuse of verified knowledge. Preserve existing mandates and disclosure
+decisions. Organic growth is not indiscriminate accumulation, automatic
+adoption of proposals, permanent surveillance or a new parallel registry.
+Use the existing projections and source stores; consolidate when useful
+without erasing provenance or unresolved obligations. A map may retain
+explicit gaps, competing observations and dated confidence.
+
+This clarification extends the map/territory invariant and the cognitive
+assistant principle, rather than introducing a new runtime type. Its
+operational qualification is incremental through real work.
