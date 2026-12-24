@@ -190,3 +190,31 @@ test("same Subject and observer may have independent representations with separa
  assert.notEqual(bulk.rows[0].subject_root_ref,planDocumentaryRegister(s,opts).rows[0].subject_root_ref);
  assert.equal(bulk.rows[0].subject_ref,planDocumentaryRegister(s,opts).rows[0].subject_ref);
 });
+
+test("collective documentary subjects use the same reference import and retention contract", async()=>{
+ const {planSituatedDocumentaryImport,renderSituatedDocumentaryImportSql,planRetainedOwnInteraction}=await import("../src/entities/documentary-register.js");
+ const subject={namespace:"fixture",id:"association",name:"Synthetic association",subject_kind:"collective",representation_id:"public-docs"};
+ const seed={schema:"subject-directory.references/v1",subject,visibility:"open",open_identity:true,references:[{kind:"identity",source_ref:uri,visibility:"open"}]};
+ const a=planSituatedDocumentaryImport(seed,opts);
+ assert.equal(a.identity.subject_kind,"collective");
+ assert.equal(a.identity.subject_ref,"subject:fixture:association");
+ assert.equal(a.identity.representation_ref,"twin:test:documentary:fixture:association:representation:public-docs");
+ assert.ok(validateCopEventEnvelope(a.event).ok);
+ assert.ok(validateFractalogActRecord(a.event.payload).ok);
+ assert.equal(a.event.idempotency_key,planSituatedDocumentaryImport(seed,opts).event.idempotency_key);
+ assert.doesNotMatch(renderSituatedDocumentaryImportSql(a),/INSERT INTO public\.users/);
+ const restricted=planSituatedDocumentaryImport({...seed,visibility:"restricted",open_identity:false,references:[{kind:"identity",source_ref:uri,visibility:"restricted"}]},opts);
+ assert.equal(restricted.identity.representation_ref,a.identity.representation_ref);
+ assert.equal(restricted.event.visibility,"restricted");
+ assert.throws(()=>planSituatedDocumentaryImport({...seed,subject:{...subject,subject_kind:"digital_native"}},opts),/invalid documentary identity/);
+ const legacy=planDocumentaryRegister({...s,subjects:[{id:"association",name:subject.name,subject_kind:"collective",assertions:[{kind:"identity",value:"Synthetic association",status:"observed",source:"doc",locator:"public source"}]}],relationships:[]},opts);
+ assert.equal(legacy.rows[0].subject_kind,"collective");
+ assert.equal(legacy.rows[0].principal_id,null);
+ assert.equal(legacy.rows[0].is_claimable,false);
+ const instance={...a.identity,subject_root_ref:a.identity.representation_ref,documentary_only:true,principal_bound:false,is_claimable:false,status:"provisional",documentary_visibility:"open",documentary_references:[]};
+ const packet={type:"interaction_packet",id:"fixture",status:"sent",direction:"outbound",visibility:"public",source_register:"public",subject_ref:instance.subject_ref,representation_ref:instance.subject_root_ref,interaction:{publication_actor:"principal:test",contribution_url:"https://example.invalid/fixture",observation_status:"verified"},public_text_projection:{text_snapshot:"OWN",archive_visibility:"public",authorization:"fixture"}};
+ const source=uri.replace("register.json","interaction_packets/packets/2026/fixture.yaml");
+ const retained=await planRetainedOwnInteraction({instance,source,readPacket:async()=>({verified:true,repositoryVisibility:"public",packet})},{...opts,principalRef:"principal:test"});
+ assert.equal(retained.status,"ready");
+ assert.equal(retained.plan.identity.subject_kind,"collective");
+});

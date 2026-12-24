@@ -13,7 +13,9 @@ import {
 
 const token = /^[a-z0-9][a-z0-9-]*$/;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const documentaryKinds = new Set(["deceased_person", "living_person"]);
+// Subject nature is orthogonal to the situated representation and its class-2 code.
+// The current instances constraint admits collective documentary subjects.
+const documentaryKinds = new Set(["deceased_person", "living_person", "collective"]);
 const pinned = /^https:\/\/github\.com\/[^/]+\/[^/]+\/blob\/[0-9a-f]{40}\//;
 function requireThat(condition, message) {
   if (!condition) throw new Error(message);
