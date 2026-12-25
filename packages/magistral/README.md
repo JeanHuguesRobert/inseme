@@ -38,6 +38,24 @@ Compute placement favors resident Fracta2 for Super Agile iteration, GitHub Acti
 
 See the canonical [Learning Computer](https://github.com/JeanHuguesRobert/barons-Mariani/blob/main/research/the_network_is_the_learning_computer.md) and [Packet/Continuation Machine](https://github.com/JeanHuguesRobert/cogentia/blob/main/research/packet_continuation_machine.md). Existing routes have different implementation and validation states; this section is not a claim that all routes are operational.
 
+### Concrete Judgment offers
+
+The existing `createCapabilityCatalog` can resolve `capability: "judgment"` using
+`provider_ref`, `intelligence_ref`, `execution_surface`, `delivery_mode`
+(`manual` or `automatic`) and `result_timing` (`synchronous` or `deferred`).
+These are independent dimensions of one concrete offer, not inferred defaults
+from the interface. An explicitly constrained requirement matches only a
+declared value. Existing unprofiled offers retain their original semantics.
+`bindCapabilityOffer` carries the selected dimensions into the existing portable
+ExecutionBinding and hence its ExecutionReceipt; neither establishes authority.
+The current Cloudflare Free Judgment port derives its offer from the exact
+existing router node and retains its strict free tier and receipt verification.
+The generic automatic host resolver never invokes a manual offer. A manual or
+deferred offer is a description, not evidence that a corresponding transport
+has been implemented or authorized. See [#197](https://github.com/JeanHuguesRobert/inseme/issues/197)
+for qualification of the native path and [#330](https://github.com/JeanHuguesRobert/cogentia/issues/330)
+for conversational delivery and return.
+
 ## Object Memory (experimental, local and zero-billing)
 
 Alongside inference, Magistral can now supply provider-neutral byte custody

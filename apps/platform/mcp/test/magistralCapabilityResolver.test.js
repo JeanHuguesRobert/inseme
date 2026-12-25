@@ -142,7 +142,6 @@ test("JHN can receive ACP assistance only through a continuation-backed handler"
   assert.match(effect.continuation_id, /^[0-9a-f-]{36}$/);
 });
 
-
 test("provider-native execution identity from a runtime is normalized into the receipt", async () => {
   const catalog = createCapabilityCatalog({ offers: [codexAcpCapabilityOffer()] });
   const runtimeClient = createHostRuntimeClient({
@@ -164,10 +163,7 @@ test("provider-native execution identity from a runtime is normalized into the r
   const result = await handler.execute();
 
   assert.equal(result.execution_binding.provider_execution_id, "native-execution-77");
-  assert.equal(
-    result.execution_receipt.binding.provider_execution_id,
-    "native-execution-77"
-  );
+  assert.equal(result.execution_receipt.binding.provider_execution_id, "native-execution-77");
   assert.deepEqual(result.execution_receipt.result_refs, ["artifact:result:77"]);
   assert.deepEqual(result.execution_receipt.log_refs, ["artifact:log:77"]);
 });
@@ -211,10 +207,12 @@ test("FBF: runtime error without explicit status yields failed receipt", async (
     runtimes: [codexAcpRuntime({ command: "codex-acp.cmd" })],
   });
   runtimeClient.invoke = async () => ({
-    error: "provider_timeout", provider_execution_id: "run-timeout-1",
+    error: "provider_timeout",
+    provider_execution_id: "run-timeout-1",
   });
   const resolver = createMagistralCapabilityResolver({
-    capabilityCatalog: catalog, hostRuntimeClient: runtimeClient,
+    capabilityCatalog: catalog,
+    hostRuntimeClient: runtimeClient,
   });
   const handler = await resolver(MAGISTRAL_CAPABILITY_RESOLUTION, capabilityContinuation());
   const result = await handler.execute();
@@ -222,7 +220,6 @@ test("FBF: runtime error without explicit status yields failed receipt", async (
   assert.equal(result.execution_receipt.error, "provider_timeout");
   assert.equal(result.execution_receipt.binding.provider_execution_id, "run-timeout-1");
 });
-
 
 test("PacketClaim acquired by COP is traced into the Magistral ExecutionBinding", async () => {
   const catalog = createCapabilityCatalog({ offers: [codexAcpCapabilityOffer()] });
@@ -262,7 +259,6 @@ test("PacketClaim acquired by COP is traced into the Magistral ExecutionBinding"
   assert.equal(binding.provider_execution_id, "native-packet-claim-1");
   assert.equal(coordinator.inspect("packet:magistral-binding-test").active_claim, null);
 });
-
 
 test("packetized JHN ACP delegation preserves Packet locality through Continuation and ExecutionBinding", async () => {
   const catalog = createCapabilityCatalog({ offers: [codexAcpCapabilityOffer()] });
@@ -317,4 +313,38 @@ test("packetized JHN ACP delegation preserves Packet locality through Continuati
   assert.equal(effect.execution_binding.claim_epoch, 1);
   assert.equal(effect.execution_binding.provider_execution_id, "native-packetized-jhn-1");
   assert.equal(coordinator.inspect(packet.packet_id).active_claim, null);
+});
+
+test("automatic host resolver cannot select a manual offer", async () => {
+  const base = codexAcpCapabilityOffer();
+  const manual = { ...base, id: "manual", delivery_mode: "manual", attraction: 1000 };
+  const automatic = {
+    ...base,
+    id: "automatic",
+    delivery_mode: "automatic",
+    result_timing: "deferred",
+    intelligence_ref: "agent:codex",
+  };
+  const runtimeClient = createHostRuntimeClient({
+    runtimes: [codexAcpRuntime({ command: "codex-acp.cmd" })],
+  });
+  let calls = 0;
+  runtimeClient.invoke = async () => {
+    calls++;
+    return { status: "accepted", provider_execution_id: "fixture:1" };
+  };
+  const resolver = createMagistralCapabilityResolver({
+    capabilityCatalog: createCapabilityCatalog({ offers: [manual, automatic] }),
+    hostRuntimeClient: runtimeClient,
+  });
+  const manualRequest = capabilityContinuation();
+  manualRequest.state.capability_request.requirement.delivery_mode = "manual";
+  assert.equal(await resolver(MAGISTRAL_CAPABILITY_RESOLUTION, manualRequest), null);
+  assert.equal(calls, 0);
+  const handler = await resolver(MAGISTRAL_CAPABILITY_RESOLUTION, capabilityContinuation());
+  const result = await handler.execute();
+  assert.equal(calls, 1);
+  assert.equal(result.execution_binding.offer_id, "automatic");
+  assert.equal(result.execution_receipt.terminal, false);
+  assert.equal(result.execution_binding.intelligence_ref, "agent:codex");
 });

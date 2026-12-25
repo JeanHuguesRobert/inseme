@@ -1,13 +1,38 @@
 /**
- * Capability catalog for execution surfaces that cannot be represented as an
- * OpenAI-compatible HTTP model node.
+ * Capability catalog for heterogeneous execution surfaces, including models,
+ * conversational agents and human handlers.
  *
  * Offers describe availability and dependency posture. They never contain a
  * command, credential, or other host-local secret. A selected offer must still
  * be bound to a governed COP invocation before it can execute.
  */
+// A concrete offer names one access path. Neither an interface nor a
+// delivery mode determines when the result becomes available.
+export function executionProfile(value = {}) {
+  const profile = {};
+  for (const [field, allowed] of [
+    ["delivery_mode", ["manual", "automatic"]],
+    ["result_timing", ["synchronous", "deferred"]],
+  ]) {
+    if (value[field] === undefined) continue;
+    if (!allowed.includes(value[field])) throw new TypeError(`invalid_${field}`);
+    profile[field] = value[field];
+  }
+  if (value.intelligence_ref !== undefined) {
+    if (typeof value.intelligence_ref !== "string" || !value.intelligence_ref.trim())
+      throw new TypeError("invalid_intelligence_ref");
+    profile.intelligence_ref = value.intelligence_ref;
+  }
+  return profile;
+}
+
 export function createCapabilityCatalog({ offers = [] } = {}) {
-  const catalog = new Map(offers.map(normalizeOffer).map((offer) => [offer.id, offer]));
+  const catalog = new Map();
+  for (const value of offers) {
+    const offer = normalizeOffer(value);
+    if (catalog.has(offer.id)) throw new TypeError("duplicate_capability_offer");
+    catalog.set(offer.id, offer);
+  }
 
   return {
     list() {
@@ -21,8 +46,13 @@ export function createCapabilityCatalog({ offers = [] } = {}) {
 
     resolve(requirement = {}) {
       if (!requirement.capability) throw new TypeError("requirement.capability is required");
+      const profile = executionProfile(requirement);
       return [...catalog.values()]
         .filter((offer) => offer.enabled)
+        .filter(
+          (offer) => !requirement.provider_ref || offer.provider_ref === requirement.provider_ref
+        )
+        .filter((offer) => Object.entries(profile).every(([key, value]) => offer[key] === value))
         .filter((offer) => !requirement.offer_id || offer.id === requirement.offer_id)
         .filter((offer) => !requirement.runtime_id || offer.runtime_id === requirement.runtime_id)
         .filter((offer) => offer.capabilities.includes(requirement.capability))
@@ -115,6 +145,7 @@ function normalizeOffer(value) {
     provider_ref: value.provider_ref || value.runtime_id,
     capabilities,
     execution_surface: value.execution_surface || "unknown",
+    ...executionProfile(value),
     context_inheritance: contextInheritance,
     attraction: Number.isFinite(Number(value.attraction)) ? Number(value.attraction) : 0,
     enabled: value.enabled !== false,

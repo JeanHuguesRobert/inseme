@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runCloudflareFreeChat, CF_FREE_CHAT_MODEL } from "../src/cloudflare-free-chat.js";
+import {
+  runCloudflareFreeChat,
+  CF_FREE_CHAT_MODEL,
+  CF_FREE_CHAT_NODE,
+  cloudflareFreeJudgmentOffer,
+} from "../src/cloudflare-free-chat.js";
 const token = "fixture-token-not-for-disclosure",
   account = "0123456789abcdef0123456789abcdef";
 const request = {
@@ -323,4 +328,17 @@ test("deadline during inference leaves an unknown outcome and never repeats the 
   assert.equal(r.outcome, "uncertain");
   assert.equal(r.code, "provider_outcome_unknown");
   assert.equal(f.calls.filter((x) => x === "POST").length, 1);
+});
+
+test("native Judgment offer derives from exact router node and does not imply authority", () => {
+  const offer = cloudflareFreeJudgmentOffer(CF_FREE_CHAT_NODE);
+  assert.equal(offer.delivery_mode, "automatic");
+  assert.equal(offer.result_timing, "synchronous");
+  assert.equal(offer.capability, "judgment");
+  assert.equal(offer.mandate_ref, undefined);
+  assert.equal(cloudflareFreeJudgmentOffer({ ...CF_FREE_CHAT_NODE, model: "other" }), null);
+  assert.equal(
+    cloudflareFreeJudgmentOffer({ ...CF_FREE_CHAT_NODE, enabled: false }).enabled,
+    false
+  );
 });

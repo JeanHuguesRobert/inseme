@@ -12,7 +12,7 @@ import { COPBus, COPScheduler, createContinuationDescriptor } from "@inseme/cop-
 import { preflightAcpExecutionBudget } from "./hostRuntimeClient.js";
 import {
   attachProviderExecution,
-  createExecutionBinding,
+  bindCapabilityOffer,
   createExecutionReceipt,
 } from "@inseme/magistral/execution";
 
@@ -39,22 +39,21 @@ export function createMagistralCapabilityResolver({ capabilityCatalog, hostRunti
   return async function resolveContinuationHandler(resumeTo, continuation) {
     if (resumeTo !== MAGISTRAL_CAPABILITY_RESOLUTION) return null;
     const request = parseContinuationRequest(continuation);
-    const [offer] = capabilityCatalog.resolve(request.requirement);
+    // This adapter invokes a host runtime automatically. Do not select a
+    // manual path just because its attraction is higher.
+    const offer = capabilityCatalog
+      .resolve(request.requirement)
+      .find((o) => o.delivery_mode !== "manual");
     if (!offer) return null;
     assertRuntimeBinding(offer, hostRuntimeClient.list());
 
     return {
       async execute({ executionContext = {} } = {}) {
         const packetClaim = executionContext.packetClaim || null;
-        let executionBinding = createExecutionBinding({
+        let executionBinding = bindCapabilityOffer(offer, {
           requirement_ref:
             request.requirement_ref ||
             `continuation:${continuation.continuationId}:capability_request`,
-          offer_id: offer.id,
-          runtime_id: offer.runtime_id,
-          handler_instance_ref: offer.handler_instance_ref,
-          execution_surface: offer.execution_surface,
-          provider_ref: offer.provider_ref,
           packet_claim_ref: packetClaim?.claim_id || null,
           claim_epoch: packetClaim?.epoch || null,
         });
@@ -111,7 +110,7 @@ export function createMagistralAcpContinuationHandler({
     throw new TypeError("working_directory must be absolute");
   }
   const resolve = createMagistralCapabilityResolver({ capabilityCatalog, hostRuntimeClient });
-  const [offer] = capabilityCatalog.resolve(requirement);
+  const offer = capabilityCatalog.resolve(requirement).find((o) => o.delivery_mode !== "manual");
   if (!offer) throw new Error("capability_requirement_unavailable");
   const runtime = hostRuntimeClient.list().find((candidate) => candidate.id === offer.runtime_id);
 
@@ -202,6 +201,9 @@ function publicResolution(offer) {
     handler_instance_ref: offer.handler_instance_ref,
     provider_ref: offer.provider_ref,
     execution_surface: offer.execution_surface,
+    ...(offer.delivery_mode === undefined ? {} : { delivery_mode: offer.delivery_mode }),
+    ...(offer.result_timing === undefined ? {} : { result_timing: offer.result_timing }),
+    ...(offer.intelligence_ref === undefined ? {} : { intelligence_ref: offer.intelligence_ref }),
     context_inheritance: offer.context_inheritance,
     dependencies: [...offer.dependencies],
     recovery: offer.recovery,

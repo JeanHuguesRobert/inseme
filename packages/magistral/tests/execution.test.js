@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   attachProviderExecution,
+  bindCapabilityOffer,
   createExecutionBinding,
   createExecutionReceipt,
 } from "../src/execution.js";
@@ -102,7 +103,6 @@ test("nonterminal receipts preserve correlation while execution is still pending
   assert.equal(receipt.binding.provider_execution_id, "job-b-100");
 });
 
-
 test("execution binding can trace the COP PacketClaim without treating it as authority", () => {
   const binding = bindingFor("provider:a", {
     packet_claim_ref: "packet:42:claim:7",
@@ -132,4 +132,40 @@ test("provider execution attachment preserves PacketClaim correlation", () => {
   assert.equal(bound.packet_claim_ref, "packet:42:claim:8");
   assert.equal(bound.claim_epoch, 8);
   assert.equal(bound.provider_execution_id, "native-run-claim-8");
+});
+
+test("binding preserves independently selected delivery and timing across receipt and recovery", () => {
+  const offer = {
+    id: "offer:manual",
+    runtime_id: "runtime:x",
+    handler_instance_ref: "handler:x",
+    execution_surface: "browser",
+    provider_ref: "provider:x",
+    intelligence_ref: "agent:x",
+    delivery_mode: "manual",
+    result_timing: "deferred",
+    enabled: true,
+  };
+  const binding = bindCapabilityOffer(offer, {
+    requirement_ref: "requirement:judgment",
+    packet_claim_ref: "claim:1",
+    claim_epoch: 1,
+  });
+  const attached = attachProviderExecution(binding, "conversation:1");
+  const receipt = createExecutionReceipt({ binding: attached, status: "accepted" });
+  assert.equal(receipt.terminal, false);
+  assert.equal(receipt.binding.delivery_mode, "manual");
+  assert.equal(receipt.binding.result_timing, "deferred");
+  assert.equal(receipt.binding.intelligence_ref, "agent:x");
+  assert.deepEqual(JSON.parse(JSON.stringify(receipt)), receipt);
+  assert.equal(receipt.binding.claim_epoch, 1);
+  assert.equal(receipt.binding.mandate_ref, undefined);
+  assert.throws(
+    () => bindCapabilityOffer({ ...offer, enabled: false }, { requirement_ref: "r" }),
+    /enabled_capability_offer_required/
+  );
+  assert.throws(
+    () => bindingFor("provider:x", { delivery_mode: "invalid" }),
+    /invalid_delivery_mode/
+  );
 });

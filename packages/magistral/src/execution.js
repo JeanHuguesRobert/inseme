@@ -9,6 +9,8 @@
  * any other authority.
  */
 
+import { executionProfile } from "./capabilities.js";
+
 const TERMINAL_STATUSES = new Set(["completed", "failed", "cancelled", "timed_out"]);
 const ALLOWED_STATUSES = new Set(["accepted", "running", ...TERMINAL_STATUSES]);
 
@@ -19,6 +21,9 @@ export function createExecutionBinding({
   handler_instance_ref,
   execution_surface,
   provider_ref,
+  delivery_mode,
+  result_timing,
+  intelligence_ref,
   provider_execution_id = null,
   packet_claim_ref = null,
   claim_epoch = null,
@@ -64,7 +69,28 @@ export function createExecutionBinding({
     handler_instance_ref,
     execution_surface,
     provider_ref,
+    ...executionProfile({ delivery_mode, result_timing, intelligence_ref }),
     provider_execution_id,
+    packet_claim_ref,
+    claim_epoch,
+  });
+}
+
+/** Build the existing portable binding from one selected offer, without
+ * conflating selection with admission or recording any effect. */
+export function bindCapabilityOffer(
+  offer,
+  { requirement_ref, packet_claim_ref = null, claim_epoch = null } = {}
+) {
+  if (!offer || offer.enabled !== true) throw new TypeError("enabled_capability_offer_required");
+  return createExecutionBinding({
+    requirement_ref,
+    offer_id: offer.id,
+    runtime_id: offer.runtime_id,
+    handler_instance_ref: offer.handler_instance_ref,
+    execution_surface: offer.execution_surface,
+    provider_ref: offer.provider_ref,
+    ...executionProfile(offer),
     packet_claim_ref,
     claim_epoch,
   });

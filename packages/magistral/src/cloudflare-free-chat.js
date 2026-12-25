@@ -4,6 +4,8 @@
  * owns work identity, disclosure, reservation, receipt and settlement.
  * No generic API key export, model selection, fallback, or retries.
  */
+import { createCapabilityCatalog } from "./capabilities.js";
+
 export const CF_FREE_CHAT_MODEL = "@cf/zai-org/glm-4.7-flash";
 // Provider capacity and prices (Cloudflare Workers AI model/pricing docs,
 // observed 2026-12-21). This is a conservative accounting envelope, NOT a
@@ -277,6 +279,28 @@ export const CF_FREE_CHAT_NODE = Object.freeze({
   no_fallback_on_error: true,
 });
 const nodeMatches = (node) => Object.entries(CF_FREE_CHAT_NODE).every(([k, v]) => node?.[k] === v);
+
+/** An offer derived from an exact existing router node, not a new route,
+ * credential, or provider authorization. */
+export function cloudflareFreeJudgmentOffer(node, host_ref = "host:local") {
+  if (!nodeMatches(node)) return null;
+  return {
+    id: `capability:${node.id}:judgment`,
+    runtime_id: `runtime:${node.id}`,
+    host_ref,
+    handler_instance_ref: "handler:magistral:cloudflare-workers-free",
+    provider_ref: "provider:cloudflare-workers-free",
+    intelligence_ref: `model:${CF_FREE_CHAT_MODEL}`,
+    capability: "judgment",
+    execution_surface: "http",
+    delivery_mode: "automatic",
+    result_timing: "synchronous",
+    context_inheritance: "none",
+    enabled: node.enabled !== false,
+    recovery: "portable-cop-continuation",
+  };
+}
+
 const reply = (body, status) =>
   new Response(JSON.stringify(body), {
     status,
@@ -371,8 +395,16 @@ export function createCloudflareFreeJudgmentPort(router) {
   return async (request) => {
     if (!validate(request)) return fail("refused", "invalid_chat_request");
     const nodes = router.getMap().filter((n) => n.tier === CF_FREE_CHAT_TIER);
-    if (nodes.length !== 1 || !nodeMatches(nodes[0]))
-      return fail("provider_unavailable", "free_route_unconfigured");
+    const offer = nodes.length === 1 ? cloudflareFreeJudgmentOffer(nodes[0]) : null;
+    const catalog = createCapabilityCatalog({ offers: offer ? [offer] : [] });
+    const [selected] = catalog.resolve({
+      capability: "judgment",
+      provider_ref: "provider:cloudflare-workers-free",
+      execution_surface: "http",
+      delivery_mode: "automatic",
+      result_timing: "synchronous",
+    });
+    if (!selected) return fail("provider_unavailable", "free_route_unconfigured");
     let response;
     try {
       response = await router.route(
