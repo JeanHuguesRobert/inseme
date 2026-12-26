@@ -358,6 +358,57 @@ function NasaAudiencePanel({ view }) {
           </article>
         </>
       )}
+      <article className="rounded-xl border border-slate-700 bg-slate-900/60 p-5">
+        <h3 className="font-semibold">Audience des surfaces publiques</h3>
+        <p className="mt-2 text-sm text-slate-400">
+          Livres Vivants et autres surfaces inscrites, dont La NASA publique. Les périodes observées
+          peuvent différer ; ces requêtes ne sont pas des visiteurs uniques.
+        </p>
+        {view?.public_surfaces?.items?.length ? (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr>
+                  <th>Surface</th>
+                  <th>Pages</th>
+                  <th>PDF</th>
+                  <th>EPUB</th>
+                  <th>État / période UTC</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800">
+                {view.public_surfaces.items.map((x) => (
+                  <tr key={x.id}>
+                    <td className="py-2 pr-3">
+                      <a
+                        className="text-emerald-300 underline"
+                        href={x.canonical_url}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {x.id === "nasa-public" ? "La NASA publique" : x.id}
+                      </a>
+                    </td>
+                    <td className="tabular-nums pr-3">{audienceNumber(x.counts?.pages)}</td>
+                    <td className="tabular-nums pr-3">
+                      {x.kind === "book" ? audienceNumber(x.counts?.pdf) : "—"}
+                    </td>
+                    <td className="tabular-nums pr-3">
+                      {x.kind === "book" ? audienceNumber(x.counts?.epub) : "—"}
+                    </td>
+                    <td className="text-xs text-slate-400">
+                      {x.state}
+                      {x.observed_from ? ` · ${x.observed_from} — ${x.observed_until}` : ""}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="mt-2 text-slate-400">Observation des surfaces non disponible.</p>
+        )}
+      </article>
       <p className="text-sm">
         <a href="http://fracta2:8794/nasa/traffic" className="text-emerald-300 underline">
           Observation native (Tailnet)

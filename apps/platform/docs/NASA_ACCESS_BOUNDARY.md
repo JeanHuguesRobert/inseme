@@ -206,3 +206,7 @@ unknown; crawler labels are self-declared; the current UTC day is partial.
 No raw Caddy records, new collector, permissions or delegate access are added.
 The static frontend and the running Deno handler must both be updated before
 claiming the authenticated feature is effective.
+
+The same fixed ONA read also carries the bounded public-surface federation.
+Only canonical HTTPS URLs, surface identity, aggregate counts and timestamps
+are projected; no additional endpoint, raw record or authorization change.

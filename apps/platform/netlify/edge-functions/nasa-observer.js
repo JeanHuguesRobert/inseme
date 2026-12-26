@@ -416,7 +416,63 @@ export function projectNasaAudience(value) {
             .map((x) => ({ path: x.path, requests: x.requests })),
         }
       : null;
+  const surfaceView = value.public_surfaces;
+  const publicSurfaces =
+    surfaceView &&
+    ["observed", "partial", "not_enrolled", "unavailable"].includes(surfaceView.state) &&
+    Array.isArray(surfaceView.items)
+      ? {
+          state: surfaceView.state,
+          items: surfaceView.items.slice(0, 64).flatMap((x) => {
+            if (
+              !x ||
+              !/^[a-z0-9][a-z0-9-]{0,80}$/.test(x.id || "") ||
+              !["book", "surface"].includes(x.kind) ||
+              !["observed", "partial", "stale", "unavailable"].includes(x.state) ||
+              typeof x.canonical_url !== "string"
+            )
+              return [];
+            try {
+              const u = new URL(x.canonical_url);
+              if (
+                u.protocol !== "https:" ||
+                u.username ||
+                u.password ||
+                u.port ||
+                u.search ||
+                u.hash ||
+                !/^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/.test(u.hostname) ||
+                (x.kind === "book"
+                  ? u.pathname !== "/"
+                  : !/^\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(u.pathname))
+              )
+                return [];
+              const keys = ["pages", "pdf", "epub"];
+              const counts =
+                x.counts && keys.every((k) => count(x.counts[k]) !== null)
+                  ? Object.fromEntries(keys.map((k) => [k, x.counts[k]]))
+                  : null;
+              return [
+                {
+                  id: x.id,
+                  kind: x.kind,
+                  canonical_url: u.href,
+                  state: x.state,
+                  counts: x.state === "unavailable" ? null : counts,
+                  generated_at: timestamp(x.generated_at),
+                  observed_from: timestamp(x.observed_from),
+                  observed_until: timestamp(x.observed_until),
+                  history_durable: x.history_durable === true,
+                },
+              ];
+            } catch {
+              return [];
+            }
+          }),
+        }
+      : null;
   return {
+    public_surfaces: publicSurfaces,
     state: value.state,
     source_updated_at: timestamp(value.source_updated_at),
     observed_at: timestamp(value.observed_at),

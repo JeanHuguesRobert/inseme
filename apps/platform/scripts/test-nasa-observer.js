@@ -389,10 +389,33 @@ test("Audience projection retains bounded aggregates, never raw request records"
         { path: "/repo/b.md?q=SECRET", requests: 4 },
       ],
     },
+    public_surfaces: {
+      state: "observed",
+      items: [
+        {
+          id: "nasa-public",
+          kind: "surface",
+          canonical_url: "https://cogentia.fractavolta.com/ops/dashboard",
+          state: "observed",
+          counts: { pages: 2, pdf: 0, epub: 0 },
+          raw_records: ["SECRET"],
+        },
+        {
+          id: "bad",
+          kind: "surface",
+          canonical_url: "javascript:SECRET",
+          state: "observed",
+          counts: { pages: 1, pdf: 0, epub: 0 },
+        },
+      ],
+    },
     raw_records: ["SECRET"],
   };
   const view = projectNasaAudience(raw);
   assert.equal(view.totals.requests, 3);
+  assert.equal(view.public_surfaces.items.length, 1);
+  assert.equal(view.public_surfaces.items[0].counts.pages, 2);
+  assert.equal(view.public_surfaces.items[0].id, "nasa-public");
   assert.equal(view.days[0].requests, null);
   assert.deepEqual(view.document_summary.top_tracked, [{ path: "/repo/a.md", requests: 3 }]);
   assert.doesNotMatch(JSON.stringify(view), /SECRET/);
