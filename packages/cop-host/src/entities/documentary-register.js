@@ -650,30 +650,76 @@ export async function planRetainedOwnInteraction({ instance, source, readPacket 
       packet.id.length > 0,
     "retained own interaction not resolved"
   );
-  const textOf = (p) =>
-    p?.public_text_projection?.text_snapshot ?? p?.interaction?.own_text_snapshot;
+  const nonempty = (value) => typeof value === "string" && value.trim().length > 0;
+  const httpsLocator = (value) => {
+    if (!nonempty(value)) return false;
+    try {
+      const u = new URL(value);
+      return u.protocol === "https:" && !u.username && !u.password;
+    } catch {
+      return false;
+    }
+  };
   const snapshot = (p) => {
     const i = p?.interaction;
-    const text = textOf(p);
+    const text = p?.public_text_projection?.text_snapshot ?? i?.own_text_snapshot;
+    const level = i?.retention_level;
+    requireThat(httpsLocator(i?.contribution_url), "own published contribution evidence required");
     requireThat(
-      typeof i?.contribution_url === "string" &&
-        /^https:\/\//.test(i.contribution_url) &&
-        typeof text === "string" &&
-        text.length > 0,
+      level === undefined || ["P1", "P2", "P3", "P4"].includes(level),
+      "invalid interaction retention level"
+    );
+    // Keep the historical exact-text contract. A new light packet is an
+    // observed event, not an assertion that its historical text is available.
+    if (typeof text === "string" && text.length > 0) {
+      requireThat(
+        visibility === "open"
+          ? i.observation_status === "verified" &&
+              p.public_text_projection?.archive_visibility === "public" &&
+              nonempty(p.public_text_projection?.authorization)
+          : nonempty(i.retention_authority),
+        "explicit retention evidence required"
+      );
+      return { id: p.id, actor: i.publication_actor, url: i.contribution_url, text };
+    }
+    requireThat(
+      text == null &&
+        ["P1", "P2"].includes(level) &&
+        i.observation_status === "verified" &&
+        nonempty(i.observed_at) &&
+        Number.isFinite(Date.parse(i.observed_at)) &&
+        typeof p.date === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(p.date) &&
+        Number.isFinite(Date.parse(p.date)) &&
+        nonempty(p.primary_channel ?? p.channel) &&
+        (i.parent_url === undefined || httpsLocator(i.parent_url)) &&
+        (i.appearance_ref === undefined || nonempty(i.appearance_ref)) &&
+        (i.text_snapshot_sha256 === undefined ||
+          (typeof i.text_snapshot_sha256 === "string" &&
+            /^sha256:[0-9a-f]{64}$/.test(i.text_snapshot_sha256))) &&
+        (level !== "P2" || nonempty(p.memory_descriptor?.summary)),
       "own published contribution evidence required"
     );
-    return { id: p.id, actor: i.publication_actor, url: i.contribution_url, text };
+    requireThat(
+      nonempty(i.retention_authority) &&
+        (visibility !== "open" || i.archive_visibility === "public"),
+      "explicit retention evidence required"
+    );
+    // Descriptor edits and repeat observations do not change event identity.
+    // Missing digests remain missing: no textual equivalence is inferred.
+    // Changing evidence mode or a recorded digest needs reconciliation.
+    return {
+      id: p.id,
+      actor: i.publication_actor,
+      url: i.contribution_url,
+      mode: "reference",
+      date: p.date,
+      channel: p.primary_channel ?? p.channel,
+      parent: i.parent_url ?? null,
+      appearance: i.appearance_ref ?? null,
+      digest: i.text_snapshot_sha256 ?? null,
+    };
   };
-  requireThat(
-    visibility === "open"
-      ? packet.interaction?.observation_status === "verified" &&
-          packet.public_text_projection?.archive_visibility === "public" &&
-          typeof packet.public_text_projection?.authorization === "string" &&
-          packet.public_text_projection.authorization.trim()
-      : typeof packet.interaction?.retention_authority === "string" &&
-          packet.interaction.retention_authority.trim(),
-    "explicit retention evidence required"
-  );
   const actual = snapshot(packet);
   requireThat(
     visibility !== "open" || instance.documentary_visibility === "open",
@@ -700,6 +746,14 @@ export async function planRetainedOwnInteraction({ instance, source, readPacket 
       requireThat(
         old?.verified === true &&
           old.repositoryVisibility === current.repositoryVisibility &&
+          old.packet?.visibility === packet.visibility &&
+          old.packet?.source_register === packet.source_register &&
+          old.packet?.subject_ref === packet.subject_ref &&
+          old.packet?.representation_ref === packet.representation_ref &&
+          old.packet?.type === "interaction_packet" &&
+          old.packet?.status === "sent" &&
+          old.packet?.direction === "outbound" &&
+          !old.packet?.superseded_by &&
           hashPayload(snapshot(old.packet)) === hashPayload(actual),
         "observed contribution revision conflict"
       );

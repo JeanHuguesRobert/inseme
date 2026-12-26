@@ -43,7 +43,7 @@ const packet = {
     authorization: "explicit fixture consent",
   },
 };
-function api({ visibility = "public", stale = false } = {}) {
+function api({ visibility = "public", stale = false, sourcePacket = packet } = {}) {
   return async (route) => {
     if (route === "repos/" + repository)
       return { full_name: repository, visibility, default_branch: "main" };
@@ -53,7 +53,7 @@ function api({ visibility = "public", stale = false } = {}) {
         path,
         encoding: "base64",
         sha: stale && route.endsWith("main") ? "c".repeat(40) : "b".repeat(40),
-        content: Buffer.from(JSON.stringify(packet)).toString("base64"),
+        content: Buffer.from(JSON.stringify(sourcePacket)).toString("base64"),
       };
     throw Error("unexpected fixture route");
   };
@@ -79,5 +79,50 @@ test("rejects stale candidate, wrong custody, arbitrary path and arbitrary repos
   await assert.rejects(
     read({ repository: "example/elsewhere", revision, path }),
     /outside authorized/
+  );
+});
+
+test("operator path admits a P2 descriptor with no retained text or remote dereference", async () => {
+  const { public_text_projection, ...base } = packet;
+  const sourcePacket = {
+    ...base,
+    date: "2026-12-26",
+    primary_channel: "forum",
+    interaction: {
+      ...packet.interaction,
+      observed_at: "2026-12-26T10:00:00Z",
+      retention_level: "P2",
+      retention_authority: "explicit fixture consent",
+      archive_visibility: "public",
+    },
+    memory_descriptor: { summary: "PRIVATE_DESCRIPTOR_FIXTURE" },
+  };
+  const r = await prepareRetainedInteraction({ source, instance }, { api: api({ sourcePacket }) });
+  assert.equal(r.status, "ready");
+  assert.doesNotMatch(r.sql, /PRIVATE_DESCRIPTOR_FIXTURE|example\.invalid/);
+  const attached = {
+    ...instance,
+    documentary_references: [{ kind: "own_interaction", source_ref: source, visibility: "open" }],
+  };
+  assert.deepEqual(
+    await prepareRetainedInteraction(
+      { source, instance: attached },
+      { api: api({ sourcePacket }) }
+    ),
+    { status: "already_referenced", visibility: "open" }
+  );
+  await assert.rejects(
+    prepareRetainedInteraction(
+      { source, instance },
+      {
+        api: api({
+          sourcePacket: {
+            ...sourcePacket,
+            interaction: { ...sourcePacket.interaction, retention_authority: "" },
+          },
+        }),
+      }
+    ),
+    /retention evidence/
   );
 });

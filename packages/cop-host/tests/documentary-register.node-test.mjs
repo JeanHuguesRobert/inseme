@@ -156,7 +156,7 @@ test("retained own interactions reconcile immutable revisions without exposing t
  assert.equal(secondReady.plan.identity.canonical_slug,second.canonical_slug);
  const attached={...instance,documentary_references:[{kind:"own_interaction",source_ref:previous,visibility:"open"}]};
  assert.equal((await run(attached)).status,"already_referenced");
- await assert.rejects(run(attached,async loc=>({verified:true,repositoryVisibility:"public",packet:loc.revision==="a".repeat(40)?{...packet,public_text_projection:{text_snapshot:"old changed"}}:packet})),/revision conflict/);
+ await assert.rejects(run(attached,async loc=>({verified:true,repositoryVisibility:"public",packet:loc.revision==="a".repeat(40)?{...packet,public_text_projection:{...packet.public_text_projection,text_snapshot:"old changed"}}:packet})),/revision conflict/);
  await assert.rejects(run({...instance,documentary_visibility:"restricted"}),/separate decision/);
  await assert.rejects(run(instance,async()=>({verified:true,repositoryVisibility:"private",packet})),/custody mismatch/);
  await assert.rejects(run(instance,async()=>({verified:true,repositoryVisibility:"public",packet:{...packet,status:"superseded"}})),/not resolved/);
@@ -217,4 +217,79 @@ test("collective documentary subjects use the same reference import and retentio
  const retained=await planRetainedOwnInteraction({instance,source,readPacket:async()=>({verified:true,repositoryVisibility:"public",packet})},{...opts,principalRef:"principal:test"});
  assert.equal(retained.status,"ready");
  assert.equal(retained.plan.identity.subject_kind,"collective");
+});
+
+// A permalink is evidence of an observed interaction, not of unavailable
+// historical bytes. The descriptor can evolve independently of event identity.
+test("P1/P2 retained interactions use locators without duplicating text", async()=>{
+ const {planRetainedOwnInteraction,renderSituatedDocumentaryImportSql}=await import("../src/entities/documentary-register.js");
+ const source="https://github.com/example/corpus/blob/"+"b".repeat(40)+"/interaction_packets/packets/2026/light.yaml";
+ const previous=source.replace("b".repeat(40),"a".repeat(40));
+ const instance={documentary_only:true,principal_bound:false,is_claimable:false,status:"provisional",
+  observer_ref:"twin:test",subject_ref:"subject:fixture:one",subject_root_ref:"twin:test:documentary:fixture:one",
+  canonical_slug:"test-fixture-one",display_name:"Fixture",subject_kind:"living_person",
+  documentary_visibility:"open",documentary_references:[]};
+ const packet={type:"interaction_packet",id:"light",status:"sent",direction:"outbound",visibility:"public",
+  source_register:"public",subject_ref:instance.subject_ref,representation_ref:instance.subject_root_ref,
+  date:"2026-12-26",primary_channel:"forum",
+  interaction:{publication_actor:"principal:test",contribution_url:"https://example.invalid/comment/1",
+   parent_url:"https://example.invalid/post/1",appearance_ref:"forum:comment:1",
+   observation_status:"verified",observed_at:"2026-12-26T10:00:00Z",
+   retention_level:"P1",retention_authority:"explicit fixture consent",archive_visibility:"public"}};
+ const o={...opts,principalRef:"principal:test"};
+ const read=(p,repositoryVisibility="public")=>({verified:true,repositoryVisibility,packet:p});
+ const run=(p=packet,i=instance,old=p,custody="public")=>planRetainedOwnInteraction({
+  instance:i,source,readPacket:async loc=>read(loc.revision==="a".repeat(40)?old:p,custody)},o);
+ const ready=await run();
+ assert.equal(ready.status,"ready");
+ assert.equal(ready.plan.identityEvidence,false);
+ assert.equal(ready.plan.openIdentity,false);
+ assert.ok(validateFractalogActRecord(ready.plan.event.payload).ok);
+ const described={...packet,interaction:{...packet.interaction,retention_level:"P2"},
+  memory_descriptor:{summary:"PRIVATE_FIXTURE_DESCRIPTOR",generation_sources:["https://example.invalid/source"]}};
+ const p2=await run(described);
+ assert.equal(p2.status,"ready");
+ assert.equal(p2.plan.event.idempotency_key,ready.plan.event.idempotency_key);
+ assert.doesNotMatch(JSON.stringify(p2),/PRIVATE_FIXTURE_DESCRIPTOR|example\.invalid\/comment/);
+ assert.doesNotMatch(renderSituatedDocumentaryImportSql(p2.plan),/PRIVATE_FIXTURE_DESCRIPTOR|example\.invalid\/comment/);
+ const attached={...instance,documentary_references:[{kind:"own_interaction",source_ref:previous,visibility:"open"}]};
+ // A metadata-only revision is not a new event and does not claim textual equality.
+ assert.equal((await run(described,attached,packet)).status,"already_referenced");
+ const recheck={...described,interaction:{...described.interaction,observed_at:"2026-12-26T11:00:00Z"}};
+ assert.equal((await run(recheck,attached,packet)).source_ref,previous);
+ const change=(fields)=>({...packet,interaction:{...packet.interaction,...fields}});
+ const digest="sha256:"+"a".repeat(64);
+ const hashed=change({text_snapshot_sha256:digest});
+ assert.equal((await run(hashed)).status,"ready");
+ assert.equal((await run(hashed,attached,hashed)).status,"already_referenced");
+ await assert.rejects(run(hashed,attached,packet),/revision conflict/);
+ await assert.rejects(run(change({text_snapshot_sha256:"sha256:"+"b".repeat(64)}),attached,hashed),/revision conflict/);
+ for(const fields of [{contribution_url:"https://example.invalid/comment/2"},
+   {parent_url:"https://example.invalid/post/2"},{appearance_ref:"forum:comment:2"}]){
+   await assert.rejects(run(change(fields),attached,packet),/revision conflict/);
+ }
+ await assert.rejects(run({...packet,date:"2026-12-25"},attached,packet),/revision conflict/);
+ await assert.rejects(run(packet,attached,{...packet,subject_ref:"subject:fixture:other"}),/revision conflict/);
+ // The source is intentionally unreachable. No fetch is attempted.
+ for(const fields of [{retention_level:"P0"},{retention_level:"P3"},{retention_level:"P4"},
+   {retention_level:undefined},{observation_status:"reported"},{observed_at:"not a date"},
+   {contribution_url:"https://user:pass@example.invalid/comment/1"},{contribution_url:"https://"},
+   {text_snapshot_sha256:"wrong"},{retention_level:"P2"}]){
+   await assert.rejects(run(change(fields)),/evidence required|retention level/);
+ }
+ await assert.rejects(run(change({retention_authority:""})),/retention evidence/);
+ await assert.rejects(run(change({archive_visibility:undefined})),/retention evidence/);
+ await assert.rejects(run(packet,{...instance,documentary_visibility:"restricted"}),/separate decision/);
+ await assert.rejects(run(packet,instance,packet,"private"),/custody mismatch/);
+ await assert.rejects(run({...packet,status:"draft"}),/not resolved/);
+ const restricted={...described,visibility:"restricted",source_register:"private",
+  interaction:{...described.interaction,archive_visibility:"restricted"}};
+ const pr=await run(restricted,instance,restricted,"private");
+ assert.equal(pr.visibility,"restricted");
+ assert.equal(pr.plan.openIdentity,false);
+ assert.doesNotMatch(JSON.stringify(pr),/PRIVATE_FIXTURE_DESCRIPTOR/);
+ // A reference cannot silently replace a historical exact snapshot.
+ const oldExact={...packet,interaction:{...packet.interaction,retention_level:undefined},
+  public_text_projection:{text_snapshot:"OLD_EXACT",archive_visibility:"public",authorization:"fixture"}};
+ await assert.rejects(run(packet,attached,oldExact),/revision conflict/);
 });
