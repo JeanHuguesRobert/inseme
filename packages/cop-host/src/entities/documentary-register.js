@@ -4,7 +4,7 @@
  * The initial import is one semantic Act, persisted through the existing COP append RPC.
  * Deliberately rejects changes to an existing projection: correction requires a new governed act.
  */
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { hashPayload } from "../../../cop-core/src/cop-event-envelope.js";
 import {
   createFractalogActRecord,
@@ -588,7 +588,10 @@ SELECT jsonb_build_object('instance_id',(SELECT id FROM public.instances WHERE c
  * and repository custody. The output contains references, never prose.
  * No creation, promotion, identity inference or automatic disclosure.
  */
-export async function planRetainedOwnInteraction({ instance, source, readPacket }, options) {
+export async function planRetainedOwnInteraction(
+  { instance, source, readPacket, readEvidence },
+  options
+) {
   requireThat(typeof readPacket === "function", "verified packet reader required");
   requireThat(
     instance?.documentary_only === true &&
@@ -660,7 +663,113 @@ export async function planRetainedOwnInteraction({ instance, source, readPacket 
       return false;
     }
   };
-  const snapshot = (p) => {
+  const digest = (bytes) => "sha256:" + createHash("sha256").update(bytes).digest("hex");
+  const isDigest = (value) => typeof value === "string" && /^sha256:[0-9a-f]{64}$/.test(value);
+  // Only pinned, purpose-specific evidence paths. The injected reader is
+  // responsible for actual repository custody and access, not a URL fetch.
+  const readPinnedEvidence = async (ref, kind) => {
+    const m =
+      /^https:\/\/github\.com\/([a-zA-Z0-9_-]+\/[a-zA-Z0-9_.-]+)\/blob\/([0-9a-f]{40})\/(.+)$/.exec(
+        ref || ""
+      );
+    const allowed =
+      kind === "appearance"
+        ? /^appearance-log\/[a-z][a-z0-9-]{0,30}\/\d{4}\/(?:0[1-9]|1[0-2])\/segment-\d{4}\.jsonl$/
+        : /^interaction_packets\/evidence\/\d{4}\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/;
+    requireThat(
+      m && allowed.test(m[3]) && typeof readEvidence === "function",
+      "pinned evidence reader required"
+    );
+    const result = await readEvidence({
+      repository: m[1],
+      revision: m[2],
+      path: m[3],
+      visibility,
+      kind,
+    });
+    requireThat(
+      result?.verified === true &&
+        ["public", "private"].includes(result.repositoryVisibility) &&
+        (visibility !== "open" || result.repositoryVisibility === "public") &&
+        Buffer.isBuffer(result.bytes) &&
+        result.bytes.length > 0,
+      "evidence custody or availability mismatch"
+    );
+    return result;
+  };
+  const exactEvidence = async (p) => {
+    const i = p.interaction;
+    requireThat(
+      nonempty(i.appearance_ref) &&
+        nonempty(i.publisher) &&
+        isDigest(i.text_snapshot_sha256) &&
+        isDigest(i.integrity_sha256),
+      "exact copy identity required"
+    );
+    const copy = await readPinnedEvidence(i.exact_copy_ref, "appearance");
+    // Validate the observed record, not a regenerated text. The Ubikia
+    // v0.1 integrity contract hashes the JSON representation excluding the
+    // integrity field, in its stored field order.
+    let rows;
+    try {
+      rows = copy.bytes
+        .toString("utf8")
+        .split("\n")
+        .filter((l) => l.trim())
+        .map((l) => JSON.parse(l));
+    } catch {
+      throw new Error("invalid appearance evidence");
+    }
+    const matches = rows.filter((a) => a?.id === i.appearance_ref);
+    requireThat(matches.length === 1, "appearance identity missing or ambiguous");
+    const { integrity_sha256, ...record } = matches[0];
+    requireThat(
+      record.schema === "ubikia.observed-appearance.v0.1" &&
+        record.kind === "comment" &&
+        record.platform === (p.primary_channel ?? p.channel) &&
+        record.publisher === i.publisher &&
+        record.visibility === (copy.repositoryVisibility === "public" ? "public" : "restricted") &&
+        record.locator?.canonical_url === i.contribution_url &&
+        (i.parent_url === undefined || record.parent_context?.url === i.parent_url) &&
+        nonempty(record.observed_by) &&
+        Number.isFinite(Date.parse(record.observed_at)) &&
+        nonempty(record.text_snapshot) &&
+        digest(record.text_snapshot) === record.text_snapshot_sha256 &&
+        record.text_snapshot_sha256 === i.text_snapshot_sha256 &&
+        integrity_sha256 === i.integrity_sha256 &&
+        digest(JSON.stringify(record)) === integrity_sha256,
+      "exact copy identity or integrity mismatch"
+    );
+    // P4 is the selected retention regime, not an automated legal verdict.
+    // Check supplemental artifacts' actual bytes and custody; never infer
+    // independence, admissibility or the truth of their content from hashes.
+    const extra = i.evidence_refs ?? [];
+    requireThat(
+      Array.isArray(extra) &&
+        extra.length <= 16 &&
+        (i.retention_level !== "P4" || extra.length > 0),
+      "supplemental evidence required"
+    );
+    const seen = new Set(),
+      proofs = [];
+    for (const e of extra) {
+      requireThat(
+        nonempty(e?.kind) && isDigest(e?.sha256) && !seen.has(e.source_ref),
+        "invalid supplemental evidence reference"
+      );
+      seen.add(e.source_ref);
+      const material = await readPinnedEvidence(e.source_ref, "supplemental");
+      requireThat(digest(material.bytes) === e.sha256, "supplemental evidence digest mismatch");
+      proofs.push({ source_ref: e.source_ref, sha256: e.sha256, kind: e.kind });
+    }
+    return {
+      copy: i.exact_copy_ref,
+      integrity: i.integrity_sha256,
+      publisher: i.publisher,
+      proofs: proofs.sort((a, b) => a.source_ref.localeCompare(b.source_ref)),
+    };
+  };
+  const snapshot = async (p) => {
     const i = p?.interaction;
     const text = p?.public_text_projection?.text_snapshot ?? i?.own_text_snapshot;
     const level = i?.retention_level;
@@ -684,7 +793,7 @@ export async function planRetainedOwnInteraction({ instance, source, readPacket 
     }
     requireThat(
       text == null &&
-        ["P1", "P2"].includes(level) &&
+        ["P1", "P2", "P3", "P4"].includes(level) &&
         i.observation_status === "verified" &&
         nonempty(i.observed_at) &&
         Number.isFinite(Date.parse(i.observed_at)) &&
@@ -697,7 +806,7 @@ export async function planRetainedOwnInteraction({ instance, source, readPacket 
         (i.text_snapshot_sha256 === undefined ||
           (typeof i.text_snapshot_sha256 === "string" &&
             /^sha256:[0-9a-f]{64}$/.test(i.text_snapshot_sha256))) &&
-        (level !== "P2" || nonempty(p.memory_descriptor?.summary)),
+        (level === "P1" || nonempty(p.memory_descriptor?.summary)),
       "own published contribution evidence required"
     );
     requireThat(
@@ -708,11 +817,17 @@ export async function planRetainedOwnInteraction({ instance, source, readPacket 
     // Descriptor edits and repeat observations do not change event identity.
     // Missing digests remain missing: no textual equivalence is inferred.
     // Changing evidence mode or a recorded digest needs reconciliation.
+    const exact = ["P3", "P4"].includes(level) ? await exactEvidence(p) : null;
+    requireThat(
+      exact || (i.exact_copy_ref === undefined && i.evidence_refs === undefined),
+      "exact evidence requires P3/P4"
+    );
     return {
       id: p.id,
       actor: i.publication_actor,
       url: i.contribution_url,
-      mode: "reference",
+      mode: exact ? "exact-reference" : "reference",
+      ...(exact ? { exact } : {}),
       date: p.date,
       channel: p.primary_channel ?? p.channel,
       parent: i.parent_url ?? null,
@@ -720,7 +835,7 @@ export async function planRetainedOwnInteraction({ instance, source, readPacket 
       digest: i.text_snapshot_sha256 ?? null,
     };
   };
-  const actual = snapshot(packet);
+  const actual = await snapshot(packet);
   requireThat(
     visibility !== "open" || instance.documentary_visibility === "open",
     "identity disclosure is a separate decision"
@@ -754,7 +869,7 @@ export async function planRetainedOwnInteraction({ instance, source, readPacket 
           old.packet?.status === "sent" &&
           old.packet?.direction === "outbound" &&
           !old.packet?.superseded_by &&
-          hashPayload(snapshot(old.packet)) === hashPayload(actual),
+          hashPayload(await snapshot(old.packet)) === hashPayload(actual),
         "observed contribution revision conflict"
       );
     }

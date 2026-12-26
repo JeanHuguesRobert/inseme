@@ -40,11 +40,18 @@ function githubApi(route) {
     throw new Error("source read unavailable");
   }
 }
-export function createGithubPacketReader(api = githubApi) {
+const appearancePath =
+  /^appearance-log\/[a-z][a-z0-9-]{0,30}\/\d{4}\/(?:0[1-9]|1[0-2])\/segment-\d{4}\.jsonl$/;
+const supplementalPath = /^interaction_packets\/evidence\/\d{4}\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/;
+
+function createGithubRegisterReader(api) {
   const custody = new Map();
-  return async ({ repository, revision, path }) => {
-    if (!registers.has(repository) || !revisionPattern.test(revision) || !packetPath.test(path))
+  return async ({ repository, revision, path }, allowedPath, visibility) => {
+    if (!registers.has(repository) || !revisionPattern.test(revision) || !allowedPath.test(path))
       throw new Error("source outside authorized register path");
+    // Do not fetch restricted evidence for an open packet.
+    if (visibility === "open" && registers.get(repository) !== "public")
+      throw new Error("evidence custody mismatch");
     if (!custody.has(repository)) {
       const repo = await api("repos/" + repository);
       if (
@@ -64,26 +71,38 @@ export function createGithubPacketReader(api = githubApi) {
       typeof file.content !== "string"
     )
       throw new Error("source file not verified");
-    let packet;
-    try {
-      packet = parsePacketYaml(Buffer.from(file.content, "base64").toString("utf8"));
-    } catch {
-      throw new Error("packet YAML invalid");
-    }
     return {
       verified: true,
       repositoryVisibility: custody.get(repository),
       blob: file.sha,
-      packet,
+      bytes: Buffer.from(file.content, "base64"),
     };
   };
+}
+
+function packetReader(read) {
+  return async (loc) => {
+    const { bytes, ...source } = await read(loc, packetPath);
+    let packet;
+    try {
+      packet = parsePacketYaml(bytes.toString("utf8"));
+    } catch {
+      throw new Error("packet YAML invalid");
+    }
+    return { ...source, packet };
+  };
+}
+
+export function createGithubPacketReader(api = githubApi) {
+  return packetReader(createGithubRegisterReader(api));
 }
 
 export async function prepareRetainedInteraction(
   input,
   { api = githubApi, now = new Date().toISOString() } = {}
 ) {
-  const reader = createGithubPacketReader(api);
+  const read = createGithubRegisterReader(api);
+  const reader = packetReader(read);
   // Only the candidate must still match current main. Older immutable
   // references remain valid evidence for revision comparison.
   const source = input?.source;
@@ -91,6 +110,8 @@ export async function prepareRetainedInteraction(
     {
       instance: input?.instance,
       source,
+      readEvidence: async (loc) =>
+        read(loc, loc.kind === "appearance" ? appearancePath : supplementalPath, loc.visibility),
       readPacket: async (loc) => {
         const read = await reader(loc);
         if (
