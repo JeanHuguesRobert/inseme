@@ -248,6 +248,125 @@ function NasaFbfPanel({ view }) {
   );
 }
 
+const audienceLabels = {
+  claimed_googlebot: "Googlebot",
+  claimed_bingbot: "Bingbot",
+  claimed_oai_searchbot: "OAI-SearchBot",
+  claimed_chatgpt_user: "ChatGPT-User",
+  claimed_gptbot: "GPTBot",
+  claimed_other_crawler: "Autres robots déclarés",
+  synthetic_probe: "Sondes de contrôle",
+  unclassified: "Non classés",
+};
+const audienceNumber = (v) => (v == null ? "—" : v.toLocaleString("fr-FR"));
+function NasaAudiencePanel({ view }) {
+  const totals = view?.totals;
+  const days = view?.days || [];
+  const max = Math.max(1, ...days.map((d) => d.requests ?? 0));
+  const docs = view?.document_summary;
+  return (
+    <section id="audience" className="mt-8 scroll-mt-32 space-y-4" aria-label="Audience du Corpus">
+      <h2 className="text-2xl font-semibold">Audience du Corpus</h2>
+      {!totals ? (
+        <p className="text-slate-400">Observation indisponible.</p>
+      ) : (
+        <>
+          <p className="text-sm text-slate-400">
+            Fracta2 · 30 jours UTC ·{" "}
+            {view.state === "stale" ? "Observation ancienne" : "Observation"} ·{" "}
+            {view.source_updated_at || "heure inconnue"}. Requêtes, non visiteurs uniques. Journée
+            actuelle partielle ; jours absents inconnus.
+          </p>
+          <article className="rounded-xl border border-slate-700 bg-slate-900/60 p-5">
+            <Metric label="Requêtes observées" value={audienceNumber(totals.requests)} />
+            <h3 className="mt-4 font-semibold">Évolution quotidienne</h3>
+            <div className="mt-2 space-y-1">
+              {days.map((d) => (
+                <div
+                  key={d.date}
+                  className="grid grid-cols-[6rem_5rem_1fr] items-center gap-2 text-xs"
+                >
+                  <span>{d.date}</span>
+                  <span className="text-right tabular-nums">{audienceNumber(d.requests)}</span>
+                  <div className="h-2 rounded bg-slate-800">
+                    {d.requests !== null && (
+                      <div
+                        className="h-2 rounded bg-emerald-500"
+                        style={{ width: `${(100 * d.requests) / max}%` }}
+                      />
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </article>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {[
+              ["Clients auto-déclarés", totals.agents],
+              ["Formats", totals.representations],
+              ["Réponses HTTP", totals.responses],
+              ["Provenances", totals.referrals],
+              ["Routes", totals.routes],
+            ].map(([label, group]) => (
+              <article
+                key={label}
+                className="rounded-xl border border-slate-700 bg-slate-900/60 p-4"
+              >
+                <h3 className="font-semibold">{label}</h3>
+                <dl className="mt-2 space-y-1 text-sm">
+                  {Object.entries(group || {})
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([k, v]) => (
+                      <div key={k} className="flex justify-between gap-2">
+                        <dt>{audienceLabels[k] || k}</dt>
+                        <dd className="tabular-nums">{audienceNumber(v)}</dd>
+                      </div>
+                    ))}
+                </dl>
+              </article>
+            ))}
+          </div>
+          <article className="rounded-xl border border-slate-700 bg-slate-900/60 p-5">
+            <h3 className="font-semibold">Documents consultés</h3>
+            {docs ? (
+              <>
+                <p className="mt-2 text-xs text-slate-400">
+                  {docs.observed_days} jour(s) d'observation documentaire ·{" "}
+                  {docs.distinct_tracked ?? "—"} chemins suivis ·{" "}
+                  {audienceNumber(docs.other_requests)} requêtes hors capacité. Classement des
+                  chemins suivis, non nécessairement exhaustif. Sondes comprises.
+                </p>
+                <div className="mt-3 divide-y divide-slate-800">
+                  {docs.top_tracked.map((d) => (
+                    <div className="flex gap-3 justify-between py-2 text-sm" key={d.path}>
+                      <a
+                        className="break-all text-emerald-300 underline"
+                        href={"https://corpus.fractavolta.com" + d.path}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {d.path}
+                      </a>
+                      <span className="tabular-nums">{audienceNumber(d.requests)}</span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p className="mt-2 text-slate-400">Pas encore de données documentaires.</p>
+            )}
+          </article>
+        </>
+      )}
+      <p className="text-sm">
+        <a href="http://fracta2:8794/nasa/traffic" className="text-emerald-300 underline">
+          Observation native (Tailnet)
+        </a>
+      </p>
+    </section>
+  );
+}
+
 export default function NasaPage() {
   const { session, loading } = useSupabase();
   const { hash, search } = useLocation();
@@ -287,6 +406,7 @@ export default function NasaPage() {
     ...(accessClass === "principal"
       ? [
           ...(control?.observer ? [["infrastructure", "Infrastructure"]] : []),
+          ["audience", "Audience"],
           ["fbf", "FBF — Anomalies"],
           ["commissioned-work", "Travaux COP"],
           ...(control?.cockpit ? [["continuations", "Continuations"]] : []),
@@ -574,6 +694,10 @@ export default function NasaPage() {
               .
             </p>
           </section>
+        ) : null}
+
+        {accessClass === "principal" ? (
+          <NasaAudiencePanel view={control?.observer?.view?.audience} />
         ) : null}
 
         {accessClass === "principal" ? <NasaFbfPanel view={control?.observer?.view?.fbf} /> : null}

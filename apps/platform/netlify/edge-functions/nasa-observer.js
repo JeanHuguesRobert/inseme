@@ -330,13 +330,110 @@ export function projectNasaConvergence(value, now = new Date()) {
   };
 }
 
+// Allowlisted, bounded projection of the existing ONA aggregate. No raw edge records.
+export function projectNasaAudience(value) {
+  if (
+    value?.schema !== "operium.nasa.corpus-traffic.v1" ||
+    value.source_node !== "fracta2" ||
+    value.origin !== "https://corpus.fractavolta.com"
+  )
+    return null;
+  if (!["observed", "stale", "unavailable"].includes(value.state)) return null;
+  const timestamp = (v) =>
+    typeof v === "string" && Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : null;
+  const categories = {
+    agents: [
+      "claimed_googlebot",
+      "claimed_bingbot",
+      "claimed_oai_searchbot",
+      "claimed_chatgpt_user",
+      "claimed_gptbot",
+      "claimed_other_crawler",
+      "synthetic_probe",
+      "unclassified",
+    ],
+    representations: ["html", "markdown", "json", "raw", "llm", "xml", "text", "binary", "other"],
+    responses: ["success", "not_modified", "redirect", "client_error", "server_error", "other"],
+    referrals: ["none", "same_origin", "github", "search_engine", "other"],
+    routes: [
+      "home",
+      "concepts",
+      "books",
+      "contribution",
+      "search",
+      "llms",
+      "llms_full",
+      "robots",
+      "sitemap",
+      "corpus_resource",
+      "other",
+    ],
+  };
+  const totals =
+    value.totals && count(value.totals.requests) !== null
+      ? {
+          requests: value.totals.requests,
+          ...Object.fromEntries(
+            Object.entries(categories).map(([group, keys]) => [
+              group,
+              Object.fromEntries(
+                keys.flatMap((key) =>
+                  count(value.totals[group]?.[key]) === null
+                    ? []
+                    : [[key, value.totals[group][key]]]
+                )
+              ),
+            ])
+          ),
+        }
+      : null;
+  const days = (Array.isArray(value.days) ? value.days : [])
+    .slice(-30)
+    .filter((d) => typeof d?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.date))
+    .map((d) => ({
+      date: d.date,
+      requests: count(d.requests),
+      document_observed: d.document_observed === true,
+    }));
+  const d = value.document_summary;
+  const documents =
+    d && count(d.observed_days) !== null && d.observed_days <= 30 && Array.isArray(d.top_tracked)
+      ? {
+          observed_days: d.observed_days,
+          distinct_tracked: count(d.distinct_tracked),
+          other_requests: count(d.other_requests),
+          top_tracked: d.top_tracked
+            .slice(0, 50)
+            .filter(
+              (x) =>
+                typeof x?.path === "string" &&
+                x.path.length <= 180 &&
+                /^\/[A-Za-z0-9._-]+\/[^?#]+$/.test(x.path) &&
+                !Array.from(x.path).some((c) => c.charCodeAt(0) <= 32 || c.charCodeAt(0) === 127) &&
+                !x.path.split("/").some((p) => p === "." || p === "..") &&
+                count(x.requests) !== null
+            )
+            .map((x) => ({ path: x.path, requests: x.requests })),
+        }
+      : null;
+  return {
+    state: value.state,
+    source_updated_at: timestamp(value.source_updated_at),
+    observed_at: timestamp(value.observed_at),
+    totals,
+    days,
+    document_summary: documents,
+  };
+}
+
 export function projectLocalNasaStatus(
   node,
   fleet,
   peers = null,
   soma = null,
   now = new Date(),
-  fbf = null
+  fbf = null,
+  audience = null
 ) {
   return {
     schema: "inseme.nasa.fractanode_view.v1",
@@ -382,6 +479,7 @@ export function projectLocalNasaStatus(
         }
       : null,
     fbf: projectNasaFbf(fbf),
+    audience: projectNasaAudience(audience),
     neighbors: projectNasaNeighbors(peers, node, fleet, now),
     compute: projectNasaComputeEvidence(soma, node),
     fleet: fleet
@@ -427,13 +525,15 @@ export async function readLocalNasaObserver(origin, fetchImpl = fetch) {
     if (!json || typeof json !== "object") throw new Error("observer_response_invalid");
     return json;
   };
-  const [nodeResult, fleetResult, peerResult, somaResult, fbfResult] = await Promise.allSettled([
-    readJson("/node/status"),
-    readJson("/cgi-bin/fleet"),
-    readJson("/node/peers?fresh=0"),
-    readJson("/soma/object"),
-    readJson("/node/fbf"),
-  ]);
+  const [nodeResult, fleetResult, peerResult, somaResult, fbfResult, audienceResult] =
+    await Promise.allSettled([
+      readJson("/node/status"),
+      readJson("/cgi-bin/fleet"),
+      readJson("/node/peers?fresh=0"),
+      readJson("/soma/object"),
+      readJson("/node/fbf"),
+      readJson("/nasa/traffic.json"),
+    ]);
   const node = nodeResult.status === "fulfilled" ? nodeResult.value : null;
   const fleet = fleetResult.status === "fulfilled" ? fleetResult.value : null;
   const peers = peerResult.status === "fulfilled" ? peerResult.value : null;
@@ -447,7 +547,8 @@ export async function readLocalNasaObserver(origin, fetchImpl = fetch) {
       peers,
       soma,
       new Date(),
-      fbfResult.status === "fulfilled" ? fbfResult.value : null
+      fbfResult.status === "fulfilled" ? fbfResult.value : null,
+      audienceResult.status === "fulfilled" ? audienceResult.value : null
     ),
   };
 }

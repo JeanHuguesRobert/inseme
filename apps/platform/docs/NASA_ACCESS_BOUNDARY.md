@@ -195,3 +195,14 @@ do not establish completion. Historical verified batch totals remain
 visible with an explicit partial-history indicator. No raw plans, logs,
 paths or policy fields are exposed; the authenticated read boundary is
 unchanged.
+
+## Corpus Audience (2026-12-26)
+
+The Principal-only observer adds a sixth fixed loopback GET,
+`/nasa/traffic.json`, and an Audience section in John. It projects only the
+bounded daily counts, known aggregate categories, source freshness and up to
+50 admitted document keys already observed by ONA. Missing dates remain
+unknown; crawler labels are self-declared; the current UTC day is partial.
+No raw Caddy records, new collector, permissions or delegate access are added.
+The static frontend and the running Deno handler must both be updated before
+claiming the authenticated feature is effective.

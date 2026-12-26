@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   projectLocalNasaStatus,
+  projectNasaAudience,
   projectNasaFbf,
   projectNasaConvergence,
   projectNasaCollection,
@@ -149,7 +150,7 @@ test("Observer cannot be made into SSRF by supplying another origin", async () =
   assert.equal((await readLocalNasaObserver("")).status, "not_configured");
 });
 
-test("read-only ONA fetches five fixed local GET endpoints", async () => {
+test("read-only ONA fetches six fixed local GET endpoints", async () => {
   const paths = [];
   const localFetch = async (url, init) => {
     paths.push([url, init.method, init.headers.Accept]);
@@ -169,6 +170,7 @@ test("read-only ONA fetches five fixed local GET endpoints", async () => {
   assert.equal(result.view.compute.cpu_load_1m.value, 1.25);
   assert.deepEqual(paths.map((v) => v[0]).sort(), [
     "http://127.0.0.1:8794/cgi-bin/fleet",
+    "http://127.0.0.1:8794/nasa/traffic.json",
     "http://127.0.0.1:8794/node/fbf",
     "http://127.0.0.1:8794/node/peers?fresh=0",
     "http://127.0.0.1:8794/node/status",
@@ -363,5 +365,40 @@ test("collection view preserves historical measurements and separates completion
     projectNasaConvergence({ schema: "operium.node.convergence.v1", items: [], collection: c }, at)
       .collection.verified_removed,
     68
+  );
+});
+
+test("Audience projection retains bounded aggregates, never raw request records", () => {
+  const raw = {
+    schema: "operium.nasa.corpus-traffic.v1",
+    origin: "https://corpus.fractavolta.com",
+    source_node: "fracta2",
+    state: "observed",
+    source_updated_at: "2026-12-26T11:00:00Z",
+    totals: { requests: 3, agents: { claimed_gptbot: 3, SECRET: 4 } },
+    days: [
+      { date: "2026-12-25", requests: null },
+      { date: "2026-12-26", requests: 3 },
+    ],
+    document_summary: {
+      observed_days: 1,
+      distinct_tracked: 1,
+      other_requests: 0,
+      top_tracked: [
+        { path: "/repo/a.md", requests: 3, ip: "SECRET" },
+        { path: "/repo/b.md?q=SECRET", requests: 4 },
+      ],
+    },
+    raw_records: ["SECRET"],
+  };
+  const view = projectNasaAudience(raw);
+  assert.equal(view.totals.requests, 3);
+  assert.equal(view.days[0].requests, null);
+  assert.deepEqual(view.document_summary.top_tracked, [{ path: "/repo/a.md", requests: 3 }]);
+  assert.doesNotMatch(JSON.stringify(view), /SECRET/);
+  assert.equal(projectNasaAudience({ ...raw, source_node: "other" }), null);
+  assert.equal(
+    projectLocalNasaStatus(node, fleet, null, null, at, null, raw).audience.totals.requests,
+    3
   );
 });
