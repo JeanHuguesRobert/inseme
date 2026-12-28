@@ -117,6 +117,18 @@ Cette couche ne copie pas le récit historique lui-même. Elle en expose les mé
 
 La généralisation des correspondances est traitée comme un lot : le manifeste territorial reçoit plusieurs `place_links` explicites, puis un seul `sync-corte-territory.mjs` régénère les lieux mémoire, le registre des correspondances et les `place_ref` Olé Olé correspondants.
 
-Le batch pilote courant relie cinq lieux : Citadelle, Cours Paoli, Place Paoli, Gare de Corte et ancien Couvent des Capucins / L’Aiglon. Le système reste volontairement fermé à l'inférence : une nouvelle correspondance n'entre dans le batch que lorsqu'elle est déclarée `verified` dans le manifeste.
+Le batch pilote courant relie cinq lieux : Citadelle, Cours Paoli, Place Paoli, Gare de Corte et ancien Couvent des Capucins / L’Aiglon. Pour passer à l'échelle, les notices géoréférencées obtiennent en outre automatiquement un `place:corte-<slug>` déterministe. Une identité explicitement déclarée dans le manifeste reste `verified` ; une identité dérivée mécaniquement est `derived` et ne prétend pas à une correspondance éditoriale préexistante.
 
-Le synchroniseur consomme désormais le contenu canonique du dépôt via l'API GitHub, ce qui évite qu'un cache CDN de `raw.githubusercontent.com` retarde une propagation. Le même mécanisme pourra être généralisé aux futurs Livres Vivants.
+Le synchroniseur consomme désormais le contenu canonique du dépôt via l'API GitHub, ce qui évite qu'un cache CDN de `raw.githubusercontent.com` retarde une propagation. La règle de génération des `place_ref` est pure et déterministe : `corti:place:<id>` devient `place:corte-<id>`, sauf lorsqu'un lien explicite du manifeste fournit déjà une cible. Toute collision est une erreur de synchronisation.
+
+## Lieux géoréférencés : génération déterministe
+
+Le pilote Corte est maintenant généralisé à l'ensemble des notices géoréférencées de son atlas. La règle est pure :
+
+`corti:place:<id>` → `place:corte-<id>`
+
+Les cinq correspondances explicitement déclarées dans le manifeste restent `verified` et peuvent conserver un `place_ref` historique. Toutes les autres notices ponctuelles reçoivent un identifiant `derived` selon cette règle, sans inférence sémantique ou géographique.
+
+État du pilote : 62 notices, 49 géoréférencées, 49 `place_ref` territoriaux, dont 5 `verified` et 44 `derived` ; 13 notices restent `unmapped` faute de géométrie publiée. Les collisions de `place_ref` font échouer la synchronisation.
+
+Une identité `derived` signifie seulement « objet territorial déterministe issu de l'atlas » ; elle ne prétend pas qu'un ancien `place_ref` Olé Olé ou une identité éditoriale différente lui soit équivalente.

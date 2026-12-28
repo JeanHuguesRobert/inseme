@@ -10,435 +10,435 @@
     {
       "corti_place_id": "corti:place:citadelle",
       "oleole_place_ref": "place:corte-citadelle",
-      "state": "linked",
+      "state": "verified",
       "basis": "explicit identity: same Citadelle de Corte",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:rue-colonel-feracci",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-rue-colonel-feracci",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:chapelle-sainte-croix",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-chapelle-sainte-croix",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:a-riccia",
       "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "state": "unmapped",
+      "basis": "no published point geometry",
       "geometry_in_source": false
     },
     {
       "corti_place_id": "corti:place:baliri",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-baliri",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:cours-paoli",
       "oleole_place_ref": "place:corte-cours-paoli",
-      "state": "linked",
+      "state": "verified",
       "basis": "explicit identity: same Cours Paoli of Corte",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:panate",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-panate",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:fontaine-panate",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-fontaine-panate",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:place-paoli",
       "oleole_place_ref": "place:corte-place-paoli",
-      "state": "linked",
+      "state": "verified",
       "basis": "explicit identity: same Place Paoli of Corte",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:gare",
       "oleole_place_ref": "place:corte-gare",
-      "state": "linked",
+      "state": "verified",
       "basis": "explicit identity: same Gare de Corte",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:place-padoue",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-place-padoue",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:a-loghja",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-a-loghja",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:e-scaravaglie",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-e-scaravaglie",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:a-sculiscia",
       "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "state": "unmapped",
+      "basis": "no published point geometry",
       "geometry_in_source": false
     },
     {
       "corti_place_id": "corti:place:fontaine-quatre-canons",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-fontaine-quatre-canons",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:place-d-arme",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-place-d-arme",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:hotel-de-ville",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-hotel-de-ville",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:castellacce",
       "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "state": "unmapped",
+      "basis": "no published point geometry",
       "geometry_in_source": false
     },
     {
       "corti_place_id": "corti:place:casa-trecenti-patroni",
       "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "state": "unmapped",
+      "basis": "no published point geometry",
       "geometry_in_source": false
     },
     {
       "corti_place_id": "corti:place:caserne-padoue",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-caserne-padoue",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:palais-national",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-palais-national",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:campus-grossetti",
       "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "state": "unmapped",
+      "basis": "no published point geometry",
       "geometry_in_source": false
     },
     {
       "corti_place_id": "corti:place:poggio-del-palazzo",
       "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "state": "unmapped",
+      "basis": "no published point geometry",
       "geometry_in_source": false
     },
     {
       "corti_place_id": "corti:place:suaricce",
       "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "state": "unmapped",
+      "basis": "no published point geometry",
       "geometry_in_source": false
     },
     {
       "corti_place_id": "corti:place:castellu-tusani",
       "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "state": "unmapped",
+      "basis": "no published point geometry",
       "geometry_in_source": false
     },
     {
       "corti_place_id": "corti:place:san-giovanni",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-san-giovanni",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:santa-mariona",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-santa-mariona",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:annonciation",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-annonciation",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:maison-gaffori",
       "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "state": "unmapped",
+      "basis": "no published point geometry",
       "geometry_in_source": false
     },
     {
       "corti_place_id": "corti:place:monument-gaffori",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-monument-gaffori",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:place-gaffori",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-place-gaffori",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:monument-paoli",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-monument-paoli",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:monument-padoue",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-monument-padoue",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:jardin-mairie",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-jardin-mairie",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:monument-morts",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-monument-morts",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:campus-mariani",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-campus-mariani",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:campus-grimaldi",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-campus-grimaldi",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:batiment-desanti",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-batiment-desanti",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:batiment-edmond-simeoni",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-batiment-edmond-simeoni",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:musee-corse",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-musee-corse",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:ecole-porette",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-ecole-porette",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:talkinon-problematic",
       "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "state": "unmapped",
+      "basis": "no published point geometry",
       "geometry_in_source": false
     },
     {
       "corti_place_id": "corti:place:maison-arrighi-casanova",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-maison-arrighi-casanova",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:immeuble-1-cours-paoli",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-immeuble-1-cours-paoli",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:immeuble-2-place-gaffori",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-immeuble-2-place-gaffori",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:immeuble-11-rue-feracci",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-immeuble-11-rue-feracci",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:maison-minesteggio",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-maison-minesteggio",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:couvent-saint-francois",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-couvent-saint-francois",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:talkinon-tour-guet-candidate",
       "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "state": "unmapped",
+      "basis": "no published point geometry",
       "geometry_in_source": false
     },
     {
       "corti_place_id": "corti:place:u-casinu-gaffory",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-u-casinu-gaffory",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:loge-sincere-amitie",
       "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "state": "unmapped",
+      "basis": "no published point geometry",
       "geometry_in_source": false
     },
     {
       "corti_place_id": "corti:place:minesteja-lieu-dit",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-minesteja-lieu-dit",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:source-minesteghju",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-source-minesteghju",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:monte-cecu",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-monte-cecu",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:serra-d-avena",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-serra-d-avena",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:talkinon-promontoire-sud",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-talkinon-promontoire-sud",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:saint-pancrace",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-saint-pancrace",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:saint-antoine",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-saint-antoine",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:saint-theophile",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-saint-theophile",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:san-brancaccio",
       "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "state": "unmapped",
+      "basis": "no published point geometry",
       "geometry_in_source": false
     },
     {
       "corti_place_id": "corti:place:couvent-capucins",
       "oleole_place_ref": "place:corte-couvent-capucins",
-      "state": "linked",
+      "state": "verified",
       "basis": "explicit identity: same former Couvent des Capucins / L’Aiglon of Corte",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:saint-marcel",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-saint-marcel",
+      "state": "derived",
+      "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
     }
   ]

@@ -42,6 +42,7 @@ for (const match of manifestText.matchAll(linkPattern)) {
 }
 const sourceHash = crypto.createHash("sha256").update(JSON.stringify({ atlas, manifestText })).digest("hex");
 const georeferenced = places.filter((p) => p.geometry?.type === "Point");
+const canonicalRef = (p) => `place:corte-${slug(p.id)}`;
 
 const atlasById = new Map(places.map((p) => [p.id, p]));
 const memoryPlaces = georeferenced.map((p) => ({
@@ -52,7 +53,7 @@ const memoryPlaces = georeferenced.map((p) => ({
   lat: p.geometry.coordinates[1],
   lng: p.geometry.coordinates[0],
   url: `https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-${slug(p.id)}`,
-  oleole_place_ref: manifestLinks.get(p.id)?.oleole_place_ref ?? null,
+  oleole_place_ref: manifestLinks.get(p.id)?.oleole_place_ref ?? canonicalRef(p),
   events: p.events || [],
   manuscript_chapters: p.manuscript_chapters || [],
   sources: p.sources || [],
@@ -60,20 +61,41 @@ const memoryPlaces = georeferenced.map((p) => ({
   protection: p.protection || null,
 }));
 
-const links = places.map((p) => ({
-  corti_place_id: p.id,
-  oleole_place_ref: manifestLinks.get(p.id)?.oleole_place_ref ?? null,
-  state: manifestLinks.has(p.id) ? "linked" : "unlinked",
-  basis: manifestLinks.get(p.id)?.basis ?? "not yet explicitly established",
-  geometry_in_source: Boolean(p.geometry),
-}));
+const existingExplicitRefs = new Set([...manifestLinks.values()].map((x) => x.oleole_place_ref));
+const generatedRefs = new Map();
+for (const p of places.filter((x) => x.geometry?.type === "Point")) {
+  const ref = manifestLinks.get(p.id)?.oleole_place_ref ?? canonicalRef(p);
+  const previous = generatedRefs.get(ref);
+  if (previous && previous !== p.id) throw new Error(`place_ref_collision:${ref}:${previous}:${p.id}`);
+  generatedRefs.set(ref, p.id);
+}
+const links = places.map((p) => {
+  if (!p.geometry || p.geometry.type !== "Point") {
+    return {
+      corti_place_id: p.id,
+      oleole_place_ref: null,
+      state: "unmapped",
+      basis: "no published point geometry",
+      geometry_in_source: false,
+    };
+  }
+  const explicit = manifestLinks.get(p.id);
+  return {
+    corti_place_id: p.id,
+    oleole_place_ref: explicit?.oleole_place_ref ?? canonicalRef(p),
+    state: explicit ? "verified" : "derived",
+    basis: explicit?.basis ?? "deterministic territorial ref derived from corti place id",
+    geometry_in_source: true,
+  };
+});
 
 const generated = `// GENERATED FROM the Corti Living Book atlas.\n// Do not edit by hand; run: node scripts/sync-corte-territory.mjs\nexport const CORTE_MEMORY_PLACES = ${JSON.stringify(memoryPlaces, null, 2)};\n`;
-const linkedSeeds = [...manifestLinks.entries()].map(([sourceId, link]) => {
-  const p = atlasById.get(sourceId);
-  if (!p?.geometry || p.geometry.type !== "Point") return null;
-  const type = String(p.type || "poi");
-  const classification = type.includes("voie") ? "place" : type.includes("édifice") || type.includes("fortification") || type.includes("gare") ? "poi" : "poi";
+const manualPlaceSeedText = await fs.readFile(path.join(ROOT, "packages/brique-oleole/src/lib/places-seed.js"), "utf8");
+const manualPlaceIds = new Set([...manualPlaceSeedText.matchAll(/id:\s*[\"]([^\"]+)[\"]/g)].map((m) => m[1]));
+const linkedSeeds = links.filter((link) => link.oleole_place_ref && !manualPlaceIds.has(link.oleole_place_ref)).map((link) => {
+  const p = atlasById.get(link.corti_place_id);
+  const type = String(p?.type || "poi");
+  const classification = type.includes("voie") || type.includes("place") ? "place" : "poi";
   return {
     id: link.oleole_place_ref,
     name: p.name,
@@ -83,8 +105,9 @@ const linkedSeeds = [...manifestLinks.entries()].map(([sourceId, link]) => {
     status: "open",
     precision_default: "poi",
     territory_source: p.id,
+    territory_link_state: link.state,
   };
-}).filter(Boolean);
+});
 const generatedSeeds = `// GENERATED FROM the Corti Living Book territory manifest + atlas.\n// Do not edit by hand; run: node scripts/sync-corte-territory.mjs\nexport const CORTE_LINKED_PLACE_SEEDS = ${JSON.stringify(linkedSeeds, null, 2)};\n`;
 const registry = JSON.stringify({
   schema: "living-territory-place-links/v1",
@@ -97,8 +120,9 @@ const registry = JSON.stringify({
 console.log(JSON.stringify({
   places: places.length,
   georeferenced: georeferenced.length,
-  linked: links.filter((x) => x.state === "linked").length,
-  unlinked: links.filter((x) => x.state === "unlinked").length,
+  verified: links.filter((x) => x.state === "verified").length,
+  derived: links.filter((x) => x.state === "derived").length,
+  unmapped: links.filter((x) => x.state === "unmapped").length,
   outputs: [OUTPUT, REGISTRY, PLACE_SEEDS],
 }, null, 2));
 
