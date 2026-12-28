@@ -78,7 +78,7 @@ Le synchroniseur `scripts/sync-corte-territory.mjs` :
 
 Les correspondances `corti:place:* → place_ref` sont déclarées dans `territory-manifest.yml`. Olé Olé ne contient donc pas de décision cachée qu'une mise à jour du Livre Vivant pourrait laisser derrière elle.
 
-Commandes depuis `apps/oleole` : `pnpm sync:territory:corte` pour régénérer, `pnpm check:territory:corte` pour vérifier la concordance sans écrire.
+Commandes depuis `apps/oleole` : `pnpm sync:territory:corte` pour régénérer, `pnpm check:territory:corte` pour vérifier la concordance sans écrire, puis `pnpm check:territory:places:corte` pour vérifier que chaque correspondance reliée possède bien son seed, son dossier mémoire et une géométrie identique.
 
 Les correspondances de lieux ne sont jamais déduites. Une évolution du nom, de la géométrie ou de la structure de l'atlas peut donc être propagée automatiquement, tandis qu'une nouvelle identité entre un lieu du Livre Vivant et un `place_ref` Olé Olé doit faire l'objet d'une relation explicite.
 
