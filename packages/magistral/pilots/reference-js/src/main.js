@@ -11,6 +11,7 @@ import {
   sanitizeNodeForPersistence,
 } from "../../../src/router.js";
 import { invokeAcpStdio } from "./acp-executor.js";
+import { guardReferenceChatInvocation, routeReferenceChat } from "./native-chat-boundary.js";
 import {
   createEmbeddingServiceConfig,
   handleEmbeddingRequest,
@@ -128,10 +129,11 @@ async function boot() {
     map: mapNodes,
     apiKeys,
     log: console.warn,
-    invokeNode: ({ node, payload, headers }) =>
+    invokeNode: guardReferenceChatInvocation(({ node, payload, headers }) =>
       node.adapter === "acp_stdio"
         ? invokeAcpStdio({ node, payload })
-        : fetch(node.url, { method: "POST", headers, body: JSON.stringify(payload) }),
+        : fetch(node.url, { method: "POST", headers, body: JSON.stringify(payload) })
+    ),
   });
 
   // Hook up persistence
@@ -518,7 +520,7 @@ async function boot() {
       const tier = payload.model || "fast";
 
       try {
-        const upstreamRes = await route(payload, tier);
+        const upstreamRes = await routeReferenceChat({ route, getMap }, payload, tier);
         // Proxy all response headers + body natively
         for (const [key, val] of upstreamRes.headers.entries()) {
           corsHeaders.set(key, val);
