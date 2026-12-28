@@ -10,8 +10,11 @@ import { isCorsicaCoordinate } from "../lib/context-location.js";
 
 const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
 const AGENDA_URL = "https://agenda.corsica/flux/corte.ics";
+const EDF_URL = "https://opendata-corse.edf.fr/data-fair/api/v1/datasets/ecorsicawatt/lines";
+const EDF_TTL_MS = 15 * 60 * 1000;
 const AGENDA_TTL_MS = 15 * 60 * 1000;
 let agendaCache = { fetched_at: 0, items: null };
+let energyCache = { fetched_at: 0, observation: null };
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -28,6 +31,52 @@ function json(data, status = 200) {
 function numberParam(params, key) {
   const value = Number(params.get(key));
   return Number.isFinite(value) ? value : null;
+}
+
+async function fetchCorsicaEnergy(now = new Date()) {
+  const age = Date.now() - energyCache.fetched_at;
+  if (energyCache.observation && age < EDF_TTL_MS) return energyCache.observation;
+  const start = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  const end = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+  const qs = `dateheure:[${start.toISOString().slice(0, 10)} TO ${end.toISOString().slice(0, 10)}]`;
+  const url = new URL(EDF_URL);
+  url.searchParams.set("size", "96");
+  url.searchParams.set("sort", "-dateheure");
+  url.searchParams.set("qs", qs);
+  url.searchParams.set(
+    "select",
+    "dateheure,signal,signal_horaire_couleur,signal_horaire_taux_recharge_conseille"
+  );
+  const response = await fetch(url, { headers: { Accept: "application/json" } });
+  if (!response.ok) throw new Error(`edf_${response.status}`);
+  const payload = await response.json();
+  const rows = Array.isArray(payload.results) ? payload.results : [];
+  const nowMs = now.getTime();
+  const candidates = rows
+    .map((row) => ({ ...row, timestamp_ms: Date.parse(row.dateheure) }))
+    .filter((row) => Number.isFinite(row.timestamp_ms) && row.timestamp_ms <= nowMs)
+    .sort((a, b) => b.timestamp_ms - a.timestamp_ms);
+  const latest = candidates[0];
+  if (!latest) return null;
+  const observation = {
+    status: "available",
+    value: latest.signal_horaire_couleur || latest.signal,
+    signal: latest.signal,
+    color: latest.signal_horaire_couleur || null,
+    recharge_percent: latest.signal_horaire_taux_recharge_conseille ?? null,
+    observed_at: latest.dateheure,
+    scope: "Corse",
+    resolution: "regional",
+    epistemic_type: "observation",
+    source: {
+      provider: "EDF Corse / eCorsicaWatt",
+      url: "https://opendata-corse.edf.fr/datasets/ecorsicawatt",
+      api: EDF_URL,
+      licence: "Licence Ouverte / Open Licence 2.0",
+    },
+  };
+  energyCache = { fetched_at: Date.now(), observation };
+  return observation;
 }
 
 function unfoldIcs(text) {
@@ -163,9 +212,10 @@ export default async function handler(req) {
   upstream.searchParams.set("timezone", "Europe/Paris");
 
   try {
-    const [weatherResponse, events] = await Promise.all([
+    const [weatherResponse, events, energy] = await Promise.all([
       fetch(upstream, { headers: { Accept: "application/json" } }),
       fetchCorteEvents(),
+      fetchCorsicaEnergy(),
     ]);
     if (!weatherResponse.ok) return json({ error: "atmosphere_source_unavailable" }, 503);
     const source = await weatherResponse.json();
@@ -194,7 +244,7 @@ export default async function handler(req) {
           },
         },
         mobility: { status: "unknown", reason: "no_fresh_source" },
-        energy: { status: "unknown", reason: "edf_collector_not_connected" },
+        energy: energy || { status: "unknown", reason: "source_unavailable", scope: "Corse" },
         charging: { status: "unknown", reason: "irve_source_not_connected" },
         events: {
           status: events.length ? "available" : "none",

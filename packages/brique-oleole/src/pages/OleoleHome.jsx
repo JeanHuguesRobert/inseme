@@ -162,9 +162,32 @@ function ContextPanel({ places, selectedPlace, presenceAggregate, onChoosePlace,
             </strong>
             <small>{t("context.humanNote")}</small>
           </article>
+          {context.energy?.status === "available" ? (
+            <article className="oleole-context__card oleole-context__card--energy">
+              <span>{t("context.energy")}</span>
+              <strong>{t(`context.energySignal.${context.energy.color || "unknown"}`)}</strong>
+              <small>
+                {t("context.energyScope")}: {context.energy.scope} ·{" "}
+                {t("context.energyRecharge", {
+                  percent: context.energy.recharge_percent,
+                })}
+              </small>
+              <small>{t("context.energyObserved", { when: context.energy.observed_at })}</small>
+              <small>
+                <a href={context.energy.source.url} target="_blank" rel="noreferrer">
+                  {context.energy.source.provider}
+                </a>
+              </small>
+            </article>
+          ) : (
+            <article className="oleole-context__card">
+              <span>{t("context.energy")}</span>
+              <strong>{t("context.unknown")}</strong>
+              <small>{t("context.energyScopeUnknown")}</small>
+            </article>
+          )}
           {[
             ["mobility", context.mobility],
-            ["energy", context.energy],
             ["charging", context.charging],
           ].map(([key, item]) => (
             <article key={key} className="oleole-context__card">
