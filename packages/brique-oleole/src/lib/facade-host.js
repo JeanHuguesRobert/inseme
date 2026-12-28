@@ -1,11 +1,11 @@
 /**
  * Olé Olé = façade de service d’Agent JHN (même Twin, même code).
  *
- * Hosts that mount this façade (same Netlify site / same artefact):
- *   - oleole.acorsica.org              → CANONICAL public site
+ * Hosts that mount this façade:
+ *   - oleole.acorsica.org              → CANONICAL public site (Fracta2/Caddy)
  *     (éditeur / publisher au sens légal : association C.O.R.S.I.C.A.)
  *   - oleole.baronsmariani.org         → Twin facet (same service, under JHN)
- *   - oleole-acorsica.netlify.app, etc. → preview / transitional
+ *   - oleole-acorsica.netlify.app, etc. → historical / auxiliary preview
  *   - ?facade=oleole on any host       → dev / smoke
  *
  * Never invent a second agent; John remains the conversational agent.
