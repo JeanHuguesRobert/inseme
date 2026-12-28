@@ -11,7 +11,11 @@ import {
   sanitizeNodeForPersistence,
 } from "../../../src/router.js";
 import { invokeAcpStdio } from "./acp-executor.js";
-import { guardReferenceChatInvocation, routeReferenceChat } from "./native-chat-boundary.js";
+import {
+  guardReferenceChatInvocation,
+  routeReferenceChat,
+  isCloudflareChatNode,
+} from "./native-chat-boundary.js";
 import {
   createEmbeddingServiceConfig,
   handleEmbeddingRequest,
@@ -102,7 +106,8 @@ async function readConfigFromStdin() {
   }
 }
 
-async function boot() {
+// Only trusted server composition can supply the native operation resolver.
+export async function boot({ resolveNativeOperation } = {}) {
   const config = await readConfigFromStdin();
 
   const host = config.runtime?.host || "127.0.0.1";
@@ -200,6 +205,13 @@ async function boot() {
             id: node.id,
             adapter: node.adapter || "http",
             tier: node.tier,
+            ...(isCloudflareChatNode(node)
+              ? {
+                  admission_required: true,
+                  service_binding:
+                    typeof resolveNativeOperation === "function" ? "configured" : "unbound",
+                }
+              : {}),
           }))
           .concat(
             embeddingService.enabled
@@ -520,7 +532,10 @@ async function boot() {
       const tier = payload.model || "fast";
 
       try {
-        const upstreamRes = await routeReferenceChat({ route, getMap }, payload, tier);
+        const upstreamRes = await routeReferenceChat({ route, getMap }, payload, tier, {
+          resolveNativeOperation,
+          httpRequest: req,
+        });
         // Proxy all response headers + body natively
         for (const [key, val] of upstreamRes.headers.entries()) {
           corsHeaders.set(key, val);

@@ -421,7 +421,7 @@ export function createRouter({
   async function route(
     payload,
     tier = "fast",
-    { strictTier = false, receiptAccounting = null } = {}
+    { strictTier = false, receiptAccounting = null, invocationContext = undefined } = {}
   ) {
     if (
       receiptAccounting !== null &&
@@ -533,12 +533,28 @@ export function createRouter({
 
       try {
         const res = invokeNode
-          ? await invokeNode({ node, payload: nodePayload, headers })
+          ? await invokeNode({
+              node,
+              payload: nodePayload,
+              headers,
+              ...(invocationContext === undefined ? {} : { invocationContext }),
+            })
           : await fetch(node.url, {
               method: "POST",
               headers,
               body: JSON.stringify(nodePayload),
             });
+
+        // A request-specific COP refusal must not disable the shared provider
+        // for every other admitted consumer of the resident router.
+        if (receiptAccounting && res.status === 403) {
+          registry.recordError(node.id, "COP admission refused");
+          logEntry.error = "COP admission refused";
+          logEntry.latencyMs = Date.now() - startTime;
+          logEntry.status = res.status;
+          trafficLog.append(logEntry);
+          return res;
+        }
 
         if (res.status === 429 || res.status === 402 || res.status === 403) {
           registry.markExhausted(

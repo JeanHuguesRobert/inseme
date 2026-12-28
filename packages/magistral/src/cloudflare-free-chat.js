@@ -93,7 +93,7 @@ function validHistory(messages, names) {
 
 /** Only the bounded, non-streaming native tool-choice contract needed by
  * a mediator. All input originates from an approved host projection. */
-function validate(request) {
+export function isCloudflareFreeChatRequest(request) {
   if (
     !keys(request, ["messages", "tools", "tool_choice", "max_tokens"]) ||
     request.tool_choice !== "auto" ||
@@ -129,7 +129,7 @@ function validate(request) {
 // Only the trusted host supplies a work deadline. Do not start a second
 // timeout at each transport stage or infer a deadline from the model request.
 export async function runCloudflareFreeChat({ vault, request, fetchImpl = fetch, signal } = {}) {
-  if (!validate(request)) return fail("refused", "invalid_chat_request");
+  if (!isCloudflareFreeChatRequest(request)) return fail("refused", "invalid_chat_request");
   if (typeof vault?.withSecret !== "function" || typeof fetchImpl !== "function")
     return fail("refused", "provider_unconfigured");
   if (signal !== undefined && !(signal instanceof AbortSignal))
@@ -335,7 +335,7 @@ export function createCloudflareFreeChatInvoker({ invokeAdmitted, otherwise } = 
       tool_choice,
       ...(max_tokens === undefined ? {} : { max_tokens }),
     };
-    if (!validate(request) || input.payload?.stream === true)
+    if (!isCloudflareFreeChatRequest(request) || input.payload?.stream === true)
       return reply(fail("refused", "invalid_chat_request"), 400);
     let result;
     try {
@@ -392,8 +392,8 @@ export function createCloudflareFreeChatInvoker({ invokeAdmitted, otherwise } = 
 export function createCloudflareFreeJudgmentPort(router) {
   if (typeof router?.route !== "function" || typeof router?.getMap !== "function")
     throw TypeError("magistral_router_required");
-  return async (request) => {
-    if (!validate(request)) return fail("refused", "invalid_chat_request");
+  return async (request, invocationContext) => {
+    if (!isCloudflareFreeChatRequest(request)) return fail("refused", "invalid_chat_request");
     const nodes = router.getMap().filter((n) => n.tier === CF_FREE_CHAT_TIER);
     const offer = nodes.length === 1 ? cloudflareFreeJudgmentOffer(nodes[0]) : null;
     const catalog = createCapabilityCatalog({ offers: offer ? [offer] : [] });
@@ -412,6 +412,7 @@ export function createCloudflareFreeJudgmentPort(router) {
         CF_FREE_CHAT_TIER,
         {
           strictTier: true,
+          ...(invocationContext === undefined ? {} : { invocationContext }),
           receiptAccounting: ({ node, data }) =>
             nodeMatches(node) && data?.model === CF_FREE_CHAT_MODEL
               ? data._cloudflare_receipt_ref

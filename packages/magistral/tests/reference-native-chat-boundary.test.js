@@ -57,3 +57,98 @@ test("generic map dispatch cannot call an unbound Cloudflare node, including an 
   assert.equal(r.status, 200);
   assert.deepEqual(called, ["paid"]);
 });
+
+const request = {
+  model: "cloudflare-free",
+  stream: false,
+  messages: [{ role: "user", content: "A public fixture" }],
+  tools: [
+    {
+      type: "function",
+      function: { name: "answer", description: "Return an answer", parameters: { type: "object" } },
+    },
+  ],
+  tool_choice: "auto",
+  max_tokens: 512,
+};
+
+test("resident native route binds exactly one trusted operation per request, isolates callers, and retains COP receipt", async () => {
+  const calls = [];
+  let ordinary = 0;
+  const router = createRouter({
+    map: [paid, { ...CF_FREE_CHAT_NODE }],
+    log: () => {},
+    invokeNode: guardReferenceChatInvocation(async () => {
+      ordinary++;
+      throw Error("unexpected fallback");
+    }),
+  });
+  const resolveNativeOperation = async ({ request: exact, httpRequest }) => {
+    const id = httpRequest?.headers.get("x-fixture-admission");
+    if (!["a", "b", "no-receipt"].includes(id)) return null;
+    return async (input) => {
+      assert.deepEqual(input, exact);
+      calls.push({ id, text: input.messages[0].content });
+      await new Promise((r) => setTimeout(r, id === "a" ? 30 : 5));
+      return {
+        ok: true,
+        provider: "cloudflare_workers_free",
+        model: CF_FREE_CHAT_MODEL,
+        free_plan_verified: true,
+        choice: {
+          finish_reason: "tool_calls",
+          message: {
+            content: null,
+            tool_calls: [
+              { id: "fixture", type: "function", function: { name: "answer", arguments: "{}" } },
+            ],
+          },
+        },
+        usage: { neurons: 1.5, prompt_tokens: 22, completion_tokens: 10, total_tokens: 32 },
+        ...(id === "no-receipt" ? {} : { receipt_ref: "cop:event:fixture-" + id }),
+      };
+    };
+  };
+  const submit = (id, text, extra = {}) =>
+    routeReferenceChat(
+      router,
+      { ...request, messages: [{ role: "user", content: text }], ...extra },
+      "cloudflare-free",
+      {
+        resolveNativeOperation,
+        httpRequest: new Request("http://fixture.invalid", {
+          headers: { "x-fixture-admission": id },
+        }),
+      }
+    );
+  assert.equal((await submit("denied", "denied")).status, 403);
+  assert.equal(router.registry.get(CF_FREE_CHAT_NODE.id).status, "active");
+  const [a, b] = await Promise.all([submit("a", "first"), submit("b", "second")]);
+  for (const [response, id] of [
+    [a, "a"],
+    [b, "b"],
+  ]) {
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("X-COP-Accounting-Receipt"), "cop:event:fixture-" + id);
+    const body = await response.json();
+    assert.equal(body._cloudflare_receipt_ref, "cop:event:fixture-" + id);
+    assert.equal(body.usage.neurons, 1.5);
+  }
+  assert.deepEqual(
+    calls.slice(0, 2).sort((a, b) => a.id.localeCompare(b.id)),
+    [
+      { id: "a", text: "first" },
+      { id: "b", text: "second" },
+    ]
+  );
+  assert.equal((await submit("a", "forged", { receipt_ref: "cop:event:forged" })).status, 400);
+  assert.equal((await submit("a", "stream", { stream: true })).status, 400);
+  assert.equal((await submit("no-receipt", "missing")).status, 502);
+  assert.equal(calls.length, 3);
+  assert.equal(ordinary, 0);
+  assert.equal(
+    router.trafficLog.getEntries().filter((e) => e.accountingStatus === "recorded_externally")
+      .length,
+    2
+  );
+});
