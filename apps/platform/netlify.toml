@@ -1,5 +1,7 @@
-# Netlify evaluates these paths from the monorepo root, even though this file
-# lives in apps/platform. Keep every build artifact path root-relative.
+# Optional Netlify execution profile for auxiliary compute, disposable previews, and experiments.
+# It is NOT the canonical production publication path for jhn.baronsmariani.org; that path is
+# Fracta2/Caddy serving apps/platform/dist-jhn. Netlify evaluates these paths from the
+# monorepo root, even though this file lives in apps/platform. Keep artifact paths root-relative.
 [build]
   # Git publication is not a deployment request. Explicit CLI deploys remain available.
   ignore = "exit 0"

@@ -1,10 +1,12 @@
-name: Deploy or build JHN
+name: JHN — auxiliary Netlify execution
+
+# Historical filename retained for workflow compatibility. This workflow is NOT the JHN production deploy path.
 
 on:
   workflow_dispatch:
     inputs:
       artifact_only:
-        description: Build the JHN site for a separate deployment
+        description: Build the JHN artifact without auxiliary publication
         type: boolean
         default: false
 
@@ -18,12 +20,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      # Netlify is an auxiliary resource only. JHN production is served by Fracta2/Caddy.
       NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
       NETLIFY_SITE_ID: bfe156be-6efe-4d28-9d45-4c60fb5de6b5
     steps:
       - uses: actions/checkout@v4
 
-      - name: Require Netlify token
+      - name: Require Netlify token only for auxiliary publication
         if: ${{ !inputs.artifact_only }}
         run: |
           if [ -z "${NETLIFY_AUTH_TOKEN:-}" ]; then
@@ -60,7 +63,7 @@ jobs:
           path: ${{ runner.temp }}/jhn-dist.tar.gz
           retention-days: 1
 
-      - name: Deploy production
+      - name: Publish auxiliary Netlify artifact
         if: ${{ !inputs.artifact_only }}
         run: |
           pnpm exec netlify deploy \
@@ -68,13 +71,10 @@ jobs:
             --dir apps/platform/dist-jhn \
             --site "$NETLIFY_SITE_ID" \
             --config apps/platform/netlify.toml \
-            --message "Emergency CC petition PDF route"
+            --message "JHN auxiliary compute artifact"
 
-      - name: Verify canonical PDF
+      - name: Record auxiliary deployment URL
         if: ${{ !inputs.artifact_only }}
         run: |
-          URL="https://jhn.baronsmariani.org/cc/requete-conseil-constitutionnel-haute-corse-2026.pdf"
-          curl -fsS -D /tmp/h -o /tmp/p.pdf --max-time 30 "$URL"
-          grep -i '^content-type: application/pdf' /tmp/h
-          test "$(head -c 5 /tmp/p.pdf)" = "%PDF-"
-          sha256sum /tmp/p.pdf
+          echo "Netlify publication completed for the auxiliary artifact."
+          echo "This deployment is not the canonical JHN production surface."

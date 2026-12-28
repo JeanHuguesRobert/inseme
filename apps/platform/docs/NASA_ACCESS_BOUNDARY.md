@@ -40,7 +40,7 @@ GET /api/nasa/control (read)
 POST /api/nasa/control (not deployed)
 ```
 
-The Netlify Edge Function `nasa-control` validates the token with the JHN Supabase project using
+The source Netlify Edge Function profile `nasa-control` validates the token with the JHN Supabase project using
 `auth.getUser(token)`. It recognizes the Principal only when the user’s immutable Supabase subject
 (`auth.users.id`) matches the server-only JHN Vault (`instance_config`) value:
 
@@ -54,9 +54,10 @@ Delegates are separately listed, only after a mandate exists:
 nasa_operator_subjects=<uuid-for-a-mandated-agent-account>
 ```
 
-Netlify holds only the JHN Supabase bootstrap (`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`)
-needed for the Edge runtime to read that Vault. The service-role key never reaches the browser; the
-presented browser access token is still independently validated.
+The auxiliary Netlify profile carries only the JHN Supabase bootstrap (`SUPABASE_URL` and
+`SUPABASE_SERVICE_ROLE_KEY`) when that external runtime is explicitly used. The production JHN path
+is not dependent on Netlify; the service-role key never reaches the browser and the presented browser
+access token is independently validated.
 
 Do not use email addresses or editable `user_metadata` for the runtime authorization decision. The
 Principal’s authoritative email binding remains private configuration, not public site content. Each

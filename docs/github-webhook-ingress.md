@@ -134,7 +134,7 @@ Already prepared:
 - `github_webhook_secret` is generated in the JHN Vault and marked secret;
 - `github_repo_allowlist` is present in the JHN Vault with the initial `JeanHuguesRobert/inseme`
   scope;
-- the JHN Netlify profile contains the Vault-backed, fail-closed ingress.
+- the source JHN auxiliary Netlify profile contains the Vault-backed, fail-closed ingress; this is an auxiliary capability and is not the canonical JHN publication path.
 
 ## Activation record — repository webhook (Inseme #113)
 

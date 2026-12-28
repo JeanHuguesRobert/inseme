@@ -6,7 +6,7 @@ date: '2026-07-19'
 version: '0.1'
 license: CC BY-SA 4.0
 language: fr
-status: working-runbook
+status: historical-working-runbook
 document_role: operational
 visibility: public
 related_documents:
@@ -31,6 +31,12 @@ provenance:
 
 # Runbook — Instance personnelle JHN
 
+## Statut du runbook
+
+Ce document décrit le bootstrap historique de l'instance JHN lorsqu'elle était destinée à être publiée par Netlify. Il reste utile pour les éléments d'instance et de Supabase, mais **ne décrit plus le chemin de publication courant**.
+
+Le chemin courant est documenté dans [JHN_PUBLICATION_AND_AUXILIARY_COMPUTE.md](JHN_PUBLICATION_AND_AUXILIARY_COMPUTE.md) : Fracta2/Caddy sert directement `apps/platform/dist-jhn`. Netlify est désormais une capacité auxiliaire, notamment pour du compute ou des previews jetables.
+
 ## Objectif
 
 Disposer **en priorité** d’une instance personnelle pour Jean Hugues Noël Robert (JHN)
@@ -42,7 +48,8 @@ première instance collective = **`pertitellu-corte`** / lepp.fr, non confondre)
 | URL publique               | `https://jhn.baronsmariani.org`                                                 |
 | Code                       | monorepo **inseme**, app `apps/platform`                                        |
 | Base de données            | **nouveau** projet Supabase (pas la DB Corte)                                   |
-| Site Netlify               | **nouveau** site (ou site dédié preview/prod), **pas** le site lepp.fr / survey |
+| Publication courante        | Fracta2/Caddy → `apps/platform/dist-jhn`                                      |
+| Profil Netlify              | Capacité auxiliaire / preview / compute, hors chemin de publication courant  |
 | lepp.fr / Pertitellu Corte | **inchangé** jusqu’à bascule ultérieure                                         |
 
 Doctrine :
@@ -55,19 +62,23 @@ smoke de l’instance).
 
 ## Stratégie de déploiement (jour 1)
 
-### Mode recommandé : mono-instance
+### Chemin courant : publication directe Fracta2
 
-Pour aller vite sans hub multi-tenant :
+Pour le travail quotidien et le Mode Super Agile :
 
 ```text
-Netlify (site inseme-jhn)
-  env SUPABASE_*  →  projet Supabase JHN uniquement
-  domaine         →  jhn.baronsmariani.org
-
-Si le resolver extrait le sous-domaine "jhn" et ne trouve pas
-d’entrée registry, il retombe sur la config env par défaut
-= le même projet JHN. Comportement acceptable en mono-instance.
+apps/platform/dist-jhn
+  ↓
+fractafunction-jhn-preview.service :8795
+  ↓
+Caddy / jhn.baronsmariani.org
 ```
+
+Aucun service de publication externe n'est requis.
+
+### Capacité auxiliaire : Netlify
+
+Le profil Netlify peut rester utilisable pour des builds, previews ou tâches de compute auxiliaires. Il ne constitue pas le chemin de publication de `jhn.baronsmariani.org`.
 
 ### Mode ultérieur : multi-apex + registry
 
@@ -103,16 +114,16 @@ et d’autres lignes pour `corte` / `*.lepp.fr`.
 - [ ] URL site autorisée dans Auth redirect URLs
 - [ ] Compte admin JHN
 
-### C. Netlify inseme → JHN
+### C. Capacité Netlify (facultative)
 
-- [ ] Site lié au repo **inseme**
-- [ ] Build base `apps/platform`
-- [ ] Variables d’env = projet Supabase **JHN**
-- [ ] Deploy preview ou production OK
+- [ ] Accès Netlify si un travail auxiliaire l'exige
+- [ ] Profil `apps/platform/netlify.toml` conforme
+- [ ] Variables d'env JHN uniquement pour l'exécution concernée
+- [ ] Preview / compute auxiliaire vérifié si utilisé
 
 ### D. DNS
 
-- [ ] `jhn.baronsmariani.org` → site Netlify JHN
+- [ ] `jhn.baronsmariani.org` → Fracta2 / Caddy
 - [ ] TLS OK
 - [ ] **lepp.fr non modifié**
 
@@ -533,7 +544,7 @@ Ordre conseillé :
 2. Appliquer schéma + seed vault JHN
 3. .env local → smoke pnpm platform:dev
 4. Nouveau site Netlify → repo inseme → env JHN
-5. DNS jhn.baronsmariani.org → ce site
+5. DNS `jhn.baronsmariani.org` → Fracta2 / Caddy
 6. Admin + smoke prod
 7. (plus tard) TwinRoot / mandats
 8. (encore plus tard) bascule Corte / lepp.fr
