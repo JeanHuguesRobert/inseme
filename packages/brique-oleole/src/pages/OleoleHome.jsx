@@ -109,6 +109,11 @@ function ContextPanel({ places, selectedPlace, presenceAggregate, onChoosePlace,
   }, [location?.lat, location?.lng, location?.precision, t]);
 
   const atmosphere = context?.atmosphere;
+  const memoryPlace = CORTE_MEMORY_PLACES.find(
+    (memory) => memory.oleole_place_ref === selectedPlace?.placeRef
+  );
+  const memoryChapterUrl = (chapter) =>
+    `https://github.com/JeanHuguesRobert/barons-Mariani/blob/main/projects/corti/${chapter}`;
   return (
     <section className="oleole-context" aria-live="polite">
       <div className="oleole-context__head">
@@ -149,6 +154,55 @@ function ContextPanel({ places, selectedPlace, presenceAggregate, onChoosePlace,
         </select>
       </label>
       <p className="oleole-context__privacy">{t("context.privacy")}</p>
+      {memoryPlace ? (
+        <article className="oleole-memory-place" aria-label={t("context.memoryTitle")}>
+          <div className="oleole-memory-place__head">
+            <div>
+              <span>{t("context.memoryTitle")}</span>
+              <strong>{memoryPlace.name}</strong>
+            </div>
+            <a
+              href={memoryPlace.url}
+              target="_blank"
+              rel="noreferrer"
+              className="oleole-btn oleole-btn--ghost"
+            >
+              {t("context.memoryOpen")}
+            </a>
+          </div>
+          {memoryPlace.note ? <p>{memoryPlace.note}</p> : null}
+          <div className="oleole-memory-place__grid">
+            <div>
+              <small>{t("context.memoryEvents")}</small>
+              <strong>{memoryPlace.events.length}</strong>
+            </div>
+            <div>
+              <small>{t("context.memoryChapters")}</small>
+              <strong>{memoryPlace.manuscript_chapters.length}</strong>
+            </div>
+            <div>
+              <small>{t("context.memorySources")}</small>
+              <strong>{memoryPlace.sources.length}</strong>
+            </div>
+            {memoryPlace.protection ? (
+              <div>
+                <small>{t("context.memoryProtection")}</small>
+                <strong>{memoryPlace.protection.status}</strong>
+              </div>
+            ) : null}
+          </div>
+          {memoryPlace.manuscript_chapters.length ? (
+            <div className="oleole-memory-place__links">
+              <span>{t("context.memoryChapterList")}</span>
+              {memoryPlace.manuscript_chapters.slice(0, 3).map((chapter) => (
+                <a key={chapter} href={memoryChapterUrl(chapter)} target="_blank" rel="noreferrer">
+                  {chapter.split("/").at(-1)}
+                </a>
+              ))}
+            </div>
+          ) : null}
+        </article>
+      ) : null}
       {atmosphere ? (
         <div className="oleole-context__grid">
           <article className="oleole-context__card oleole-context__card--atmosphere oleole-context__card--hero">

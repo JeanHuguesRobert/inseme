@@ -99,3 +99,16 @@ Correspondance nouvelle
     │
     └── ajout explicite et vérifié dans le registre
 ```
+
+## Lieu augmenté : premier démonstrateur
+
+La Citadelle constitue le premier démonstrateur complet du concept « lieu augmenté ». Lorsqu'un `place_ref` Olé Olé est explicitement relié à un `corti:place:*`, la fiche de contexte peut réunir :
+
+- les observations contemporaines d'Olé Olé ;
+- un résumé documentaire du lieu issu de l'atlas ;
+- ses événements historiques documentés ;
+- les chapitres du Livre Vivant qui le traitent ;
+- ses sources et, lorsqu'elle existe, sa protection patrimoniale ;
+- un lien direct vers le dossier complet du Livre Vivant.
+
+Cette couche ne copie pas le récit historique lui-même. Elle en expose les métadonnées et les portes d'accès, tandis que le Livre Vivant reste la source éditoriale.

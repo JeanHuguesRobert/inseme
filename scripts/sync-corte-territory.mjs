@@ -40,6 +40,11 @@ const memoryPlaces = georeferenced.map((p) => ({
   lng: p.geometry.coordinates[0],
   url: `https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-${slug(p.id)}`,
   oleole_place_ref: manifestLinks.get(p.id)?.oleole_place_ref ?? null,
+  events: p.events || [],
+  manuscript_chapters: p.manuscript_chapters || [],
+  sources: p.sources || [],
+  note: p.note || null,
+  protection: p.protection || null,
 }));
 
 const links = places.map((p) => ({
