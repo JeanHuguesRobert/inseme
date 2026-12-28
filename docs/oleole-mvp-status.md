@@ -136,7 +136,7 @@ Verified on 2026-12-28:
 
 Netlify is no longer the production host. Its configuration and edge implementation remain available as auxiliary/legacy substrate for portability and compute experiments.
 
-The public Caddy route is currently loaded in the live Caddy configuration. A root-owned persistent fragment is versioned at `apps/oleole/fracta/oleole.caddy.candidate`, with installer `apps/oleole/fracta/install-oleole-fracta2-edge.sh`. The route is therefore live now; only installation of that fragment into `/etc/caddy` remains as the protected root persistence step.
+The public Caddy route is loaded from the persistent root-owned fragment `/etc/caddy/fracta2-edge-https/oleole.caddy`, installed from the versioned candidate `apps/oleole/fracta/oleole.caddy.candidate` by `apps/oleole/fracta/install-oleole-fracta2-edge.sh`. Caddy was restarted successfully after installation, confirming persistence.
 
 ### C. Full Overture/OSM bulk ingest
 

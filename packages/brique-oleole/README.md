@@ -3,9 +3,9 @@ title: brique-oleole — Olé Olé Presence / Place surface
 author: Jean Hugues Noël Robert, baron Mariani
 affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Corsica
 date: '2026-09-15'
-last_modified_at: '2026-09-15'
+last_modified_at: '2026-12-28'
 version: '0.1'
-status: working-paper
+status: production-verified
 license: CC BY-SA 4.0
 language: en
 document_role: archive
@@ -48,3 +48,9 @@ Public-interest Presence and Place discovery for Corsica (`oleole.acorsica.org`)
 | `src/pages/OleoleHome.jsx` | Mobile-first map + contribute + John panel       |
 
 See `docs/oleole-mvp-spec.md` and issue [#42](https://github.com/JeanHuguesRobert/inseme/issues/42).
+
+## Production substrate
+
+The canonical public service is `https://oleole.acorsica.org`, served by Fracta2/Caddy. The static frontend is built as `dist-fracta-public`; `/api/oleole/*` and `/api/corsica/context` are handled by the Fracta Magistral runtime. Presence claims persist in the existing JHN Supabase project.
+
+The historical Netlify implementation remains available as an auxiliary/legacy substrate for compute and portability experiments; it is not part of the production path.
