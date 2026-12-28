@@ -11,7 +11,9 @@
     "build:fracta-public": "VITE_BASE_PATH=/ VITE_OUT_DIR=dist-fracta-public node scripts/build-fracta-preview.js",
     "preview": "pnpm vite preview",
     "test": "pnpm --filter @inseme/brique-oleole test",
-    "compile:briques": "node ../../packages/cop-host/scripts/compile-briques.js --app oleole --profile brique-profiles/oleole.json"
+    "compile:briques": "node ../../packages/cop-host/scripts/compile-briques.js --app oleole --profile brique-profiles/oleole.json",
+    "sync:territory:corte": "node ../../scripts/sync-corte-territory.mjs",
+    "check:territory:corte": "node ../../scripts/sync-corte-territory.mjs --check"
   },
   "dependencies": {
     "@axiomhq/js": "^2.0.0",

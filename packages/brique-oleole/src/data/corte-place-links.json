@@ -1,0 +1,445 @@
+{
+  "schema": "living-territory-place-links/v1",
+  "source": {
+    "atlas": "https://raw.githubusercontent.com/JeanHuguesRobert/barons-Mariani/main/projects/corti/atlas/lieux.json",
+    "manifest": "https://raw.githubusercontent.com/JeanHuguesRobert/barons-Mariani/main/projects/corti/territory-manifest.yml"
+  },
+  "source_sha256": "ff8d50098162cb26e1cd42d0f07d7aeab33d5bdf5fa87652bda3d489c54cd417",
+  "policy": "Only explicit, verified identities become linked; no proximity inference.",
+  "links": [
+    {
+      "corti_place_id": "corti:place:citadelle",
+      "oleole_place_ref": "place:corte-citadelle",
+      "state": "linked",
+      "basis": "explicit identity: same Citadelle de Corte",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:rue-colonel-feracci",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:chapelle-sainte-croix",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:a-riccia",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": false
+    },
+    {
+      "corti_place_id": "corti:place:baliri",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:cours-paoli",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:panate",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:fontaine-panate",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:place-paoli",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:gare",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:place-padoue",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:a-loghja",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:e-scaravaglie",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:a-sculiscia",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": false
+    },
+    {
+      "corti_place_id": "corti:place:fontaine-quatre-canons",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:place-d-arme",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:hotel-de-ville",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:castellacce",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": false
+    },
+    {
+      "corti_place_id": "corti:place:casa-trecenti-patroni",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": false
+    },
+    {
+      "corti_place_id": "corti:place:caserne-padoue",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:palais-national",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:campus-grossetti",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": false
+    },
+    {
+      "corti_place_id": "corti:place:poggio-del-palazzo",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": false
+    },
+    {
+      "corti_place_id": "corti:place:suaricce",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": false
+    },
+    {
+      "corti_place_id": "corti:place:castellu-tusani",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": false
+    },
+    {
+      "corti_place_id": "corti:place:san-giovanni",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:santa-mariona",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:annonciation",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:maison-gaffori",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": false
+    },
+    {
+      "corti_place_id": "corti:place:monument-gaffori",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:place-gaffori",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:monument-paoli",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:monument-padoue",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:jardin-mairie",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:monument-morts",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:campus-mariani",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:campus-grimaldi",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:batiment-desanti",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:batiment-edmond-simeoni",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:musee-corse",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:ecole-porette",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:talkinon-problematic",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": false
+    },
+    {
+      "corti_place_id": "corti:place:maison-arrighi-casanova",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:immeuble-1-cours-paoli",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:immeuble-2-place-gaffori",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:immeuble-11-rue-feracci",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:maison-minesteggio",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:couvent-saint-francois",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:talkinon-tour-guet-candidate",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": false
+    },
+    {
+      "corti_place_id": "corti:place:u-casinu-gaffory",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:loge-sincere-amitie",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": false
+    },
+    {
+      "corti_place_id": "corti:place:minesteja-lieu-dit",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:source-minesteghju",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:monte-cecu",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:serra-d-avena",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:talkinon-promontoire-sud",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:saint-pancrace",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:saint-antoine",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:saint-theophile",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:san-brancaccio",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": false
+    },
+    {
+      "corti_place_id": "corti:place:couvent-capucins",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:saint-marcel",
+      "oleole_place_ref": null,
+      "state": "unlinked",
+      "basis": "not yet explicitly established",
+      "geometry_in_source": true
+    }
+  ]
+}

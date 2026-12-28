@@ -116,6 +116,11 @@ export default function OleoleMap({
                   {t("map.livingBookMemory")}
                 </a>
               </div>
+              {memory.oleole_place_ref ? (
+                <div className="oleole-muted">
+                  {t("map.memoryLinkedCurrent", { ref: memory.oleole_place_ref })}
+                </div>
+              ) : null}
               <div className="oleole-disclaimer-sm">{memory.id}</div>
             </div>
           </Popup>

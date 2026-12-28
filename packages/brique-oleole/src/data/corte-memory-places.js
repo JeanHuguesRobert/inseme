@@ -1,4 +1,5 @@
-// Derived from the authoritative Corti Living Book atlas.
+// GENERATED FROM the Corti Living Book atlas.
+// Do not edit by hand; run: node scripts/sync-corte-territory.mjs
 export const CORTE_MEMORY_PLACES = [
   {
     id: "corti:place:citadelle",
@@ -8,6 +9,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3055388934592,
     lng: 9.1484849530291,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-citadelle",
+    oleole_place_ref: "place:corte-citadelle",
   },
   {
     id: "corti:place:rue-colonel-feracci",
@@ -17,6 +19,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3058386,
     lng: 9.14966,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-rue-colonel-feracci",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:chapelle-sainte-croix",
@@ -26,6 +29,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3066503845529,
     lng: 9.14973268791827,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-chapelle-sainte-croix",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:baliri",
@@ -35,6 +39,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3045668,
     lng: 9.1458231,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-baliri",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:cours-paoli",
@@ -44,6 +49,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3072681,
     lng: 9.1505205,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-cours-paoli",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:panate",
@@ -53,6 +59,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3108746,
     lng: 9.1501254,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-panate",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:fontaine-panate",
@@ -62,6 +69,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3110377,
     lng: 9.1497944,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-fontaine-panate",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:place-paoli",
@@ -71,6 +79,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.305287,
     lng: 9.1511914,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-place-paoli",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:gare",
@@ -80,6 +89,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3037974,
     lng: 9.1582746,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-gare",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:place-padoue",
@@ -89,6 +99,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3083255,
     lng: 9.1505454,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-place-padoue",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:a-loghja",
@@ -98,6 +109,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3049573,
     lng: 9.1494245,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-a-loghja",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:e-scaravaglie",
@@ -107,6 +119,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3007183,
     lng: 9.148658,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-e-scaravaglie",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:fontaine-quatre-canons",
@@ -116,6 +129,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3056663,
     lng: 9.1500212,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-fontaine-quatre-canons",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:place-d-arme",
@@ -125,6 +139,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3053763,
     lng: 9.1491305,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-place-d-arme",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:hotel-de-ville",
@@ -134,6 +149,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3095447,
     lng: 9.1492615,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-hotel-de-ville",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:caserne-padoue",
@@ -143,6 +159,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3060852,
     lng: 9.1487995,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-caserne-padoue",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:palais-national",
@@ -152,6 +169,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3050296271266,
     lng: 9.14921290451318,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-palais-national",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:san-giovanni",
@@ -161,6 +179,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.2932244884339,
     lng: 9.16795844276172,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-san-giovanni",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:santa-mariona",
@@ -170,6 +189,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3216897,
     lng: 9.1576061,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-santa-mariona",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:annonciation",
@@ -179,6 +199,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3048173146581,
     lng: 9.14963099276638,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-annonciation",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:monument-gaffori",
@@ -188,6 +209,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.305081,
     lng: 9.1496756,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-monument-gaffori",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:place-gaffori",
@@ -197,6 +219,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3050394,
     lng: 9.149679,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-place-gaffori",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:monument-paoli",
@@ -206,6 +229,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3052968,
     lng: 9.1511527,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-monument-paoli",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:monument-padoue",
@@ -215,6 +239,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3082874,
     lng: 9.1505748,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-monument-padoue",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:jardin-mairie",
@@ -224,6 +249,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3092135,
     lng: 9.1491826,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-jardin-mairie",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:monument-morts",
@@ -233,6 +259,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3086,
     lng: 9.15213,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-monument-morts",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:campus-mariani",
@@ -242,6 +269,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3051335,
     lng: 9.1551372,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-campus-mariani",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:campus-grimaldi",
@@ -251,6 +279,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.2989322,
     lng: 9.1532608,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-campus-grimaldi",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:batiment-desanti",
@@ -260,6 +289,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3004179,
     lng: 9.1527719,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-batiment-desanti",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:batiment-edmond-simeoni",
@@ -269,6 +299,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3064933,
     lng: 9.153472,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-batiment-edmond-simeoni",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:musee-corse",
@@ -278,6 +309,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3064191,
     lng: 9.1483591,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-musee-corse",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:ecole-porette",
@@ -287,6 +319,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3032262,
     lng: 9.1546204,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-ecole-porette",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:maison-arrighi-casanova",
@@ -296,6 +329,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3053298112817,
     lng: 9.14934098022558,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-maison-arrighi-casanova",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:immeuble-1-cours-paoli",
@@ -305,6 +339,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.30569925214,
     lng: 9.15081809975117,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-immeuble-1-cours-paoli",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:immeuble-2-place-gaffori",
@@ -314,6 +349,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3051701910023,
     lng: 9.14972538228889,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-immeuble-2-place-gaffori",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:immeuble-11-rue-feracci",
@@ -323,6 +359,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3061407805138,
     lng: 9.14981529230823,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-immeuble-11-rue-feracci",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:maison-minesteggio",
@@ -332,6 +369,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.32192,
     lng: 9.150262,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-maison-minesteggio",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:couvent-saint-francois",
@@ -341,6 +379,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.29995746,
     lng: 9.1516658,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-couvent-saint-francois",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:u-casinu-gaffory",
@@ -350,6 +389,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.312069,
     lng: 9.147867,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-u-casinu-gaffory",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:minesteja-lieu-dit",
@@ -359,6 +399,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3218185,
     lng: 9.1485314,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-minesteja-lieu-dit",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:source-minesteghju",
@@ -368,6 +409,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3185510142963,
     lng: 9.15054391506342,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-source-minesteghju",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:monte-cecu",
@@ -377,6 +419,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.32990274,
     lng: 9.15815869,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-monte-cecu",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:serra-d-avena",
@@ -386,6 +429,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3261603,
     lng: 9.154307,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-serra-d-avena",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:talkinon-promontoire-sud",
@@ -395,6 +439,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.32264166666667,
     lng: 9.154383333333334,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-talkinon-promontoire-sud",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:saint-pancrace",
@@ -404,6 +449,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3191449,
     lng: 9.1480728,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-saint-pancrace",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:saint-antoine",
@@ -413,6 +459,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3008545,
     lng: 9.1512338,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-saint-antoine",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:saint-theophile",
@@ -422,6 +469,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.304524,
     lng: 9.149513,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-saint-theophile",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:couvent-capucins",
@@ -431,6 +479,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.308823,
     lng: 9.150019,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-couvent-capucins",
+    oleole_place_ref: null,
   },
   {
     id: "corti:place:saint-marcel",
@@ -440,5 +489,6 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3052723,
     lng: 9.1516563,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-saint-marcel",
+    oleole_place_ref: null,
   },
 ];

@@ -63,3 +63,39 @@ Corte est donc une commune pilote et non une exception architecturale.
 L'instance Corte expose désormais les **49 notices géoréférencées** du répertoire `corti:place:*` comme une couche de mémoire territoriale superposable aux observations Olé Olé. Les 13 notices sans géométrie restent dans le Livre Vivant et ne sont pas artificiellement placées sur la carte.
 
 Chaque repère mémoire conserve son identifiant `corti:place:*`, son nom, sa géométrie publiée par le Livre Vivant et un lien direct vers sa notice dans l'atlas. La couche mémoire ne devient jamais une observation actuelle et ne remplace pas les `place_ref` d'Olé Olé.
+
+## Propagation des évolutions
+
+Le Livre Vivant est la source de vérité. Les données géographiques consommées par Olé Olé sont des artefacts dérivés, régénérables à partir de l'atlas courant.
+
+Le synchroniseur `scripts/sync-corte-territory.mjs` :
+
+1. récupère l'atlas canonique et le manifeste territorial du Livre Vivant ;
+2. régénère la couche des lieux géoréférencés ;
+3. régénère le registre des correspondances explicites ;
+4. conserve le hash des sources consommées ;
+5. avec `--check`, signale toute dérive sans modifier les fichiers.
+
+Les correspondances `corti:place:* → place_ref` sont déclarées dans `territory-manifest.yml`. Olé Olé ne contient donc pas de décision cachée qu'une mise à jour du Livre Vivant pourrait laisser derrière elle.
+
+Commandes depuis `apps/oleole` : `pnpm sync:territory:corte` pour régénérer, `pnpm check:territory:corte` pour vérifier la concordance sans écrire.
+
+Les correspondances de lieux ne sont jamais déduites. Une évolution du nom, de la géométrie ou de la structure de l'atlas peut donc être propagée automatiquement, tandis qu'une nouvelle identité entre un lieu du Livre Vivant et un `place_ref` Olé Olé doit faire l'objet d'une relation explicite.
+
+Le modèle attendu est donc :
+
+```text
+Livre Vivant
+    │
+    ├── modification de l'atlas
+    │          ↓
+    │   synchronisation déterministe
+    │          ↓
+    │   test de dérive (--check)
+    │          ↓
+    └── nouvelle version Olé Olé
+
+Correspondance nouvelle
+    │
+    └── ajout explicite et vérifié dans le registre
+```
