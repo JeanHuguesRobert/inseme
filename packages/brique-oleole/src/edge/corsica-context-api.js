@@ -9,7 +9,7 @@
 import { isCorsicaCoordinate } from "../lib/context-location.js";
 
 const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
-const AGENDA_URL = "https://agenda.corsica/flux/evenements.json";
+const AGENDA_URL = "https://agenda.corsica/flux/corte.ics";
 const AGENDA_TTL_MS = 15 * 60 * 1000;
 let agendaCache = { fetched_at: 0, items: null };
 
@@ -30,38 +30,87 @@ function numberParam(params, key) {
   return Number.isFinite(value) ? value : null;
 }
 
+function unfoldIcs(text) {
+  return text.replace(/\r?\n[ \t]/g, "");
+}
+
+function unescapeIcs(value = "") {
+  return value
+    .replace(/\\n/g, "\n")
+    .replace(/\\,/g, ",")
+    .replace(/\\;/g, ";")
+    .replace(/\\\\/g, "\\");
+}
+
+function parseIcsDate(value = "") {
+  const clean = value.trim();
+  if (/^\d{8}$/.test(clean)) {
+    const y = Number(clean.slice(0, 4));
+    const m = Number(clean.slice(4, 6)) - 1;
+    const d = Number(clean.slice(6, 8));
+    return Date.UTC(y, m, d);
+  }
+  const match = clean.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z)?$/);
+  if (!match) return NaN;
+  const [, y, mo, d, h, mi, sec, z] = match;
+  if (z) return Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(sec));
+  // agenda.corsica publishes Europe/Paris local times. The one-hour/two-hour
+  // DST distinction is derived from the calendar date without inventing a
+  // source timestamp.
+  const utc = new Date(
+    Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(sec))
+  );
+  const month = Number(mo);
+  const dst = month >= 4 && month <= 9;
+  return utc.getTime() - (dst ? 2 : 1) * 60 * 60 * 1000;
+}
+
+function parseCorteIcs(text) {
+  const events = [];
+  const blocks = unfoldIcs(text)
+    .split(/BEGIN:VEVENT\r?\n/)
+    .slice(1);
+  for (const raw of blocks) {
+    const block = raw.split(/\r?\nEND:VEVENT/, 1)[0];
+    const values = {};
+    for (const line of block.split(/\r?\n/)) {
+      const idx = line.indexOf(":");
+      if (idx < 0) continue;
+      const key = line.slice(0, idx).split(";", 1)[0];
+      values[key] = unescapeIcs(line.slice(idx + 1));
+    }
+    if (!values.SUMMARY || !values.DTSTART) continue;
+    events.push({
+      title: values.SUMMARY,
+      url: values.URL || "https://agenda.corsica/sortir/corte",
+      start: values.DTSTART,
+      end: values.DTEND || values.DTSTART,
+      venue: values.LOCATION || null,
+      category: values.CATEGORIES || null,
+      source: "agenda.corsica",
+      start_ms: parseIcsDate(values.DTSTART),
+      end_ms: parseIcsDate(values.DTEND || values.DTSTART),
+    });
+  }
+  return events;
+}
+
 async function fetchCorteEvents(now = new Date()) {
   const age = Date.now() - agendaCache.fetched_at;
   if (agendaCache.items && age < AGENDA_TTL_MS) return agendaCache.items;
   const response = await fetch(AGENDA_URL, {
-    headers: { Accept: "application/feed+json, application/json" },
+    headers: { Accept: "text/calendar" },
   });
   if (!response.ok) throw new Error(`agenda_${response.status}`);
-  const feed = await response.json();
+  const feed = await response.text();
   const currentMs = now.getTime();
   const horizonMs = currentMs + 7 * 24 * 60 * 60 * 1000;
-  const items = (feed.items || [])
-    .map((item) => {
-      const meta = item._agenda_corse || {};
-      return {
-        title: item.title,
-        url: item.url,
-        start: meta.start,
-        end: meta.end,
-        commune: meta.commune,
-        venue: meta.lieu || null,
-        category: meta.categorie || null,
-        source: meta.source || null,
-      };
-    })
-    .filter((item) => String(item.commune || "").toLowerCase() === "corte")
-    .filter((item) => {
-      const start = Date.parse(item.start);
-      const end = item.end ? Date.parse(item.end) : start;
-      return Number.isFinite(start) && end >= currentMs && start <= horizonMs;
-    })
-    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
-    .slice(0, 8);
+  const items = parseCorteIcs(feed)
+    .filter((item) => Number.isFinite(item.start_ms))
+    .filter((item) => item.end_ms >= currentMs && item.start_ms <= horizonMs)
+    .sort((a, b) => a.start_ms - b.start_ms)
+    .slice(0, 8)
+    .map(({ start_ms, end_ms, ...item }) => item);
   agendaCache = { fetched_at: Date.now(), items };
   return items;
 }
