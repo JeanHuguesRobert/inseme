@@ -8,7 +8,7 @@ license: CC BY-SA 4.0
 affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Corsica
 language: en
 update_policy: UP-DEFAULT-REVIEWED
-status: working-paper
+status: historical-working-paper
 review:
   status: unreviewed
   reviewed_by: []
@@ -23,9 +23,16 @@ provenance:
 
 # Go-live — jhn.baronsmariani.org
 
+**Historical record.** This document records the August 2026 Netlify go-live and remains useful as a provenance record. It is no longer the current deployment runbook.
+
+The current publication path is documented in [`apps/platform/docs/JHN_PUBLICATION_AND_AUXILIARY_COMPUTE.md`](../apps/platform/docs/JHN_PUBLICATION_AND_AUXILIARY_COMPUTE.md): Fracta2/Caddy serves `apps/platform/dist-jhn` directly. Netlify remains an auxiliary execution resource.
+
 **Goal:** public site usable as personal Twin entry (John), without touching lepp.fr.
 
-## Status (2026-08-08)
+## Historical status (2026-08-08)
+
+The checks below describe the then-current Netlify publication and DNS configuration. They are historical evidence, not current infrastructure state.
+
 
 | Check                                                             | Status                                                                                        |
 | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -72,7 +79,10 @@ until DNS is fixed and rechecked). After propagation, Netlify issued LE cert (`s
 `force_ssl=true`, state `issued`). Verified with strict `curl` (no `-k`): HTTP 200 on `/` and
 `/john`.
 
-## Deploy (operator / agent on trusted machine)
+## Historical Netlify deployment procedure
+
+The commands below are retained for historical provenance only. Do not use them for ordinary JHN publication.
+
 
 ```bash
 cd inseme
@@ -92,7 +102,7 @@ Or trigger GitHub build: push to `main` with Netlify build settings:
 - publish: `apps/platform/dist`
 - command: `pnpm platform:build` (from root) or site `package_path` = `apps/platform`
 
-## Smoke after deploy
+## Historical smoke after Netlify deploy
 
 ```bash
 curl -fsS -m 20 https://jhn-baronsmariani-org.netlify.app/ | head

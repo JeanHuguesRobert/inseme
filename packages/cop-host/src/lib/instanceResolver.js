@@ -28,7 +28,8 @@ const IGNORED_SUBDOMAINS = ["www", "app", "api", "admin", "staging", "preview"];
 
 /**
  * Built-in personal / known twins when the central registry is unavailable.
- * Credentials still come from env (Netlify site env for jhn.baronsmariani.org).
+ * Credentials come from the runtime environment of the active JHN host; Netlify is not required for
+ * the canonical Fracta2/Caddy publication path.
  * Keeps subdomain + twin metadata correct so vault/config and HomeRoute stay coherent.
  *
  * oleole.acorsica.org is a *façade* of the same Twin JHN (not a second Twin):

@@ -385,7 +385,8 @@ Ce document **ne** fixe **pas** de grille tarifaire.
    ; Guide FractaVolta = surface publique infant (Cogentia).
 1. **Instance JHN (priorité dogfood)** : runbook opérationnel
    [`apps/platform/docs/RUNBOOK_JHN_PERSONAL_INSTANCE.md`](../apps/platform/docs/RUNBOOK_JHN_PERSONAL_INSTANCE.md)
-   — Supabase dédié, Netlify dédié (pas lepp.fr), DNS `jhn.baronsmariani.org`, smoke, puis TwinRoot
+   — Supabase dédié, publication indépendante de lepp.fr (historiquement Netlify, désormais Fracta2/Caddy),
+   DNS `jhn.baronsmariani.org`, smoke, puis TwinRoot
    / mandats.
 2. **Plan de migration** lepp.fr / Pertitellu Corte : source `survey` → `inseme` (`apps/platform`),
    **après** stabilisation JHN.
