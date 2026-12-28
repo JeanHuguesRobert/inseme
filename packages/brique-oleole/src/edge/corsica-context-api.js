@@ -9,6 +9,9 @@
 import { isCorsicaCoordinate } from "../lib/context-location.js";
 
 const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
+const AGENDA_URL = "https://agenda.corsica/flux/evenements.json";
+const AGENDA_TTL_MS = 15 * 60 * 1000;
+let agendaCache = { fetched_at: 0, items: null };
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -25,6 +28,42 @@ function json(data, status = 200) {
 function numberParam(params, key) {
   const value = Number(params.get(key));
   return Number.isFinite(value) ? value : null;
+}
+
+async function fetchCorteEvents(now = new Date()) {
+  const age = Date.now() - agendaCache.fetched_at;
+  if (agendaCache.items && age < AGENDA_TTL_MS) return agendaCache.items;
+  const response = await fetch(AGENDA_URL, {
+    headers: { Accept: "application/feed+json, application/json" },
+  });
+  if (!response.ok) throw new Error(`agenda_${response.status}`);
+  const feed = await response.json();
+  const currentMs = now.getTime();
+  const horizonMs = currentMs + 7 * 24 * 60 * 60 * 1000;
+  const items = (feed.items || [])
+    .map((item) => {
+      const meta = item._agenda_corse || {};
+      return {
+        title: item.title,
+        url: item.url,
+        start: meta.start,
+        end: meta.end,
+        commune: meta.commune,
+        venue: meta.lieu || null,
+        category: meta.categorie || null,
+        source: meta.source || null,
+      };
+    })
+    .filter((item) => String(item.commune || "").toLowerCase() === "corte")
+    .filter((item) => {
+      const start = Date.parse(item.start);
+      const end = item.end ? Date.parse(item.end) : start;
+      return Number.isFinite(start) && end >= currentMs && start <= horizonMs;
+    })
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
+    .slice(0, 8);
+  agendaCache = { fetched_at: Date.now(), items };
+  return items;
 }
 
 function weatherCode(code) {
@@ -75,9 +114,12 @@ export default async function handler(req) {
   upstream.searchParams.set("timezone", "Europe/Paris");
 
   try {
-    const response = await fetch(upstream, { headers: { Accept: "application/json" } });
-    if (!response.ok) return json({ error: "atmosphere_source_unavailable" }, 503);
-    const source = await response.json();
+    const [weatherResponse, events] = await Promise.all([
+      fetch(upstream, { headers: { Accept: "application/json" } }),
+      fetchCorteEvents(),
+    ]);
+    if (!weatherResponse.ok) return json({ error: "atmosphere_source_unavailable" }, 503);
+    const source = await weatherResponse.json();
     const current = source.current;
     if (!current) return json({ error: "atmosphere_source_unavailable" }, 503);
     return json({
@@ -105,11 +147,18 @@ export default async function handler(req) {
         mobility: { status: "unknown", reason: "no_fresh_source" },
         energy: { status: "unknown", reason: "edf_collector_not_connected" },
         charging: { status: "unknown", reason: "irve_source_not_connected" },
-        events: { status: "unknown", reason: "no_fresh_source" },
+        events: {
+          status: events.length ? "available" : "none",
+          count: events.length,
+          scope: "municipality",
+          window: "next_7_days",
+          items: events,
+          source: { provider: "agenda.corsica", url: AGENDA_URL },
+        },
       },
     });
   } catch (error) {
     console.error("Corsica context source failed", { message: error?.message });
-    return json({ error: "atmosphere_source_unavailable" }, 503);
+    return json({ error: "territorial_context_source_unavailable" }, 503);
   }
 }

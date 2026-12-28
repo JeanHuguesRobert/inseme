@@ -480,6 +480,24 @@ select {
   grid-column: 1 / -1;
 }
 
+.oleole-context__card--events {
+  grid-column: 1 / -1;
+}
+
+.oleole-context__event {
+  display: grid;
+  gap: 0.1rem;
+  border-top: var(--oleole-border-thin);
+  padding-top: 0.35rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.oleole-context__event:hover strong,
+.oleole-context__event:focus-visible strong {
+  text-decoration: underline;
+}
+
 /* Chat */
 .oleole-chat {
   border: var(--oleole-border);

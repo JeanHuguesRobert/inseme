@@ -166,7 +166,6 @@ function ContextPanel({ places, selectedPlace, presenceAggregate, onChoosePlace,
             ["mobility", context.mobility],
             ["energy", context.energy],
             ["charging", context.charging],
-            ["events", context.events],
           ].map(([key, item]) => (
             <article key={key} className="oleole-context__card">
               <span>{t(`context.${key}`)}</span>
@@ -174,6 +173,33 @@ function ContextPanel({ places, selectedPlace, presenceAggregate, onChoosePlace,
               <small>{t(`context.reason.${item.reason}`)}</small>
             </article>
           ))}
+          <article className="oleole-context__card oleole-context__card--events">
+            <span>{t("context.events")}</span>
+            <strong>
+              {context.events.status === "available"
+                ? t("context.eventsCount", { count: context.events.count })
+                : t("context.eventsNone")}
+            </strong>
+            <small>
+              {context.events.source ? (
+                <a href={context.events.source.url} target="_blank" rel="noreferrer">
+                  agenda.corsica · {t("context.eventsNext7")}"
+                </a>
+              ) : null}
+            </small>
+            {context.events.items?.slice(0, 3).map((event) => (
+              <a
+                key={`${event.url}-${event.start}`}
+                className="oleole-context__event"
+                href={event.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <strong>{event.title}</strong>
+                <small>{event.start}</small>
+              </a>
+            ))}
+          </article>
         </div>
       ) : null}
       {status ? <p className="oleole-muted">{status}</p> : null}
