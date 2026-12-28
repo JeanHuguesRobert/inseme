@@ -115,8 +115,11 @@ export function createPresenceStore(supabase = null) {
             .select()
             .maybeSingle();
           if (!error && data) return { ok: true, claim: rowToClaim(data) };
-        } catch {
-          /* fall through */
+        } catch (error) {
+          console.error("Olé Olé Supabase revokeClaim failed", {
+            message: error?.message,
+            name: error?.name,
+          });
         }
       }
       const c = memory.claims.find((x) => x.id === claimId && x.subject_ref === subjectRef);

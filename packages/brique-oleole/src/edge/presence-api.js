@@ -38,7 +38,11 @@ async function getSupabase() {
     // of esm.sh from that generated entry makes Netlify abort before deployment.
     const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
     return createClient(url, key);
-  } catch {
+  } catch (error) {
+    console.error("Olé Olé Supabase client initialization failed", {
+      message: error?.message,
+      name: error?.name,
+    });
     return null;
   }
 }
