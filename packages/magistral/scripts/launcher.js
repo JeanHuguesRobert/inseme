@@ -67,8 +67,7 @@ const config = {
       GROQ_API_KEY: process.env.GROQ_API_KEY || process.env.groq_api_key || "",
       TOGETHER_API_KEY: process.env.TOGETHER_API_KEY || process.env.together_api_key || "",
       OPENAI_API_KEY: process.env.OPENAI_API_KEY || process.env.openai_api_key || "",
-      OPENROUTER_API_KEY:
-        process.env.OPENROUTER_API_KEY || process.env.openrouter_api_key || "",
+      OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY || process.env.openrouter_api_key || "",
       MAGISTRAL_API_KEY: process.env.MAGISTRAL_API_KEY || "",
     },
   },
@@ -93,7 +92,9 @@ const spawnCommand = isJs ? "deno" : pilotPath;
 // ACP and pilot dependencies intentionally follow their installed versions;
 // do not create or update a Deno lock file as a side-effect of starting a
 // local service.
-const spawnArgs = isJs ? ["run", "-A", "--no-lock", pilotPath] : [];
+const spawnArgs = isJs
+  ? ["run", "--config", path.join(rootDir, "deno.json"), "-A", "--no-lock", pilotPath]
+  : [];
 
 const pilotProcess = spawn(spawnCommand, spawnArgs, {
   stdio: ["pipe", "pipe", "inherit"], // Pipe stdin, stdout, inherit stderr
