@@ -83,11 +83,8 @@ export function normalizePresenceClaim(input = {}, places = PLACES_SEED) {
   const errors = [];
   let place =
     (input.place_ref && places.find((p) => p.id === input.place_ref)) ||
+    (input.place_ref && findPlaceByName(input.place_ref, places)) ||
     findPlaceByName(input.place_name || input.place || "", places);
-
-  if (!place && input.place_ref) {
-    place = { id: input.place_ref, name: input.place_ref, precision_default: "municipality" };
-  }
   if (!place) errors.push("place_ref_or_name_required");
 
   const modality = MODALITIES.includes(input.modality) ? input.modality : "declared";

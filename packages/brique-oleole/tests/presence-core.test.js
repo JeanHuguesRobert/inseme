@@ -41,6 +41,16 @@ describe("presence claims", () => {
     assert.equal(claim.intent.discovery, true);
   });
 
+  it("canonicalizes a bare place ref alias", () => {
+    const { ok, claim } = normalizePresenceClaim({
+      place_ref: "corte",
+      modality: "declared",
+    });
+    assert.equal(ok, true);
+    assert.equal(claim.place_ref, "place:corte");
+    assert.equal(claim.place_name, "Corte");
+  });
+
   it("aggregates without subject exposure", () => {
     const claims = [
       {
