@@ -12,6 +12,7 @@ import { createGovernedDispatchJournal } from "./governed-dispatch.js";
 import { matchHardUsage } from "./execution-budget.js";
 import { normalizeResourceAssessments } from "./resource-assessment.js";
 import { evaluateMeasuredRisk } from "./measured-risk.js";
+import { capabilityScopeViolation } from "./mandate-capability-scope.js";
 
 /**
  * @typedef {object} GovernedActInput
@@ -1478,7 +1479,9 @@ export function evaluateMandate(store, options) {
   // 7. Capability scope
   const scope = mandate.scope || {};
   const forbidden = scope.forbidden_actions || mandate.forbidden_capabilities || [];
-  if (capability && forbidden.includes(capability)) {
+  const allowed = scope.allowed_actions || scope.capabilities || mandate.authorized_capabilities;
+  const violation = capabilityScopeViolation(capability, allowed, forbidden);
+  if (violation === "capability_forbidden") {
     return {
       granted: false,
       decision: "refused",
@@ -1503,14 +1506,7 @@ export function evaluateMandate(store, options) {
     };
   }
 
-  const allowed = scope.allowed_actions || scope.capabilities || mandate.authorized_capabilities;
-  if (
-    capability &&
-    Array.isArray(allowed) &&
-    allowed.length > 0 &&
-    !allowed.includes(capability) &&
-    !allowed.includes("*")
-  ) {
+  if (violation === "capability_out_of_scope") {
     return {
       granted: false,
       decision: "refused",

@@ -12,6 +12,8 @@
  * @since 1.2
  */
 
+import { capabilityScopeViolation } from "./mandate-capability-scope.js";
+
 /** Scope hierarchy from narrowest to widest */
 export const EXPOSURE_SCOPE_ORDER = {
   sandbox: 0,
@@ -270,7 +272,8 @@ export function evaluateMeasuredRisk(options) {
   if (capability) {
     const allowed = scope.allowed_actions || scope.capabilities || scope.authorized_capabilities;
     const forbidden = scope.forbidden_actions || [];
-    if (forbidden.includes(capability)) {
+    const violation = capabilityScopeViolation(capability, allowed, forbidden);
+    if (violation === "capability_forbidden") {
       return {
         admissible: false,
         decision: "refused",
@@ -279,12 +282,7 @@ export function evaluateMeasuredRisk(options) {
         evaluated_profile: profile,
       };
     }
-    if (
-      Array.isArray(allowed) &&
-      allowed.length > 0 &&
-      !allowed.includes(capability) &&
-      !allowed.includes("*")
-    ) {
+    if (violation === "capability_out_of_scope") {
       return {
         admissible: false,
         decision: "refused",
