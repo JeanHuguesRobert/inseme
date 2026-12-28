@@ -12,9 +12,13 @@ const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
 const AGENDA_URL = "https://agenda.corsica/flux/corte.ics";
 const EDF_URL = "https://opendata-corse.edf.fr/data-fair/api/v1/datasets/ecorsicawatt/lines";
 const EDF_TTL_MS = 15 * 60 * 1000;
+const MOBILITY_URL =
+  "https://ctc.plateforme-2cloud.com/api/gtfsrt/2.0/tripupdates/CTC-2298-2048-0876/bin";
+const MOBILITY_TTL_MS = 2 * 60 * 1000;
 const AGENDA_TTL_MS = 15 * 60 * 1000;
 let agendaCache = { fetched_at: 0, items: null };
 let energyCache = { fetched_at: 0, observation: null };
+let mobilityCache = { fetched_at: 0, observation: null };
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -76,6 +80,118 @@ async function fetchCorsicaEnergy(now = new Date()) {
     },
   };
   energyCache = { fetched_at: Date.now(), observation };
+  return observation;
+}
+
+function readProtoVarint(bytes, offset) {
+  let value = 0n;
+  let shift = 0n;
+  let i = offset;
+  while (i < bytes.length) {
+    const b = bytes[i++];
+    value |= BigInt(b & 0x7f) << shift;
+    if (!(b & 0x80)) return { value, offset: i };
+    shift += 7n;
+    if (shift > 63n) break;
+  }
+  return { value: 0n, offset: bytes.length };
+}
+
+function skipProto(bytes, wire, offset) {
+  if (wire === 0) return readProtoVarint(bytes, offset).offset;
+  if (wire === 1) return Math.min(bytes.length, offset + 8);
+  if (wire === 2) {
+    const length = readProtoVarint(bytes, offset);
+    return Math.min(bytes.length, length.offset + Number(length.value));
+  }
+  if (wire === 5) return Math.min(bytes.length, offset + 4);
+  return bytes.length;
+}
+
+function inspectGtfsRtFeed(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let offset = 0;
+  let headerTimestamp = null;
+  let entityCount = 0;
+  while (offset < bytes.length) {
+    const key = readProtoVarint(bytes, offset);
+    offset = key.offset;
+    const field = Number(key.value >> 3n);
+    const wire = Number(key.value & 7n);
+    if (field === 1 && wire === 2) {
+      const length = readProtoVarint(bytes, offset);
+      offset = length.offset + Number(length.value);
+      continue;
+    }
+    if (field === 2 && wire === 2) {
+      entityCount += 1;
+    }
+    if (field === 1 && wire === 0) {
+      const value = readProtoVarint(bytes, offset);
+      offset = value.offset;
+      continue;
+    }
+    offset = skipProto(bytes, wire, offset);
+  }
+  // The GTFS-RT FeedHeader timestamp is nested in field 1; parse it separately.
+  offset = 0;
+  while (offset < bytes.length && headerTimestamp === null) {
+    const key = readProtoVarint(bytes, offset);
+    offset = key.offset;
+    const field = Number(key.value >> 3n);
+    const wire = Number(key.value & 7n);
+    if (field === 1 && wire === 2) {
+      const length = readProtoVarint(bytes, offset);
+      const end = length.offset + Number(length.value);
+      let inner = length.offset;
+      while (inner < end) {
+        const innerKey = readProtoVarint(bytes, inner);
+        inner = innerKey.offset;
+        const innerField = Number(innerKey.value >> 3n);
+        const innerWire = Number(innerKey.value & 7n);
+        if (innerField === 3 && innerWire === 0) {
+          const timestamp = readProtoVarint(bytes, inner);
+          headerTimestamp = Number(timestamp.value) * 1000;
+          break;
+        }
+        inner = skipProto(bytes, innerWire, inner);
+      }
+      offset = end;
+      continue;
+    }
+    offset = skipProto(bytes, wire, offset);
+  }
+  return {
+    bytes: bytes.length,
+    entity_count: entityCount,
+    observed_at: headerTimestamp ? new Date(headerTimestamp).toISOString() : null,
+  };
+}
+
+async function fetchCorsicaMobility(now = new Date()) {
+  const age = Date.now() - mobilityCache.fetched_at;
+  if (mobilityCache.observation && age < MOBILITY_TTL_MS) return mobilityCache.observation;
+  const response = await fetch(MOBILITY_URL, { headers: { Accept: "application/octet-stream" } });
+  if (!response.ok) throw new Error(`mobility_${response.status}`);
+  const parsed = inspectGtfsRtFeed(await response.arrayBuffer());
+  const observation = {
+    status: "available",
+    scope: "Corse",
+    resolution: "regional",
+    epistemic_type: "observation",
+    realtime: true,
+    feed_entities: parsed.entity_count,
+    observed_at: parsed.observed_at,
+    fetched_at: now.toISOString(),
+    source: {
+      provider: "Via Strada / Collectivité de Corse",
+      url: "https://transport.data.gouv.fr/datasets/gtfs-transport-via-strada",
+      api: MOBILITY_URL,
+      format: "GTFS-RT trip updates",
+      licence: "Licence Ouverte / Open Licence 2.0",
+    },
+  };
+  mobilityCache = { fetched_at: Date.now(), observation };
   return observation;
 }
 
@@ -212,15 +328,27 @@ export default async function handler(req) {
   upstream.searchParams.set("timezone", "Europe/Paris");
 
   try {
-    const [weatherResponse, events, energy] = await Promise.all([
+    const [weatherResult, eventsResult, energyResult, mobilityResult] = await Promise.allSettled([
       fetch(upstream, { headers: { Accept: "application/json" } }),
       fetchCorteEvents(),
       fetchCorsicaEnergy(),
+      fetchCorsicaMobility(),
     ]);
-    if (!weatherResponse.ok) return json({ error: "atmosphere_source_unavailable" }, 503);
-    const source = await weatherResponse.json();
+    if (weatherResult.status !== "fulfilled" || !weatherResult.value.ok) {
+      return json({ error: "atmosphere_source_unavailable" }, 503);
+    }
+    const source = await weatherResult.value.json();
     const current = source.current;
     if (!current) return json({ error: "atmosphere_source_unavailable" }, 503);
+    const events = eventsResult.status === "fulfilled" ? eventsResult.value : [];
+    const energy = energyResult.status === "fulfilled" ? energyResult.value : null;
+    const mobility = mobilityResult.status === "fulfilled" ? mobilityResult.value : null;
+    if (eventsResult.status === "rejected")
+      console.error("Agenda source unavailable", { message: eventsResult.reason?.message });
+    if (energyResult.status === "rejected")
+      console.error("EDF source unavailable", { message: energyResult.reason?.message });
+    if (mobilityResult.status === "rejected")
+      console.error("Mobility source unavailable", { message: mobilityResult.reason?.message });
     return json({
       ok: true,
       context: {
@@ -243,7 +371,7 @@ export default async function handler(req) {
             note: "Prototype source; availability and terms must be reviewed before a public-scale release.",
           },
         },
-        mobility: { status: "unknown", reason: "no_fresh_source" },
+        mobility: mobility || { status: "unknown", reason: "source_unavailable", scope: "Corse" },
         energy: energy || { status: "unknown", reason: "source_unavailable", scope: "Corse" },
         charging: { status: "unknown", reason: "irve_source_not_connected" },
         events: {

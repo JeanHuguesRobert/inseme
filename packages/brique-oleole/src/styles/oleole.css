@@ -484,6 +484,10 @@ select {
   grid-column: 1 / -1;
 }
 
+.oleole-context__card--mobility {
+  border-left: 4px solid var(--oleole-green);
+}
+
 .oleole-context__event {
   display: grid;
   gap: 0.1rem;

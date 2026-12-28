@@ -186,16 +186,37 @@ function ContextPanel({ places, selectedPlace, presenceAggregate, onChoosePlace,
               <small>{t("context.energyScopeUnknown")}</small>
             </article>
           )}
-          {[
-            ["mobility", context.mobility],
-            ["charging", context.charging],
-          ].map(([key, item]) => (
-            <article key={key} className="oleole-context__card">
-              <span>{t(`context.${key}`)}</span>
-              <strong>{t("context.unknown")}</strong>
-              <small>{t(`context.reason.${item.reason}`)}</small>
+          {context.mobility?.status === "available" ? (
+            <article className="oleole-context__card oleole-context__card--mobility">
+              <span>{t("context.mobility")}</span>
+              <strong>{t("context.mobilityLive")}</strong>
+              <small>
+                {t("context.mobilityScope")}: {context.mobility.scope} ·{" "}
+                {context.mobility.feed_entities} {t("context.mobilityEntities")}
+              </small>
+              <small>
+                {t("context.mobilityObserved", {
+                  when: context.mobility.observed_at || context.mobility.fetched_at,
+                })}
+              </small>
+              <small>
+                <a href={context.mobility.source.url} target="_blank" rel="noreferrer">
+                  {context.mobility.source.provider}
+                </a>
+              </small>
             </article>
-          ))}
+          ) : (
+            <article className="oleole-context__card">
+              <span>{t("context.mobility")}</span>
+              <strong>{t("context.unknown")}</strong>
+              <small>{t("context.mobilityScopeUnknown")}</small>
+            </article>
+          )}
+          <article className="oleole-context__card">
+            <span>{t("context.charging")}</span>
+            <strong>{t("context.unknown")}</strong>
+            <small>{t("context.reason.irve_source_not_connected")}</small>
+          </article>
           <article className="oleole-context__card oleole-context__card--events">
             <span>{t("context.events")}</span>
             <strong>
