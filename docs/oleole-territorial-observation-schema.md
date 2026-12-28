@@ -49,6 +49,62 @@ provenance: ...
 
 Les champs `spatial_scope` et `spatial_resolution` ne doivent jamais être déduits artificiellement du lieu d'affichage. Ils décrivent la source elle-même.
 
+## État effectivement démontré à Corte — 28 décembre 2026
+
+Le premier vertical slice de #48 est désormais opérationnel avant toute contribution humaine réelle.
+
+La vue publique de Corte agrège actuellement cinq dimensions :
+
+| Dimension | Source | Portée effectivement affichée | État |
+| --- | --- | --- | --- |
+| Atmosphère | Open-Meteo | locale / Corte | observation live |
+| Événements | agenda.corsica, calendrier ICS de Corte | commune / lieux | disponible |
+| Électricité | EDF / eCorsicaWatt | Corse | observation régionale live |
+| Mobilité | GTFS-RT Via Strada / Collectivité de Corse | Corse | flux temps réel disponible |
+| Présence humaine | Olé Olé | Corte | aucune contribution humaine réelle pour l'instant |
+
+Cette dernière ligne est volontairement distincte des quatre sources instrumentales ou publiées : **absence de contribution humaine ne signifie pas absence de personnes**.
+
+Le test de production du 28 décembre a notamment observé : atmosphère à 4,3 °C et ciel majoritairement dégagé, signal électrique corse gris avec recharge conseillée à 50 %, flux mobilité régional disponible et un événement actif à Corte. Ces valeurs sont des observations de test à cet instant et ne constituent pas un état permanent.
+
+## Résolution spatiale variable
+
+Une même vue centrée sur Corte peut donc légitimement juxtaposer :
+
+```text
+Corte / local       → atmosphère
+Corte / communal    → événements
+Corse / régional    → électricité
+Corse / régional    → mobilité
+Corte / humain      → contributions
+```
+
+Olé Olé ne doit ni dégrader les données régionales en pseudo-mesures locales, ni rejeter une donnée régionale parce qu'elle n'est pas assez fine.
+
+## Audience et observabilité
+
+Olé Olé est désormais également enregistré comme **surface publique observée par La NASA**, sous l'identifiant `oleole-public`, avec le même contrat `public-surface.audience/v1` que les autres surfaces publiques.
+
+La chaîne effectivement démontrée est :
+
+```text
+visite de https://oleole.acorsica.org/
+        ↓
+journal d'accès Caddy sans données d'identification réseau
+        ↓
+observateur ONA
+        ↓
+public-surface.audience/v1
+        ↓
+agrégation La NASA
+```
+
+La mesure d'audience de la page est distincte du trafic fonctionnel de l'API : les requêtes de contexte, présence, météo, événements ou mobilité ne sont pas assimilées à des visites de la surface.
+
+Le premier test de production a produit un état `observed` avec **1 page** pour `oleole-public`. La NASA observait simultanément ses autres surfaces selon leurs propres fenêtres : `nasa-public` était alors `observed`, tandis que `capable` était `partial`. Les fenêtres ne doivent pas être additionnées comme s'il s'agissait d'une série historique commune.
+
+Cette observabilité constitue désormais une capacité effective d'Olé Olé, pas une simple intention.
+
 ## Dimensions initiales pour Corte
 
 | Dimension | Source candidate | Portée native | Nature |
@@ -96,17 +152,19 @@ Avant qu'Olé Olé ne dispose d'un nombre significatif de contributeurs, les sou
 
 Le réseau humain n'est donc pas nécessaire pour démarrer le service ; il constitue une couche supplémentaire de connaissance, notamment pour les dimensions que les instruments et sources publiques décrivent mal.
 
-Le principe inverse est également important : les sources publiques ne doivent pas masquer l'absence de connaissance humaine. Pour Corte, tant qu'aucune contribution humaine réelle n'existe, Olé Olé doit afficher explicitement cette absence plutôt qu'inférer « calme », « peu fréquenté » ou « personne présente ».
+Le principe inverse est également important : les sources publiques ne doivent pas masquer l'absence de connaissance humaine. Pour Corte, tant qu'aucune contribution humaine réelle n'existe, Olé Olé doit afficher explicitement cette absence plutôt qu'inférer « calme », « peu fréquentée » ou « personne présente ».
 
 ## Première expérimentation proposée
 
-Pour Corte, commencer par trois familles :
+La première expérimentation prévue ci-dessus est désormais partiellement réalisée en production :
 
-1. **Atmosphère** — Open-Meteo déjà opérationnel.
-2. **Électricité** — eCorsicaWatt / mix corse EDF, comme première observation volontairement régionale.
-3. **Événements** — flux JSON d'agenda.corsica, avec filtrage Corte et communes voisines.
+1. **Atmosphère** — Open-Meteo opérationnel.
+2. **Électricité** — eCorsicaWatt / mix corse EDF opérationnel.
+3. **Événements** — calendrier ICS spécifique à Corte opérationnel.
+4. **Mobilité** — GTFS-RT régional opérationnel.
+5. **Audience** — surface publique `oleole-public` désormais observée par La NASA.
 
-Cette combinaison permet de tester immédiatement trois résolutions différentes : locale, régionale et lieu/commune. Elle constitue un test plus intéressant du modèle qu'un ensemble de sources toutes artificiellement ramenées à Corte.
+Les prochaines dimensions restent à qualifier et raccorder progressivement, notamment IRVE, eau et autres observations environnementales ou territoriales.
 
 ## Sources actuelles identifiées
 
