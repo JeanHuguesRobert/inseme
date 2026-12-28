@@ -107,7 +107,7 @@ async function readConfigFromStdin() {
 }
 
 // Only trusted server composition can supply the native operation resolver.
-export async function boot({ resolveNativeOperation } = {}) {
+export async function boot({ resolveNativeOperation, sourceAtStartup = null } = {}) {
   const config = await readConfigFromStdin();
 
   const host = config.runtime?.host || "127.0.0.1";
@@ -188,6 +188,7 @@ export async function boot({ resolveNativeOperation } = {}) {
       const body = {
         protocol: "cogentia.service-identity/v1",
         service: { id: "magistral", role: "capability-router" },
+        ...(sourceAtStartup ? { source_at_startup: sourceAtStartup } : {}),
         instance: {
           id: config.runtime?.instance_id || "local:magistral",
           environment: config.runtime?.environment || "development",
