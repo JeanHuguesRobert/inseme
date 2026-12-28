@@ -53,6 +53,7 @@ export default function CopPrincipalConsentPage() {
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState(null);
   const directAttempted = useRef(false);
+  const consentAttempted = useRef(null);
   const token = session?.access_token;
   const ratification = request?.proposal?.kind === "cop.mandate-ratification.proposal/v1";
   const serviceMandate = request?.proposal?.kind === "cop.guide-service-mandate.proposal/v1";
@@ -316,7 +317,7 @@ export default function CopPrincipalConsentPage() {
     }
   }
   // The explicit link binds the exact proposal already requested by the owner.
-  // A generic historical link never submits a decision by itself.
+  // Opening the authenticated route is the ordinary approval; refusal remains explicit.
   const ownedCloseReady = shouldApplyOwnedClose({
     challengeId,
     hash: ownedCloseHash,
@@ -330,6 +331,22 @@ export default function CopPrincipalConsentPage() {
     ownedCloseAttempted.current = key;
     void decide("approve", true);
   }, [ownedCloseReady, challengeId, ownedCloseHash]);
+  // The canonical authenticated consent page is itself the Principal's
+  // approval gesture. Keep an explicit refusal path for the exceptional case.
+  useEffect(() => {
+    const eligible =
+      validId &&
+      !!token &&
+      !loading &&
+      !!request &&
+      request.status === "pending" &&
+      !standingDirect &&
+      !workDirect &&
+      !ownedCloseReady;
+    if (!eligible || consentAttempted.current === challengeId) return;
+    consentAttempted.current = challengeId;
+    void decide("approve");
+  }, [validId, token, loading, request, standingDirect, workDirect, ownedCloseReady, challengeId]);
   if (mailRoute) {
     return (
       <AgentMailConsentPanel key={challengeId} kind={mailRoute[1]} statusOnly={!!mailRoute[2]} />
@@ -696,33 +713,25 @@ export default function CopPrincipalConsentPage() {
               {statusLabel} <small>(COP : {request.status})</small>
             </dd>
           </dl>
-          {request.status === "pending" && !SHA.test(ownedCloseHash) ? (
+          {request.status === "pending" &&
+          !SHA.test(ownedCloseHash) &&
+          !standingDirect &&
+          !workDirect ? (
             <section className="cop-consent-decision" aria-label="Décision sur le mandat">
-              <h2>Votre décision</h2>
+              <h2>Consentement par ouverture</h2>
               <p>
-                Choisissez explicitement l’une des deux actions ci-dessous. Cette décision porte sur
-                la proposition présentée ci-dessus.
+                Votre ouverture de cette page authentifiée constitue l’approbation de cette
+                proposition exacte. L’application est automatique ; vous pouvez encore exprimer un
+                refus si le traitement n’est pas terminé.
               </p>
               <div className="cop-consent-decision-actions">
-                <button
-                  className="cop-consent-action cop-consent-action-approve"
-                  disabled={busy}
-                  type="button"
-                  onClick={() => decide("approve")}
-                >
-                  {busy
-                    ? "Traitement en cours…"
-                    : ratification
-                      ? "Ratifier le mandat existant"
-                      : "Approuver le mandat"}
-                </button>
                 <button
                   className="cop-consent-action cop-consent-action-refuse"
                   disabled={busy}
                   type="button"
                   onClick={() => decide("refuse")}
                 >
-                  Refuser le mandat
+                  Désapprouver
                 </button>
               </div>
             </section>
