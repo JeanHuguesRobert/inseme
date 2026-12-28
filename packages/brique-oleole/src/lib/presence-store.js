@@ -81,8 +81,16 @@ export function createPresenceStore(supabase = null) {
             .insert(row)
             .select()
             .single();
+          if (error) {
+            console.error("Olé Olé Supabase declareClaim insert error", {
+              message: error.message,
+              code: error.code,
+              details: error.details,
+              hint: error.hint,
+            });
+          }
           if (!error && data) {
-            await supabase.from("oleole_presence_intents").upsert({
+            const intentResult = await supabase.from("oleole_presence_intents").upsert({
               claim_id: data.id,
               discovery: claim.intent.discovery,
               social: claim.intent.social,
@@ -90,6 +98,15 @@ export function createPresenceStore(supabase = null) {
               visibility: "aggregate",
               valid_until: claim.valid_until,
             });
+            if (intentResult.error) {
+              console.error("Olé Olé Supabase declareClaim intent error", {
+                message: intentResult.error.message,
+                code: intentResult.error.code,
+                details: intentResult.error.details,
+                hint: intentResult.error.hint,
+              });
+              return { ok: false, errors: ["persistence_error"] };
+            }
             return {
               ok: true,
               claim: rowToClaim({ ...data, oleole_presence_intents: [claim.intent] }),
