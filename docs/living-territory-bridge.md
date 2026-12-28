@@ -112,3 +112,11 @@ La Citadelle constitue le premier démonstrateur complet du concept « lieu augm
 - un lien direct vers le dossier complet du Livre Vivant.
 
 Cette couche ne copie pas le récit historique lui-même. Elle en expose les métadonnées et les portes d'accès, tandis que le Livre Vivant reste la source éditoriale.
+
+## Batch mode
+
+La généralisation des correspondances est traitée comme un lot : le manifeste territorial reçoit plusieurs `place_links` explicites, puis un seul `sync-corte-territory.mjs` régénère les lieux mémoire, le registre des correspondances et les `place_ref` Olé Olé correspondants.
+
+Le batch pilote courant relie cinq lieux : Citadelle, Cours Paoli, Place Paoli, Gare de Corte et ancien Couvent des Capucins / L’Aiglon. Le système reste volontairement fermé à l'inférence : une nouvelle correspondance n'entre dans le batch que lorsqu'elle est déclarée `verified` dans le manifeste.
+
+Le synchroniseur consomme désormais le contenu canonique du dépôt via l'API GitHub, ce qui évite qu'un cache CDN de `raw.githubusercontent.com` retarde une propagation. Le même mécanisme pourra être généralisé aux futurs Livres Vivants.

@@ -114,7 +114,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3072681,
     lng: 9.1505205,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-cours-paoli",
-    oleole_place_ref: null,
+    oleole_place_ref: "place:corte-cours-paoli",
     events: [
       "corti:event:courses-anes-1948",
       "corti:event:cours-paoli-juillet-1948",
@@ -183,7 +183,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.305287,
     lng: 9.1511914,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-place-paoli",
-    oleole_place_ref: null,
+    oleole_place_ref: "place:corte-place-paoli",
     events: [
       "corti:event:paoli-statue-1854",
       "corti:event:marche-1950",
@@ -215,7 +215,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.3037974,
     lng: 9.1582746,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-gare",
-    oleole_place_ref: null,
+    oleole_place_ref: "place:corte-gare",
     events: ["corti:event:rail-1888", "corti:event:gare-1914-1918"],
     manuscript_chapters: [
       "manuscript/05-une-ville-au-quotidien.md",
@@ -951,7 +951,7 @@ export const CORTE_MEMORY_PLACES = [
     lat: 42.308823,
     lng: 9.150019,
     url: "https://corti.acorsica.org/ressources/atlas.html#atlas-corti-place-couvent-capucins",
-    oleole_place_ref: null,
+    oleole_place_ref: "place:corte-couvent-capucins",
     events: [
       "corti:event:capucins-fondation-1620",
       "corti:event:capucins-vente-1845",

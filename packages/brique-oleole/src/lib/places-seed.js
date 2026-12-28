@@ -1,3 +1,5 @@
+import { CORTE_LINKED_PLACE_SEEDS } from "../data/corte-linked-place-seeds.js";
+
 /**
  * Bootstrap Place set for Corsica MVP.
  * Internal id is place:... — never use OSM/Overture as sole canonical id.
@@ -199,7 +201,10 @@ export const PLACES_SEED = [
   },
 ];
 
-export function findPlaceByName(query, places = PLACES_SEED) {
+// Generated territorial links are appended after the hand-maintained bootstrap set.
+export const PLACES_SEED_WITH_LIVING_TERRITORY = [...PLACES_SEED, ...CORTE_LINKED_PLACE_SEEDS];
+
+export function findPlaceByName(query, places = PLACES_SEED_WITH_LIVING_TERRITORY) {
   if (!query) return null;
   const q = String(query).trim().toLowerCase();
   if (!q) return null;
@@ -213,7 +218,7 @@ export function findPlaceByName(query, places = PLACES_SEED) {
   );
 }
 
-export function searchPlaces(query, places = PLACES_SEED, limit = 10) {
+export function searchPlaces(query, places = PLACES_SEED_WITH_LIVING_TERRITORY, limit = 10) {
   if (!query) return places.slice(0, limit);
   const q = String(query).trim().toLowerCase();
   return places

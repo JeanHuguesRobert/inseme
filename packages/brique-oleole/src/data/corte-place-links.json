@@ -1,10 +1,10 @@
 {
   "schema": "living-territory-place-links/v1",
   "source": {
-    "atlas": "https://raw.githubusercontent.com/JeanHuguesRobert/barons-Mariani/main/projects/corti/atlas/lieux.json",
-    "manifest": "https://raw.githubusercontent.com/JeanHuguesRobert/barons-Mariani/main/projects/corti/territory-manifest.yml"
+    "atlas": "https://github.com/JeanHuguesRobert/barons-Mariani/blob/main/projects/corti/atlas/lieux.json",
+    "manifest": "https://github.com/JeanHuguesRobert/barons-Mariani/blob/main/projects/corti/territory-manifest.yml"
   },
-  "source_sha256": "ff8d50098162cb26e1cd42d0f07d7aeab33d5bdf5fa87652bda3d489c54cd417",
+  "source_sha256": "f98932be0919ffd2a85c24eba176b0c7e6056fb343485aa521bd39a3981a4768",
   "policy": "Only explicit, verified identities become linked; no proximity inference.",
   "links": [
     {
@@ -44,9 +44,9 @@
     },
     {
       "corti_place_id": "corti:place:cours-paoli",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-cours-paoli",
+      "state": "linked",
+      "basis": "explicit identity: same Cours Paoli of Corte",
       "geometry_in_source": true
     },
     {
@@ -65,16 +65,16 @@
     },
     {
       "corti_place_id": "corti:place:place-paoli",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-place-paoli",
+      "state": "linked",
+      "basis": "explicit identity: same Place Paoli of Corte",
       "geometry_in_source": true
     },
     {
       "corti_place_id": "corti:place:gare",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-gare",
+      "state": "linked",
+      "basis": "explicit identity: same Gare de Corte",
       "geometry_in_source": true
     },
     {
@@ -429,9 +429,9 @@
     },
     {
       "corti_place_id": "corti:place:couvent-capucins",
-      "oleole_place_ref": null,
-      "state": "unlinked",
-      "basis": "not yet explicitly established",
+      "oleole_place_ref": "place:corte-couvent-capucins",
+      "state": "linked",
+      "basis": "explicit identity: same former Couvent des Capucins / L’Aiglon of Corte",
       "geometry_in_source": true
     },
     {
