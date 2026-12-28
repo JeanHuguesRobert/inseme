@@ -152,3 +152,34 @@ test("resident native route binds exactly one trusted operation per request, iso
     2
   );
 });
+
+test("local service quota refusal stays local and preserves the exact admission diagnostic", async () => {
+  const router = createRouter({
+    map: [paid, { ...CF_FREE_CHAT_NODE }],
+    log: () => {},
+    invokeNode: guardReferenceChatInvocation(async () => {
+      throw Error("unexpected fallback");
+    }),
+  });
+  const submit = (outcome) =>
+    routeReferenceChat(router, request, "cloudflare-free", {
+      resolveNativeOperation: async () => async () => outcome,
+    });
+  const quota = await submit({
+    ok: false,
+    outcome: "daily_quota_exhausted",
+    code: "service_daily_ceiling",
+    failure_scope: "admission",
+  });
+  assert.equal(quota.status, 429);
+  assert.equal((await quota.json()).code, "service_daily_ceiling");
+  assert.equal(router.registry.get(CF_FREE_CHAT_NODE.id).status, "active");
+  const actual = await submit({
+    ok: false,
+    outcome: "daily_quota_exhausted",
+    code: "provider_http_429",
+  });
+  assert.equal(actual.status, 429);
+  assert.equal((await actual.json()).code, "magistral_http_429");
+  assert.equal(router.registry.get(CF_FREE_CHAT_NODE.id).status, "exhausted");
+});

@@ -345,10 +345,17 @@ export function createCloudflareFreeChatInvoker({ invokeAdmitted, otherwise } = 
     }
     if (result?.ok !== true) {
       const outcome = knownOutcomes.has(result?.outcome) ? result.outcome : "provider_unavailable";
-      return reply(
+      // Only a trusted admitted operation can classify a refusal as
+      // request-local. Never derive it from a provider response or caller body.
+      const admissionFailure =
+        result?.failure_scope === "admission" &&
+        ["refused", "daily_quota_exhausted", "uncertain"].includes(outcome) &&
+        /^[a-z][a-z0-9_]{0,95}$/.test(result?.code || "");
+      const response = reply(
         {
           ok: false,
           outcome,
+          ...(admissionFailure ? { failure_scope: "admission", code: result.code } : {}),
           ...(Number.isSafeInteger(result?.retry_after_seconds) && result.retry_after_seconds >= 0
             ? { retry_after_seconds: Math.min(86400, result.retry_after_seconds) }
             : {}),
@@ -361,6 +368,8 @@ export function createCloudflareFreeChatInvoker({ invokeAdmitted, otherwise } = 
               ? 403
               : 503
       );
+      if (admissionFailure) response.headers.set("X-COP-Failure-Scope", "admission");
+      return response;
     }
     // This is an attestation from a trusted injected host operation, never a
     // field accepted from the external model or the Cloudflare response.
@@ -429,9 +438,13 @@ export function createCloudflareFreeJudgmentPort(router) {
         : response.status >= 500
           ? "uncertain"
           : "refused";
+      const admissionFailure =
+        response.headers.get("X-COP-Failure-Scope") === "admission" &&
+        body?.failure_scope === "admission" &&
+        /^[a-z][a-z0-9_]{0,95}$/.test(body?.code || "");
       return fail(
         outcome,
-        "magistral_http_" + response.status,
+        admissionFailure ? body.code : "magistral_http_" + response.status,
         Number.isSafeInteger(body?.retry_after_seconds) && body.retry_after_seconds >= 0
           ? { retry_after_seconds: Math.min(86400, body.retry_after_seconds) }
           : {}

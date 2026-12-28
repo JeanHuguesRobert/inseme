@@ -547,7 +547,11 @@ export function createRouter({
 
         // A request-specific COP refusal must not disable the shared provider
         // for every other admitted consumer of the resident router.
-        if (receiptAccounting && res.status === 403) {
+        if (
+          receiptAccounting &&
+          (res.status === 403 ||
+            (isCloudflareNode(node) && res.headers.get("X-COP-Failure-Scope") === "admission"))
+        ) {
           registry.recordError(node.id, "COP admission refused");
           logEntry.error = "COP admission refused";
           logEntry.latencyMs = Date.now() - startTime;
@@ -610,7 +614,10 @@ export function createRouter({
           }
           // Capture preview (first 200 chars of content)
           const content = data.choices?.[0]?.message?.content || "";
-          logEntry.preview = content.slice(0, 200);
+          // A governed native response may repeat a visitor's input.
+          // Its accounting receipt is sufficient; do not retain text previews.
+          if (!receiptAccounting || !isCloudflareNode(node))
+            logEntry.preview = content.slice(0, 200);
 
           // The trusted caller can require an already-recorded COP receipt.
           // Do not fabricate a second provisional fiat spending entry.
