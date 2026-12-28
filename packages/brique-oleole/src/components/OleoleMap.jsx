@@ -22,6 +22,7 @@ export default function OleoleMap({
   places = [],
   aggregates = [],
   irveStations = [],
+  memoryPlaces = [],
   territory = null,
   focus = null,
   onSelectPlace,
@@ -91,6 +92,35 @@ export default function OleoleMap({
           </CircleMarker>
         );
       })}
+
+      {memoryPlaces.map((memory) => (
+        <CircleMarker
+          key={memory.id}
+          center={[memory.lat, memory.lng]}
+          radius={5}
+          pathOptions={{
+            color: "#6b21a8",
+            fillColor: "#d8b4fe",
+            fillOpacity: 0.8,
+            weight: 1.5,
+          }}
+        >
+          <Popup>
+            <div className="oleole-popup">
+              <strong>{memory.name}</strong>
+              <div className="oleole-muted">
+                {t("map.memoryPlace", { type: memory.type || memory.status || "lieu" })}
+              </div>
+              <div className="oleole-territory-link">
+                <a href={memory.url} target="_blank" rel="noreferrer">
+                  {t("map.livingBookMemory")}
+                </a>
+              </div>
+              <div className="oleole-disclaimer-sm">{memory.id}</div>
+            </div>
+          </Popup>
+        </CircleMarker>
+      ))}
 
       {places.map((p) => {
         const agg = aggByPlace.get(p.id);

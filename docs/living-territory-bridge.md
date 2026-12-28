@@ -57,3 +57,9 @@ Olé Olé pour X
 ```
 
 Corte est donc une commune pilote et non une exception architecturale.
+
+## État du pilote Corte — 28 décembre 2026
+
+L'instance Corte expose désormais les **49 notices géoréférencées** du répertoire `corti:place:*` comme une couche de mémoire territoriale superposable aux observations Olé Olé. Les 13 notices sans géométrie restent dans le Livre Vivant et ne sont pas artificiellement placées sur la carte.
+
+Chaque repère mémoire conserve son identifiant `corti:place:*`, son nom, sa géométrie publiée par le Livre Vivant et un lien direct vers sa notice dans l'atlas. La couche mémoire ne devient jamais une observation actuelle et ne remplace pas les `place_ref` d'Olé Olé.

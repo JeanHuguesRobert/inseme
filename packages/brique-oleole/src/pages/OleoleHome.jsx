@@ -4,6 +4,7 @@ import QRCode from "qrcode";
 import OleoleMap from "../components/OleoleMap.jsx";
 import { IRVE_CORTE } from "../data/irve-corte.js";
 import { CORTE_TERRITORY } from "../data/corte-living-book.js";
+import { CORTE_MEMORY_PLACES } from "../data/corte-memory-places.js";
 import TimeSelector from "../components/TimeSelector.jsx";
 import PresencePanel from "../components/PresencePanel.jsx";
 import PresenceModeControl from "../components/PresenceModeControl.jsx";
@@ -664,6 +665,7 @@ function OleoleHomeInner({ registerServiceWorker }) {
             aggregates={aggregates}
             focus={focus}
             irveStations={selectedPlace?.placeRef === "place:corte" ? IRVE_CORTE.stations : []}
+            memoryPlaces={selectedPlace?.placeRef === "place:corte" ? CORTE_MEMORY_PLACES : []}
             territory={selectedPlace?.placeRef === "place:corte" ? CORTE_TERRITORY : null}
             onSelectPlace={onSelectPlace}
           />
