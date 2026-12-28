@@ -30,6 +30,7 @@ export const messages = {
     "map.intent.oleole": "olé olé",
     "map.noPresence": "Aucune présence contribuée sur cette fenêtre",
     "map.sources": "Sources: {list}",
+    "map.livingBookMemory": "Mémoire du lieu · Livre Vivant de Corte",
     "map.irvePoints": "{count} charging point(s)",
     "map.irveObserved": "{known}/{total} points with recent dynamic state",
     "map.irveOccupied": "{count} occupied",
@@ -41,6 +42,7 @@ export const messages = {
     "context.chooseHint":
       "Choisissez un lieu ou utilisez votre position pour un contexte immédiat.",
     "context.useLocation": "Utiliser ma position",
+    "context.livingBookMemory": "Mémoire de Corte",
     "context.choosePlace": "Choisir un lieu",
     "context.choosePlaceholder": "Choisir…",
     "context.privacy":
@@ -257,6 +259,7 @@ export const messages = {
     "map.intent.oleole": "olé olé",
     "map.noPresence": "No contributed presence in this window",
     "map.sources": "Sources: {list}",
+    "map.livingBookMemory": "Place memory · Living Book of Corte",
     "map.irvePoints": "{count} charging point(s)",
     "map.irveObserved": "{known}/{total} points with recent dynamic state",
     "map.irveOccupied": "{count} occupied",
@@ -267,6 +270,7 @@ export const messages = {
     "context.title": "What’s happening here?",
     "context.chooseHint": "Choose a place or use your location for immediate context.",
     "context.useLocation": "Use my location",
+    "context.livingBookMemory": "Corte memory",
     "context.choosePlace": "Choose a place",
     "context.choosePlaceholder": "Choose…",
     "context.privacy":

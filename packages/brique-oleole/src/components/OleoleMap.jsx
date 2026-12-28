@@ -22,6 +22,7 @@ export default function OleoleMap({
   places = [],
   aggregates = [],
   irveStations = [],
+  territory = null,
   focus = null,
   onSelectPlace,
   className = "oleole-map",
@@ -134,6 +135,13 @@ export default function OleoleMap({
                 ) : (
                   <div className="oleole-muted">{t("map.noPresence")}</div>
                 )}
+                {territory?.places?.[p.id] ? (
+                  <div className="oleole-territory-link">
+                    <a href={territory.places[p.id]} target="_blank" rel="noreferrer">
+                      {t("map.livingBookMemory")}
+                    </a>
+                  </div>
+                ) : null}
                 {p.sources?.length ? (
                   <div className="oleole-disclaimer-sm">
                     {t("map.sources", { list: p.sources.map((s) => s.provider).join(", ") })}

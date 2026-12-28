@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 
 import OleoleMap from "../components/OleoleMap.jsx";
 import { IRVE_CORTE } from "../data/irve-corte.js";
+import { CORTE_TERRITORY } from "../data/corte-living-book.js";
 import TimeSelector from "../components/TimeSelector.jsx";
 import PresencePanel from "../components/PresencePanel.jsx";
 import PresenceModeControl from "../components/PresenceModeControl.jsx";
@@ -114,9 +115,21 @@ function ContextPanel({ places, selectedPlace, presenceAggregate, onChoosePlace,
           <strong>{t("context.title")}</strong>
           <p>{selectedPlace?.label || t("context.chooseHint")}</p>
         </div>
-        <button type="button" className="oleole-btn oleole-btn--ghost" onClick={onUseLocation}>
-          {t("context.useLocation")}
-        </button>
+        <div className="oleole-context__actions">
+          {selectedPlace?.placeRef === "place:corte" ? (
+            <a
+              className="oleole-btn oleole-btn--ghost"
+              href={CORTE_TERRITORY.atlas_url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t("context.livingBookMemory")}
+            </a>
+          ) : null}
+          <button type="button" className="oleole-btn oleole-btn--ghost" onClick={onUseLocation}>
+            {t("context.useLocation")}
+          </button>
+        </div>
       </div>
       <label className="oleole-context__chooser">
         <span>{t("context.choosePlace")}</span>
@@ -651,6 +664,7 @@ function OleoleHomeInner({ registerServiceWorker }) {
             aggregates={aggregates}
             focus={focus}
             irveStations={selectedPlace?.placeRef === "place:corte" ? IRVE_CORTE.stations : []}
+            territory={selectedPlace?.placeRef === "place:corte" ? CORTE_TERRITORY : null}
             onSelectPlace={onSelectPlace}
           />
         </section>

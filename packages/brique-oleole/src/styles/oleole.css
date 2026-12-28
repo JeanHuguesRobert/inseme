@@ -591,3 +591,13 @@ select {
   margin-top: 0.25rem;
   font-size: 0.85rem;
 }
+
+.oleole-context__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.oleole-territory-link {
+  margin-top: 0.35rem;
+}
