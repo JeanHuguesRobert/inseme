@@ -373,8 +373,18 @@ function OleoleHomeInner({ registerServiceWorker }) {
   const [windowKey, setWindowKey] = useState("now");
   const [places, setPlaces] = useState(PLACES_SEED);
   const [aggregates, setAggregates] = useState([]);
-  const [selectedPlace, setSelectedPlace] = useState(null);
-  const [focus, setFocus] = useState(null);
+  const initialCorte = PLACES_SEED.find((place) => place.id === "place:corte") || PLACES_SEED[0];
+  const [selectedPlace, setSelectedPlace] = useState(() => ({
+    ...initialCorte,
+    contextLocation: placeContextLocation(initialCorte),
+    placeRef: initialCorte.id,
+    label: initialCorte.name,
+  }));
+  const [focus, setFocus] = useState(() => ({
+    lat: initialCorte.lat,
+    lng: initialCorte.lng,
+    zoom: 12,
+  }));
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState("");
   const [panel, setPanel] = useState("contribute");
