@@ -51,6 +51,11 @@ export const messages = {
     "context.events": "Événements",
     "context.unknown": "Inconnu",
     "context.feelsLike": "Ressenti {temp}°C · vent {wind} km/h",
+    "context.humanPresence": "Présence humaine",
+    "context.humanNone": "Aucune contribution humaine pour l'instant",
+    "context.humanCount": "{count} contribution(s) déclarée(s)",
+    "context.humanNote":
+      "Cela ne signifie pas qu'il n'y a personne ici : Olé Olé ne dispose simplement d'aucune contribution humaine sur cette fenêtre.",
     "context.reason.no_fresh_source": "Aucune source fraîche raccordée",
     "context.reason.edf_collector_not_connected": "Collecteur du signal EDF non raccordé",
     "context.reason.irve_source_not_connected": "Source IRVE non raccordée",
@@ -243,6 +248,11 @@ export const messages = {
     "context.events": "Events",
     "context.unknown": "Unknown",
     "context.feelsLike": "Feels like {temp}°C · wind {wind} km/h",
+    "context.humanPresence": "Human presence",
+    "context.humanNone": "No human contribution yet",
+    "context.humanCount": "{count} declared contribution(s)",
+    "context.humanNote":
+      "This does not mean nobody is here: Olé Olé simply has no human contribution for this window.",
     "context.reason.no_fresh_source": "No fresh source connected",
     "context.reason.edf_collector_not_connected": "EDF signal collector is not connected",
     "context.reason.irve_source_not_connected": "IRVE source is not connected",

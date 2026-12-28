@@ -460,6 +460,26 @@ select {
   border-left: 4px solid var(--oleole-blue);
 }
 
+.oleole-context__card--hero {
+  grid-column: 1 / -1;
+  min-height: 7rem;
+  justify-content: center;
+  padding: 0.7rem;
+}
+
+.oleole-context__card--hero strong {
+  font-size: clamp(1.35rem, 5vw, 2rem);
+  line-height: 1.05;
+}
+
+.oleole-context__card--hero span {
+  font-size: 0.76rem;
+}
+
+.oleole-context__card--human {
+  grid-column: 1 / -1;
+}
+
 /* Chat */
 .oleole-chat {
   border: var(--oleole-border);

@@ -74,7 +74,7 @@ function ProgressPanel({ aggregates, windowKey }) {
   );
 }
 
-function ContextPanel({ places, selectedPlace, onChoosePlace, onUseLocation }) {
+function ContextPanel({ places, selectedPlace, presenceAggregate, onChoosePlace, onUseLocation }) {
   const { t } = useI18n();
   const [context, setContext] = useState(null);
   const [status, setStatus] = useState("");
@@ -136,7 +136,7 @@ function ContextPanel({ places, selectedPlace, onChoosePlace, onUseLocation }) {
       <p className="oleole-context__privacy">{t("context.privacy")}</p>
       {atmosphere ? (
         <div className="oleole-context__grid">
-          <article className="oleole-context__card oleole-context__card--atmosphere">
+          <article className="oleole-context__card oleole-context__card--atmosphere oleole-context__card--hero">
             <span>{t("context.atmosphere")}</span>
             <strong>
               {Math.round(atmosphere.values.temperature_c)}°C · {atmosphere.values.condition}
@@ -152,6 +152,15 @@ function ContextPanel({ places, selectedPlace, onChoosePlace, onUseLocation }) {
                 {atmosphere.source.provider} · {atmosphere.freshness}
               </a>
             </small>
+          </article>
+          <article className="oleole-context__card oleole-context__card--human">
+            <span>{t("context.humanPresence")}</span>
+            <strong>
+              {presenceAggregate?.count
+                ? t("context.humanCount", { count: presenceAggregate.count })
+                : t("context.humanNone")}
+            </strong>
+            <small>{t("context.humanNote")}</small>
           </article>
           {[
             ["mobility", context.mobility],
@@ -561,6 +570,11 @@ function OleoleHomeInner({ registerServiceWorker }) {
           <ContextPanel
             places={places}
             selectedPlace={selectedPlace}
+            presenceAggregate={
+              selectedPlace?.placeRef
+                ? aggregates.find((item) => item.place_ref === selectedPlace.placeRef)
+                : null
+            }
             onChoosePlace={chooseContextPlace}
             onUseLocation={useForegroundLocation}
           />
