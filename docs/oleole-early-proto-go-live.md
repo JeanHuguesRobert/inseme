@@ -5,7 +5,7 @@ affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Co
 date: '2026-09-15'
 last_modified_at: '2026-09-15'
 version: '0.1'
-status: working-paper
+status: historical-working-paper
 license: CC BY-SA 4.0
 language: en
 document_role: archive
@@ -23,6 +23,8 @@ review:
 ---
 
 # Olé Olé — early proto go-live
+
+**Historical record.** This document records the August 2026 Netlify prototype. Netlify is no longer the production host; current production is Fracta2/Caddy as documented in `docs/oleole-mvp-status.md`.
 
 Date: 2026-08-12 Mode: **early proto** (public exploratory surface, not full MVP DoD)
 

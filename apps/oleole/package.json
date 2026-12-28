@@ -8,6 +8,7 @@
     "netlify:dev": "pnpm run compile:briques && netlify dev",
     "build": "pnpm run compile:briques && pnpm vite build",
     "build:fracta-preview": "node scripts/build-fracta-preview.js",
+    "build:fracta-public": "VITE_BASE_PATH=/ VITE_OUT_DIR=dist-fracta-public node scripts/build-fracta-preview.js",
     "preview": "pnpm vite preview",
     "test": "pnpm --filter @inseme/brique-oleole test",
     "compile:briques": "node ../../packages/cop-host/scripts/compile-briques.js --app oleole --profile brique-profiles/oleole.json"

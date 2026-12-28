@@ -1,15 +1,20 @@
-# Candidate public ingress for the Fracta2 migration.
-# Keep disabled until the DNS cutover is performed.
-# Public frontend: 127.0.0.1:8801
-# Public API: Magistral Fracta service on 127.0.0.1:8880
+# Canonical public ingress for Olé Olé on Fracta2.
+# Runtime dependencies:
+#   frontend -> /srv/cogentia/repos/inseme/apps/oleole/dist-fracta-public
+#   API      -> Magistral Fracta service at 127.0.0.1:8880
 #
-# https://oleole.acorsica.org {
-#     encode zstd gzip
-#     @api path /api/oleole/* /api/oleole
-#     handle @api {
-#         reverse_proxy 127.0.0.1:8880
-#     }
-#     root * /srv/cogentia/repos/inseme/apps/oleole/dist-fracta-preview
-#     try_files {path} /index.html
-#     file_server
-# }
+# Install persistently as root with:
+#   apps/oleole/fracta/install-oleole-fracta2-edge.sh
+#
+http://oleole.acorsica.org, https://oleole.acorsica.org {
+    encode zstd gzip
+    @api path /api/oleole /api/oleole/* /api/corsica/context
+    handle @api {
+        reverse_proxy 127.0.0.1:8880
+    }
+    handle {
+        root * /srv/cogentia/repos/inseme/apps/oleole/dist-fracta-public
+        try_files {path} /index.html
+        file_server
+    }
+}

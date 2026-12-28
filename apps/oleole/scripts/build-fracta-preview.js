@@ -25,6 +25,6 @@ run([
 ]);
 run([viteCli, "build"], {
   ...process.env,
-  VITE_BASE_PATH: "/oleole/",
-  VITE_OUT_DIR: "dist-fracta-preview",
+  VITE_BASE_PATH: process.env.VITE_BASE_PATH || "/oleole/",
+  VITE_OUT_DIR: process.env.VITE_OUT_DIR || "dist-fracta-preview",
 });

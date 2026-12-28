@@ -76,23 +76,17 @@ Host / query
 
 Fichiers : `packages/brique-oleole/src/lib/facade-host.js`, `apps/platform/src/pages/HomeRoute.jsx`.
 
-## Ops Netlify (un site, plusieurs noms)
+## Production Fracta2
 
-Site cible : **`jhn-baronsmariani-org`**.
+`oleole.acorsica.org` est désormais une façade canonique de JHN publiée directement par Fracta2/Caddy.
 
-1. Domain management → ajouter **aliases** (ou domaines) :
-   - `oleole.acorsica.org` (+ `www` si besoin)
-   - `oleole.jhn.baronsmariani.org`
-2. DNS :
-   - **Cloudflare DNS `acorsica.org`** : `oleole` → cible Netlify indiquée (souvent CNAME vers
-     `jhn-baronsmariani-org.netlify.app`) — **ne pas inventer** le record.
-   - **`baronsmariani.org`** : `oleole.jhn` (ou la forme que le DNS exige pour un sous-sous-domaine)
-     → **même** cible Netlify.
-3. Attendre le certificat LE couvrant les noms (SAN).
-4. Redeploy `platform` profil JHN.
+- DNS : DNS-only CNAME `oleole.acorsica.org` → `fracta.fractavolta.com`.
+- Frontend : `apps/oleole/dist-fracta-public`.
+- API : `/api/oleole/*` et `/api/corsica/context` → Magistral Fracta `127.0.0.1:8880`.
+- Netlify : conservé comme substrate auxiliaire/legacy, pas comme hébergement de production.
+- Preview historique : `https://fracta.fractavolta.com/oleole/` reste une surface de développement distincte lorsque déployée.
 
-Option : redirect 301 de facettes preview (`oleole-acorsica.netlify.app`) vers
-`https://oleole.acorsica.org`.
+La persistance du vhost Caddy est préparée par `apps/oleole/fracta/install-oleole-fracta2-edge.sh`.
 
 ## Smoke
 

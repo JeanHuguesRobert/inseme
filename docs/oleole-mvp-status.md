@@ -30,7 +30,7 @@ Date: 2026-08-11 Spec: [`oleole-mvp-spec.md`](./oleole-mvp-spec.md) Issue:
 ## Architecture (no parallel subsystem)
 
 ```text
-apps/oleole/                 host app + Netlify site surface
+apps/oleole/                 host app + Fracta2 publication surface
 packages/brique-oleole/      Presence/Place core, map UI, John tools, edge API
 apps/platform/supabase/migrations/20260811120000_oleole_presence_places.sql
 ```
@@ -111,55 +111,32 @@ by the edge function; it is not a Netlify variable. The service-role key is edge
 clients never supply `subject_ref`; the edge derives it from a verified Supabase bearer session or
 an HttpOnly, HMAC-signed participant cookie. Public API responses contain Places or aggregates only.
 
-### B. DNS + Netlify custom domain — `oleole.acorsica.org`
+### B. Production publication — Fracta2
 
-**Do not guess** record type or Netlify target. Inspect the live pattern used by
-`jhn.baronsmariani.org` first.
+The canonical public path is now:
 
-Suggested runbook:
+```text
+https://oleole.acorsica.org
+        ↓
+Cloudflare DNS-only CNAME → fracta.fractavolta.com
+        ↓
+Fracta2 / Caddy
+        ├─ static: apps/oleole/dist-fracta-public
+        └─ /api/oleole/* → Magistral Fracta :8880
+```
 
-1. **Inspect current JHN mapping**
-   - Netlify UI → site for `jhn.baronsmariani.org` → Domain management: note custom domain, Netlify
-     subdomain (`*.netlify.app`), HTTPS status.
-   - Authoritative DNS (Cloudflare for `baronsmariani.org` and `acorsica.org`; registrar identity is separate):
-     ```text
-     dig jhn.baronsmariani.org +short
-     dig CNAME jhn.baronsmariani.org +short
-     dig A jhn.baronsmariani.org +short
-     dig NS acorsica.org +short
-     dig NS baronsmariani.org +short
-     ```
-   - Record whether the apex/subdomain uses **CNAME** to `*.netlify.app` or **A/AAAA** Netlify
-     load-balancer IPs / ALIAS.
+Verified on 2026-12-28:
 
-2. **Create / link Netlify site for Olé Olé**
-   - New site from monorepo, base directory `apps/oleole`, build command and publish as in
-     `apps/oleole/netlify.toml`.
-   - Env: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` or anon (same JHN project initially),
-     `NODE_VERSION=24`.
+- public DNS CNAME resolves to `fracta.fractavolta.com`;
+- HTTPS returns `200`;
+- certificate SAN contains `oleole.acorsica.org`;
+- page title is `Olé Olé`;
+- `/api/oleole/health` returns `200` with `runtime: fracta-preview`;
+- static JS asset returns `200`.
 
-3. **Attach custom domain**
-   - Netlify → Domain management → Add `oleole.acorsica.org`.
-   - Copy the **exact** DNS instructions Netlify shows (CNAME target or A records).
+Netlify is no longer the production host. Its configuration and edge implementation remain available as auxiliary/legacy substrate for portability and compute experiments.
 
-4. **Cloudflare DNS (`acorsica.org`)**
-   - Create the record Netlify requested for host `oleole` (or FQDN).
-   - Do not invent values; paste Netlify’s target.
-
-5. **TLS**
-   - Wait for Netlify certificate provisioning; verify:
-     ```text
-     curl -I https://oleole.acorsica.org
-     ```
-   - Confirm HTTP→HTTPS redirect and valid cert.
-
-6. **Report back in issue #42**
-   - Final DNS record(s)
-   - Netlify site id / name
-   - Whether pattern matches or intentionally differs from `jhn.baronsmariani.org`
-
-**Status as of implementation PR:** code and site config are ready; **public DNS/TLS not applied
-from this agent session** (requires Cloudflare + Netlify credentials / UI confirmation).
+The public Caddy route is currently loaded in the live Caddy configuration. A root-owned persistent fragment is versioned at `apps/oleole/fracta/oleole.caddy.candidate`, with installer `apps/oleole/fracta/install-oleole-fracta2-edge.sh`. The route is therefore live now; only installation of that fragment into `/etc/caddy` remains as the protected root persistence step.
 
 ### C. Full Overture/OSM bulk ingest
 

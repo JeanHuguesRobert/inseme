@@ -33,7 +33,7 @@ Public Presence / discovery surface for Corsica.
 
 - Spec: [`docs/oleole-mvp-spec.md`](../../docs/oleole-mvp-spec.md)
 - Issue: [#42](https://github.com/JeanHuguesRobert/inseme/issues/42)
-- Target: `https://oleole.acorsica.org` (domain **alias** on JHN Netlify site)
+- Canonical production: `https://oleole.acorsica.org` on **Fracta2/Caddy**; frontend `dist-fracta-public`, API via Magistral Fracta. Netlify remains an auxiliary/legacy substrate.
 - Package: `@inseme/brique-oleole`
 - Local façade test on platform: `/?facade=oleole` or `/oleole`
 
@@ -47,8 +47,7 @@ pnpm oleole:dev
 pnpm --filter @inseme/app-oleole run dev
 ```
 
-Vite: `http://localhost:5190` Netlify dev (API edge):
-`pnpm --filter @inseme/app-oleole run netlify:dev` → port 8890
+Vite: `http://localhost:5190`. Netlify dev remains available for substrate experiments, but is not the production path.
 
 ## Build
 
@@ -56,7 +55,8 @@ Vite: `http://localhost:5190` Netlify dev (API edge):
 pnpm oleole:build
 ```
 
-## DNS / custom domain
+## Production deployment
 
-See [`docs/oleole-mvp-status.md`](../../docs/oleole-mvp-status.md) for Cloudflare DNS + Netlify steps
-mirroring `jhn.baronsmariani.org` without guessing records.
+Build the public-domain artifact with `pnpm build:fracta-public`. The canonical runtime is Fracta2: Caddy serves the static artifact and proxies `/api/oleole/*` and `/api/corsica/context` to the existing Magistral Fracta HTTP service.
+
+The persistent Caddy installation is represented by [`fracta/install-oleole-fracta2-edge.sh`](./fracta/install-oleole-fracta2-edge.sh). Netlify remains available for auxiliary compute and historical compatibility testing.
