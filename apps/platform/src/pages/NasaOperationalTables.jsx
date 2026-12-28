@@ -71,6 +71,7 @@ const probeColumns = [
   { title: "Type", data: "kind" },
   { title: "Cible", data: "target" },
   { title: "Résultat", data: "status" },
+  { title: "Observation (24 h)", data: "detail" },
 ];
 
 export function NasaProbeTable({ items }) {
@@ -81,7 +82,22 @@ export function NasaProbeTable({ items }) {
       data={items.map((probe) => ({
         kind: probe.kind || "—",
         target: probe.target || "—",
-        status: probe.ok === true ? "Réussie" : probe.skipped ? "Ignorée" : "Échec ou état inconnu",
+        status: probe.effectiveness
+          ? {
+              degraded_observed: "Dégradation observée",
+              attention_required: "À examiner",
+              synthesis_observed: "Synthèse observée",
+              unknown: "Non attesté",
+            }[probe.effectiveness.state] || "Non attesté"
+          : probe.ok === true
+            ? "Réussie"
+            : probe.skipped
+              ? "Ignorée"
+              : "Échec ou état inconnu",
+        detail:
+          probe.effectiveness && probe.effectiveness.completed != null
+            ? `${probe.effectiveness.completed} traitements · ${probe.effectiveness.synthesis_candidates ?? "?"} synthèses candidates · ${probe.effectiveness.documentary_leads ?? "?"} pistes · ${probe.effectiveness.documentary_orientation ?? "?"} orientations · ${probe.effectiveness.coverage || "couverture inconnue"}${probe.effectiveness.latest_reason ? " · " + probe.effectiveness.latest_reason : ""}${probe.effectiveness.measured_native_neurons != null ? " · " + probe.effectiveness.measured_native_neurons + " Neurons mesurés" : " · coût natif non attesté"}`
+            : "—",
       }))}
     />
   );

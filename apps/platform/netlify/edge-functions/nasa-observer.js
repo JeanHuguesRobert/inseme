@@ -514,6 +514,28 @@ export function projectLocalNasaStatus(
                 target: bounded(p.target),
                 ok: flag(p.ok),
                 skipped: flag(p.skipped),
+                ...(p.probe_kind === "guide_effectiveness"
+                  ? {
+                      effectiveness: {
+                        state: bounded(p.result?.state, 40),
+                        completed: count(p.result?.completed),
+                        synthesis_candidates: count(p.result?.synthesis_candidates),
+                        documentary_leads: count(p.result?.documentary_leads),
+                        documentary_orientation: count(p.result?.documentary_orientation),
+                        interrupted: count(p.result?.interrupted),
+                        measured_native_receipts: count(p.result?.measured_native_receipts),
+                        measured_native_neurons:
+                          typeof p.result?.measured_native_neurons === "number" &&
+                          Number.isFinite(p.result.measured_native_neurons) &&
+                          p.result.measured_native_neurons >= 0
+                            ? p.result.measured_native_neurons
+                            : null,
+                        observed_at: bounded(p.result?.observed_at, 40),
+                        coverage: bounded(p.result?.coverage, 40),
+                        latest_reason: bounded(p.result?.latest_reason, 96),
+                      },
+                    }
+                  : {}),
               })),
           },
           jobs: {

@@ -425,3 +425,40 @@ test("Audience projection retains bounded aggregates, never raw request records"
     3
   );
 });
+
+test("Guide degradation survives NASA observation projection without visitor content", () => {
+  const view = projectLocalNasaStatus(
+    {
+      ...node,
+      probes: {
+        ...node.probes,
+        items: [
+          {
+            probe_kind: "guide_effectiveness",
+            target: "loopback",
+            ok: false,
+            skipped: false,
+            result: {
+              state: "degraded_observed",
+              completed: 3,
+              synthesis_candidates: 1,
+              documentary_leads: 2,
+              latest_reason: "guide_daily_ceiling",
+              coverage: "retained_journal_only",
+              question: "MUST_NOT_LEAK",
+            },
+          },
+        ],
+      },
+    },
+    fleet,
+    null,
+    null,
+    at
+  );
+  const item = view.node.probes.items[0];
+  assert.equal(item.effectiveness.state, "degraded_observed");
+  assert.equal(item.effectiveness.documentary_leads, 2);
+  assert.equal(item.effectiveness.latest_reason, "guide_daily_ceiling");
+  assert.doesNotMatch(JSON.stringify(view), /MUST_NOT_LEAK/);
+});
