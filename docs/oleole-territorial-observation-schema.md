@@ -62,6 +62,7 @@ La vue publique de Corte agrège actuellement cinq dimensions :
 | Électricité | EDF / eCorsicaWatt | Corse | observation régionale live |
 | Mobilité | GTFS-RT Via Strada / Collectivité de Corse | Corse | flux temps réel disponible |
 | Présence humaine | Olé Olé | Corte | aucune contribution humaine réelle pour l'instant |
+| IRVE / activité | Base nationale IRVE du PAN | Corte / station / point de charge | 4 stations, 9 points ; 3 points avec état dynamique récent ; 0 occupation observée dans le snapshot |
 
 Cette dernière ligne est volontairement distincte des quatre sources instrumentales ou publiées : **absence de contribution humaine ne signifie pas absence de personnes**.
 
@@ -154,6 +155,14 @@ Le réseau humain n'est donc pas nécessaire pour démarrer le service ; il cons
 
 Le principe inverse est également important : les sources publiques ne doivent pas masquer l'absence de connaissance humaine. Pour Corte, tant qu'aucune contribution humaine réelle n'existe, Olé Olé doit afficher explicitement cette absence plutôt qu'inférer « calme », « peu fréquentée » ou « personne présente ».
 
+## IRVE comme proxy d'activité
+
+La couche IRVE est volontairement traitée comme plus qu'un annuaire cartographique : l'état dynamique d'un point de charge peut fournir un **proxy d'activité territoriale**. Une occupation observée est un signal indirect d'activité humaine ; elle ne constitue ni une PresenceClaim ni, à elle seule, une conclusion sur la fréquentation d'un lieu.
+
+Le premier snapshot de Corte contient 4 stations et 9 points de charge. Trois points disposent d'un état dynamique considéré récent dans une fenêtre de 48 heures ; aucun n'est occupé dans ce snapshot. Olé Olé doit donc afficher les stations, mais ne doit pas fabriquer de « point chaud » IRVE en l'absence d'occupation observée.
+
+Ce sera une base pour une future couche de **hotspots** qui pourra combiner plusieurs proxys : occupations IRVE, mobilité, événements et contributions humaines.
+
 ## Première expérimentation proposée
 
 La première expérimentation prévue ci-dessus est désormais partiellement réalisée en production :
@@ -162,7 +171,8 @@ La première expérimentation prévue ci-dessus est désormais partiellement ré
 2. **Électricité** — eCorsicaWatt / mix corse EDF opérationnel.
 3. **Événements** — calendrier ICS spécifique à Corte opérationnel.
 4. **Mobilité** — GTFS-RT régional opérationnel.
-5. **Audience** — surface publique `oleole-public` désormais observée par La NASA.
+5. **IRVE / activité** — carte de 4 stations et 9 points de charge à Corte, issue de la base nationale PAN ; le dynamique récent est conservé comme proxy potentiel d'activité, sans appeler « activité » une simple disponibilité.
+6. **Audience** — surface publique `oleole-public` désormais observée par La NASA.
 
 Les prochaines dimensions restent à qualifier et raccorder progressivement, notamment IRVE, eau et autres observations environnementales ou territoriales.
 

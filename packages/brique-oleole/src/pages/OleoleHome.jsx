@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 
 import OleoleMap from "../components/OleoleMap.jsx";
+import { IRVE_CORTE } from "../data/irve-corte.js";
 import TimeSelector from "../components/TimeSelector.jsx";
 import PresencePanel from "../components/PresencePanel.jsx";
 import PresenceModeControl from "../components/PresenceModeControl.jsx";
@@ -186,6 +187,24 @@ function ContextPanel({ places, selectedPlace, presenceAggregate, onChoosePlace,
               <small>{t("context.energyScopeUnknown")}</small>
             </article>
           )}
+          {selectedPlace?.placeRef === "place:corte" ? (
+            <article className="oleole-context__card oleole-context__card--irve">
+              <span>{t("context.charging")}</span>
+              <strong>{t("context.irveStations", { count: IRVE_CORTE.stations.length })}</strong>
+              <small>
+                {t("context.irvePoints", {
+                  count: IRVE_CORTE.stations.reduce((n, s) => n + s.total_points, 0),
+                })}
+              </small>
+              <small>
+                {t("context.irveProxy", {
+                  occupied: IRVE_CORTE.stations.reduce((n, s) => n + s.occupied_points, 0),
+                  observed: IRVE_CORTE.stations.reduce((n, s) => n + s.known_points, 0),
+                })}
+              </small>
+              <small>{t("context.irveSource")}</small>
+            </article>
+          ) : null}
           {context.mobility?.status === "available" ? (
             <article className="oleole-context__card oleole-context__card--mobility">
               <span>{t("context.mobility")}</span>
@@ -631,6 +650,7 @@ function OleoleHomeInner({ registerServiceWorker }) {
             places={places}
             aggregates={aggregates}
             focus={focus}
+            irveStations={selectedPlace?.placeRef === "place:corte" ? IRVE_CORTE.stations : []}
             onSelectPlace={onSelectPlace}
           />
         </section>

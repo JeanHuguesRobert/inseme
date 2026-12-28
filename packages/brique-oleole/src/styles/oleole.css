@@ -488,6 +488,10 @@ select {
   border-left: 4px solid var(--oleole-green);
 }
 
+.oleole-context__card--irve {
+  border-left: 4px solid var(--oleole-blue);
+}
+
 .oleole-context__event {
   display: grid;
   gap: 0.1rem;

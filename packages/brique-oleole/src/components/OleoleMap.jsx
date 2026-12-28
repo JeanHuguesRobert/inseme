@@ -21,6 +21,7 @@ function radiusForCount(count) {
 export default function OleoleMap({
   places = [],
   aggregates = [],
+  irveStations = [],
   focus = null,
   onSelectPlace,
   className = "oleole-map",
@@ -52,6 +53,43 @@ export default function OleoleMap({
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       <FocusController focus={focus} />
+
+      {irveStations.map((station) => {
+        const hot = station.occupied_points > 0;
+        const observed = station.known_points > 0;
+        const color = hot ? "#d63131" : observed ? "#0a3fa0" : "#6b7280";
+        const fill = hot ? "#fbcb1c" : observed ? "#dce8f8" : "#e5e7eb";
+        return (
+          <CircleMarker
+            key={`irve-${station.station_id}`}
+            center={[station.lat, station.lng]}
+            radius={hot ? 13 : 9}
+            pathOptions={{ color, fillColor: fill, fillOpacity: 0.9, weight: 2 }}
+          >
+            <Popup>
+              <div className="oleole-popup">
+                <strong>{station.name}</strong>
+                <div>{t("map.irvePoints", { count: station.total_points })}</div>
+                <div className="oleole-muted">
+                  {t(`map.irveActivity.${station.activity_proxy}`)}
+                </div>
+                {station.known_points > 0 ? (
+                  <div className="oleole-muted">
+                    {t("map.irveObserved", {
+                      known: station.known_points,
+                      total: station.total_points,
+                    })}
+                    {station.occupied_points > 0
+                      ? ` · ${t("map.irveOccupied", { count: station.occupied_points })}`
+                      : ""}
+                  </div>
+                ) : null}
+                <div className="oleole-disclaimer-sm">{t("map.irveSource")}</div>
+              </div>
+            </Popup>
+          </CircleMarker>
+        );
+      })}
 
       {places.map((p) => {
         const agg = aggByPlace.get(p.id);
