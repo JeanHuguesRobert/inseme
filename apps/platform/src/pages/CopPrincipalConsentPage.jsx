@@ -55,6 +55,7 @@ export default function CopPrincipalConsentPage() {
   const directAttempted = useRef(false);
   const token = session?.access_token;
   const ratification = request?.proposal?.kind === "cop.mandate-ratification.proposal/v1";
+  const serviceMandate = request?.proposal?.kind === "cop.guide-service-mandate.proposal/v1";
   const consentComplete = request?.status === "consumed";
   const statusLabel =
     {
@@ -283,13 +284,19 @@ export default function CopPrincipalConsentPage() {
       });
       const data = await response.json().catch(() => ({}));
       const applied =
-        data.mandate_amendment_applied === true &&
         data.grants_mandate_authority === true &&
         decision === "approve" &&
-        data.mandate_ref === request.proposal?.mandate_ref &&
-        data.mandate_version === request.proposal?.new_version;
+        (serviceMandate
+          ? data.mandate_issued === true &&
+            data.mandate_ref === request.proposal?.mandate_id &&
+            data.mandate_version === request.proposal?.version
+          : data.mandate_amendment_applied === true &&
+            data.mandate_ref === request.proposal?.mandate_ref &&
+            data.mandate_version === request.proposal?.new_version);
       const recordedOnly =
-        data.grants_mandate_authority === false && data.mandate_amendment_applied !== true;
+        data.grants_mandate_authority === false &&
+        data.mandate_amendment_applied !== true &&
+        data.mandate_issued !== true;
       if (
         !response.ok ||
         data.ok !== true ||
@@ -613,15 +620,43 @@ export default function CopPrincipalConsentPage() {
           ) : null}
           <dl>
             <dt>Mandat</dt>
-            <dd>{request.proposal?.mandate_ref}</dd>
+            <dd>{serviceMandate ? request.proposal?.mandate_id : request.proposal?.mandate_ref}</dd>
             <dt>Version</dt>
             <dd>
-              {ratification
+              {ratification || serviceMandate
                 ? request.proposal?.version
                 : `${request.proposal?.previous_version} → ${request.proposal?.new_version}`}
             </dd>
             <dt>Motif</dt>
-            <dd>{request.proposal?.reason}</dd>
+            <dd>
+              {serviceMandate
+                ? "Synthèse du Guide public sous mandat COP"
+                : request.proposal?.reason}
+            </dd>
+            {serviceMandate ? (
+              <>
+                <dt>Validité du mandat</dt>
+                <dd>
+                  {request.proposal.valid_from} — {request.proposal.valid_until}
+                </dd>
+                <dt>Politique du service</dt>
+                <dd>
+                  <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                    {JSON.stringify(request.proposal.scope.service_policy, null, 2)}
+                  </pre>
+                </dd>
+                <dt>Allocation native</dt>
+                <dd>
+                  <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                    {JSON.stringify(request.proposal.scope.native_allocation, null, 2)}
+                  </pre>
+                </dd>
+                <dt>Financement</dt>
+                <dd>
+                  {request.proposal.funding.mandate_ref} — {request.proposal.funding.version}
+                </dd>
+              </>
+            ) : null}
             <dt>
               {ratification ? "Actions actuellement autorisées" : "Actions autorisées proposées"}
             </dt>
@@ -738,9 +773,11 @@ export default function CopPrincipalConsentPage() {
           ) : null}
           {receipt ? (
             <p role="status">
-              {receipt.mandate_amendment_applied === true
-                ? `Décision favorable authentifiée, amendement du mandat ${receipt.mandate_ref} appliqué en ${receipt.mandate_version}. Aucun courrier envoyé par cette approbation.`
-                : `Décision ${receipt.decision === "approve" ? "favorable" : "défavorable"} enregistrée, reçu ${receipt.confirmation_event_id}. Aucun amendement de mandat appliqué par cette décision.`}
+              {receipt.mandate_issued === true
+                ? `Mandat ${receipt.mandate_ref} émis en ${receipt.mandate_version}. Aucun nouvel appel IA ni crédit budgétaire par cette décision.`
+                : receipt.mandate_amendment_applied === true
+                  ? `Décision favorable authentifiée, amendement du mandat ${receipt.mandate_ref} appliqué en ${receipt.mandate_version}. Aucun courrier envoyé par cette approbation.`
+                  : `Décision ${receipt.decision === "approve" ? "favorable" : "défavorable"} enregistrée, reçu ${receipt.confirmation_event_id}. Aucun amendement de mandat appliqué par cette décision.`}
             </p>
           ) : null}
         </section>
