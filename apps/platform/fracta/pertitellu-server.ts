@@ -1,5 +1,7 @@
 /** Shared civic preview HTTP adapter. Identity and public Wiki reads; no civic data writes. */
 import { createServer } from "node:http";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { handlePublicCorteWiki } from "./pertitellu-wiki.mjs";
 import { readFile } from "node:fs/promises";
 import { CIVIC_ORIGINS } from "../../../packages/cop-host/src/lib/instanceResolver.js";
@@ -98,10 +100,36 @@ export async function readCivicBinding(host: string, database: PublicDatabase, f
   };
 }
 
+// Observation only: do not advertise an unpublished or dirty source as loaded.
+export function observeCivicStartup(root = fileURLToPath(new URL("../../..", import.meta.url))) {
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", root, ...args], {
+      encoding: "utf8",
+      timeout: 5000,
+    }).trim();
+  try {
+    const revision = git("rev-parse", "HEAD");
+    if (
+      !/^[a-f0-9]{40}$/.test(revision) ||
+      git("branch", "--show-current") !== "main" ||
+      git("rev-parse", "refs/remotes/origin/main") !== revision ||
+      git("status", "--porcelain=v1", "--untracked-files=all") ||
+      git("rev-parse", "HEAD") !== revision
+    )
+      return null;
+    return { inseme: { branch: "main", revision, dirty: false } };
+  } catch {
+    return null;
+  }
+}
+
+type CivicStartup = ReturnType<typeof observeCivicStartup>;
+
 export async function handlePertitelluRequest(
   request: Request,
   database: PublicDatabase,
-  fetcher = fetch
+  fetcher = fetch,
+  startup?: CivicStartup
 ): Promise<Response> {
   const url = new URL(request.url);
   const host = url.hostname;
@@ -128,6 +156,7 @@ export async function handlePertitelluRequest(
         mode: "identity-preview",
         identity_ready: true,
         backend_ready: false,
+        ...(startup !== undefined ? { source_at_startup: startup } : {}),
       });
     return Response.json(binding, { headers: { "Cache-Control": "no-store" } });
   } catch {
@@ -163,13 +192,14 @@ export async function publicCivicDatabase() {
 }
 
 if (import.meta.main) {
+  const startup = observeCivicStartup();
   const database = await publicCivicDatabase();
   const port = Number(process.env.PERTITELLU_PORT || "8893");
   createServer(async (req, res) => {
     try {
       // The loopback server accepts the exact Host preserved by Caddy only.
       const request = new Request("http://" + req.headers.host + req.url, { method: req.method });
-      const response = await handlePertitelluRequest(request, database);
+      const response = await handlePertitelluRequest(request, database, fetch, startup);
       res.writeHead(response.status, Object.fromEntries(response.headers.entries()));
       res.end(Buffer.from(await response.arrayBuffer()));
     } catch {
