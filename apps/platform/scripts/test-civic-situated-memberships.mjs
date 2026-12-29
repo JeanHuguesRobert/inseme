@@ -41,6 +41,7 @@ try {
       ('${documentary}','civic','collective','provisional','{"documentary_only":true}');
   `);
   await db.exec(await readFile(new URL("../supabase/migrations/20261229220305_civic_situated_memberships.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("../supabase/migrations/20261229225119_exclude_shared_guest_from_civic_memberships.sql", import.meta.url), "utf8"));
   await auth(a, {user_metadata:{role:"admin",candidate:true},app_metadata:{role:"admin"}});
   assert.deepEqual(await attribution(local), []);
   await declare(local);
@@ -73,6 +74,13 @@ try {
   await assert.rejects(declare(local), /row-level security/);
   await auth(a,{is_anonymous:true});
   assert.deepEqual(await attribution(local), []);
+  await auth(a,{email:"ANONYMOUS@LEPP.COM",user_metadata:{email:"personal@example.invalid"}});
+  assert.deepEqual(await attribution(local), []);
+  await auth(b,{email:"anonymous@lepp.com"});
+  assert.deepEqual(await attribution(local), []);
+  await assert.rejects(declare(national), /row-level security/);
+  await auth(b,{email:"personal@example.invalid",user_metadata:{email:"anonymous@lepp.com"}});
+  assert.equal((await attribution(local)).length,1);
   await db.exec("reset role; set role anon");
   await assert.rejects(attribution(local), /permission denied/);
   await assert.rejects(query("select * from public.civic_memberships"), /permission denied/);
@@ -81,5 +89,5 @@ try {
   await auth(a);
   assert.deepEqual(await attribution(local), []);
   assert.deepEqual(await attribution(national), [second]);
-  console.log("PASS explicit declaration, scoped attribution, two accounts and instances, no candidate/admin privilege, spoof denial, anonymous/delegated denial, revocation and no cross-instance inheritance");
+  console.log("PASS explicit declaration, scoped attribution, two accounts and instances, no candidate/admin privilege, spoof denial, anonymous/shared guest/delegated denial, revocation and no cross-instance inheritance");
 } finally { await db.close(); }
