@@ -345,3 +345,72 @@ test("9. Privileged config cache excludes documentary identities and their alias
   assert.equal(getConfig("DOC_KEY", undefined, docId), undefined);
   assert.ok(!JSON.stringify(cache.instancesMeta).includes("private-fixture"));
 });
+
+test("civic scopes inherit only public technical capacity, not host identity or authority", () => {
+  const root = "00000000-0000-0000-0000-000000000001";
+  const corte = "00000000-0000-0000-0000-000000000010";
+  const national = "56cc64dd-56a9-452d-8bac-d0fdd8b179e7";
+  const corse = "b12f1d34-b180-4088-8e87-85386a6ab125";
+  setupMockConfigState({
+    instances: [
+      { id: root, slug: "jhn" },
+      ...[corte, national, corse].map((id) => ({
+        id,
+        deployment_kind: "civic",
+        host_instance_id: root,
+      })),
+    ],
+    configs: {
+      [root]: {
+        community_name: "John",
+        city_name: "Corte",
+        party_name: "host party",
+        cop_node_id: "host node",
+        feature_wiki: "true",
+        global_gazette_editor_group: "host editors",
+        private_fixture: "private",
+        magistral_embedding_model: "shared model",
+        magistral_embedding_provider: "private provider",
+      },
+      [corte]: { community_name: "U Pertitellu", city_name: "Corte" },
+      [national]: { community_name: "Le Petit Parti" },
+      [corse]: { community_name: "Corsica2038" },
+    },
+    flatConfig: { cop_node_id: "host flat", private_fixture: "host flat" },
+    envVars: { community_name: "host env", cop_node_id: "host env" },
+  });
+  const cache = globalThis.__INSTANCE_DATA_CACHE_V1__;
+  for (const [k, row] of Object.entries(cache.instancesConfig[root])) {
+    Object.assign(row, {
+      is_public: !["private_fixture", "magistral_embedding_provider"].includes(k),
+      is_secret: k === "private_fixture",
+    });
+  }
+  for (const [id, name] of [
+    [corte, "U Pertitellu"],
+    [national, "Le Petit Parti"],
+    [corse, "Corsica2038"],
+  ]) {
+    assert.equal(getConfig("community_name", undefined, id), name);
+    assert.equal(getConfig("magistral_embedding_model", undefined, id), "shared model");
+    for (const key of [
+      "party_name",
+      "cop_node_id",
+      "feature_wiki",
+      "global_gazette_editor_group",
+      "private_fixture",
+      "magistral_embedding_provider",
+    ]) {
+      assert.equal(getConfig(key, undefined, id), undefined, key);
+      assert.ok(!getAllConfigKeys(id).includes(key), key);
+    }
+    assert.ok(getAllConfigKeys(id).includes("magistral_embedding_model"));
+  }
+  assert.equal(getConfig("city_name", undefined, corte), "Corte");
+  assert.equal(getConfig("city_name", undefined, national), undefined);
+  assert.equal(getConfig("city_name", undefined, corse), undefined);
+  cache.instancesMeta[corse].host_instance_id = null;
+  assert.deepEqual(resolveHostChain(corse), [corse]);
+  assert.equal(getConfig("magistral_embedding_model", undefined, corse), undefined);
+  assert.equal(getConfig("cop_node_id", undefined, root), "host env");
+});

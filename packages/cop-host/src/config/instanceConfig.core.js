@@ -260,6 +260,29 @@ const NON_INHERITABLE_KEYS = new Set([
   "interactions_desk_operator_subjects",
 ]);
 
+// Hosted civic applications may reuse public technical capacity, not the
+// host's identity, feature activation, personal integrations or credentials.
+// Keep this small set aligned with get_effective_instance_config in Supabase.
+const CIVIC_SHARED_CAPACITY_KEYS = new Set([
+  "db_ssl_mode",
+  "magistral_embedding_dimensions",
+  "magistral_embedding_model",
+  "magistral_embedding_provider",
+  "magistral_embedding_timeout_ms",
+  "magistral_embeddings_enabled",
+]);
+
+function civicTarget(cache, id) {
+  return (
+    cache.instancesMeta?.[id]?.deployment_kind === "civic" ||
+    cache.instancesConfig?.[id]?.deployment_kind?.value === "civic"
+  );
+}
+
+function civicSharedCapacity(key, row) {
+  return CIVIC_SHARED_CAPACITY_KEYS.has(key) && row?.is_public === true && row?.is_secret === false;
+}
+
 /**
  * Définit l'identifiant de l'instance courante pour le cache global.
  * @param {string} identifier (UUID, slug ou alias)
@@ -323,7 +346,7 @@ export function resolveHostChain(instanceIdentifier = null) {
       nextHostId = cache.instancesMeta[currId].host_instance_id;
     }
 
-    if (!nextHostId && currId !== rootInstanceId) {
+    if (!nextHostId && currId !== rootInstanceId && !civicTarget(cache, startId)) {
       nextHostId = rootInstanceId;
     }
 
@@ -350,6 +373,7 @@ export function getAllConfigKeys(instanceIdentifier = null) {
   const targetId = chain[0] || "00000000-0000-0000-0000-000000000001";
 
   const keys = new Set();
+  const civic = civicTarget(cache, targetId);
 
   // Target instance gets all its keys (inheritable and non-inheritable)
   if (cache.instancesConfig && cache.instancesConfig[targetId]) {
@@ -361,14 +385,18 @@ export function getAllConfigKeys(instanceIdentifier = null) {
     const ancestorId = chain[i];
     if (cache.instancesConfig && cache.instancesConfig[ancestorId]) {
       Object.keys(cache.instancesConfig[ancestorId]).forEach((k) => {
-        if (!NON_INHERITABLE_KEYS.has(k)) {
+        if (
+          civic
+            ? civicSharedCapacity(k, cache.instancesConfig[ancestorId][k])
+            : !NON_INHERITABLE_KEYS.has(k)
+        ) {
           keys.add(k);
         }
       });
     }
   }
 
-  if (cache.config) {
+  if (!civic && cache.config) {
     Object.keys(cache.config).forEach((k) => {
       if (!NON_INHERITABLE_KEYS.has(k)) {
         keys.add(k);
@@ -392,15 +420,18 @@ export function getConfig(key, by_default = undefined, instanceIdentifier = null
 
   const cache = getGlobalCache();
 
-  // 1. Priorité aux variables d'environnement
-  if (cache.getenv) {
-    const envVal = cache.getenv(key);
-    if (envVal !== undefined && envVal !== null && envVal !== "") return envVal;
-  }
-
   const kLower = String(key).trim().toLowerCase();
   const chain = resolveHostChain(instanceIdentifier);
   const targetId = chain[0] || "00000000-0000-0000-0000-000000000001";
+  const civic = civicTarget(cache, targetId);
+
+  // A civic context uses its own config; process-wide environment values
+  // belong to the hosting runtime, not to the civic instance.
+  // 1. Priorité aux variables d'environnement (non-civic legacy contexts)
+  if (!civic && cache.getenv) {
+    const envVal = cache.getenv(key);
+    if (envVal !== undefined && envVal !== null && envVal !== "") return envVal;
+  }
 
   // 2. Recherche dans instancesConfig pour l'instance cible (prioritaire)
   if (cache.instancesConfig && cache.instancesConfig[targetId]) {
@@ -418,7 +449,7 @@ export function getConfig(key, by_default = undefined, instanceIdentifier = null
       const hostId = chain[i];
       if (cache.instancesConfig && cache.instancesConfig[hostId]) {
         const hostRow = cache.instancesConfig[hostId][kLower];
-        if (hostRow) {
+        if (hostRow && (!civic || civicSharedCapacity(kLower, hostRow))) {
           const val =
             hostRow.value_json !== null && hostRow.value_json !== undefined
               ? hostRow.value_json
@@ -430,7 +461,10 @@ export function getConfig(key, by_default = undefined, instanceIdentifier = null
   }
 
   // 4. Recherche de repli dans la config plate JHN (uniquement si héritable ou si root)
-  if (targetId === "00000000-0000-0000-0000-000000000001" || !NON_INHERITABLE_KEYS.has(kLower)) {
+  if (
+    !civic &&
+    (targetId === "00000000-0000-0000-0000-000000000001" || !NON_INHERITABLE_KEYS.has(kLower))
+  ) {
     const t = cache.config;
     if (t) {
       const row = t[kLower];
