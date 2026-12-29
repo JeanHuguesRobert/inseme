@@ -94,9 +94,9 @@ runtime ni recopier la migration écartée.
 | --- | --- | --- | --- |
 | U Pertitellu | Corte | pertitellu.baronsmariani.org | pertitellu-corte, historique, UUID inchangé |
 | Corsica2038 | Corse | 2038.baronsmariani.org | Livre Vivant actif ; instance civique à préparer |
-| Le Petit Parti | France | lepp.baronsmariani.org | Instance nationale à préparer |
+| Le Petit Parti | France | lepp.baronsmariani.org | lepp-national, identité enregistrée le 29 décembre ; service à ouvrir |
 
-Les trois incarnations peuvent être hébergées chez John sans héritage
+Les trois incarnations sont destinées à être hébergées initialement chez John sans héritage
 d'autorité ni fusion des données. Voir #185 pour l'incubation et l'émancipation,
 #201 pour Kudocracy, barons-Mariani#28 pour Corsica2038. Le livre Corti reste une
 surface documentaire complémentaire, distincte de l'instance civique.
@@ -159,6 +159,37 @@ HTTP 200 avec les deux UUID attendus. L'adaptateur n'est pas encore
 installé derrière Caddy ; son health distingue identity_ready de
 backend_ready, qui reste false. Le bundle civique est compilable ;
 les fonctions civiques et l'isolation des données restent à qualifier.
+
+### Clarification du Principal — Pluralisme Démocratique et hébergement (29 décembre)
+
+La distinction de finalité entre Le Petit Parti (U Pertitellu à Corte),
+le Mouvement Capable et les engagements associatifs de C.O.R.S.I.C.A.
+est explicitée dans la
+[carte doctrinale de Capable](https://github.com/JeanHuguesRobert/barons-Mariani/blob/main/projects/capable/doctrine.md#pluralisme-démocratique--clarification-du-principal-29-décembre-2026).
+Le Petit Parti est le premier utilisateur des outils transpartisans de
+Capable, accessibles gratuitement à tous les candidats, sans privilège
+particulier.
+
+Les trois instances civiques (nationale, corse, cortenaise) seront
+initialement hébergées dans **le même projet Supabase d'Agent John**.
+Réutiliser `instances.host_instance_id` et les configurations existantes
+de `instance_config`, identifiées par `(instance_id, key)`, sans
+créer un projet Supabase par incarnation. John est l'hôte technique,
+pas le titulaire des mandats des communautés hébergées.
+
+Conséquences pour la qualification : vérifier la résolution par FQDN,
+la configuration propre à chaque UUID, les droits et les effets
+durables rattachés à l'instance concernée. L'héritage technique des
+paramètres communs ne doit pas transmettre identité, autorité ou
+avantage électoral. Le statut de premier utilisateur ne doit pas
+modifier les conditions d'accès aux services communs de Capable.
+La gratuité d'accès ne supprime pas la mesure des ressources réelles
+par COP. Ne pas créer de mécanisme parallèle de configuration ni
+confondre configuration et isolation des données.
+
+État vérifié le 29 décembre : national et Corte enregistrés chez
+John ; l'incarnation civique corse reste à préparer, son Livre Vivant
+étant déjà actif. Cette clarification ne provisionne aucune instance.
 
 La matrice de la section 2 exprime le périmètre et les choix de remplacement,
 non une mesure de fonctionnement. Pour chaque capacité, séparer les preuves

@@ -35,10 +35,14 @@ U Pertitellu remains the historical `pertitellu-corte` instance (UUID
 `pertitellu.baronsmariani.org`. Reserve `lepp.baronsmariani.org` for the
 distinct national Le Petit Parti instance; Corsica2038 at
 `2038.baronsmariani.org` is the Corsican incarnation, whose existing Living
-Book is not yet a running civic instance. National and territorial instance
-IDs are not allocated by this note. Hosting by John is optional and does
-not confer authority. See #59, #185 and #201. No runtime registry changes
-are implied; resolve existing alias conflicts through governed effects.
+Book is not yet a running civic instance. **Principal clarification,
+2026-12-29:** all three civic incarnations are initially hosted in John's
+Supabase project, using the existing scoped configuration and host relation.
+Hosting does not confer authority. National Le Petit Parti is registered as
+`lepp-national`, UUID `56cc64dd-56a9-452d-8bac-d0fdd8b179e7`, provisional;
+the Corsican civic instance remains to be prepared. See #59, #185 and #201.
+The exact FQDN bindings were reconciled on 29 December; historical
+`lepp` and `lepp.fr` aliases remain Corte references, not national routes.
 
 **Locked order of founding instances & hosted twins:**
 
@@ -57,6 +61,7 @@ are implied; resolve existing alias conflicts through governed effects.
 | `canonical_slug` / `instance_id` | UUID                                   | Kind                  | Host  | Primary URL / Domain                         | Bot / Persona | Codebase             |
 | -------------------------------- | -------------------------------------- | --------------------- | ----- | -------------------------------------------- | ------------- | -------------------- |
 | `pertitellu-corte`               | `00000000-0000-0000-0000-000000000010` | civic | jhn | pertitellu.baronsmariani.org                                      | Ophélia       | survey → inseme      |
+| `lepp-national` | `56cc64dd-56a9-452d-8bac-d0fdd8b179e7` | civic (provisional) | jhn | lepp.baronsmariani.org | Ophélia | inseme apps/platform |
 | `jhn`                            | `00000000-0000-0000-0000-000000000001` | personal (root host)  | -     | jhn.baronsmariani.org                        | John          | inseme apps/platform |
 | `frederic-lecourtois`            | `00000000-0000-0000-0000-000000000002` | personal (hosted)     | `jhn` | frederic-lecourtois.jhn.baronsmariani.org    | Aréopage      | inseme apps/platform |
 | `marie-cornelie-lenglet`         | `00000000-0000-0000-0000-000000000003` | personal (hosted)     | `jhn` | marie-cornelie-lenglet.jhn.baronsmariani.org | Ophélia       | inseme apps/platform |
