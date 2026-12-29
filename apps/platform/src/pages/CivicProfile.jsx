@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import CivicPortfolio from "../components/user/CivicPortfolio.jsx";
+import CivicTwinLink from "../components/user/CivicTwinLink.jsx";
 import { useSupabase } from "../contexts/SupabaseContext.jsx";
 import {
   bindCivicProfileSession,
@@ -30,10 +32,6 @@ export default function CivicProfile({ instance }) {
           session={session}
         />
       )}
-      <section className="space-y-2 rounded border p-4">
-        <h2 className="text-xl font-semibold">Portefeuille Citoyen</h2>
-        <p>Le raccordement des contributions vérifiables est en cours.</p>
-      </section>
     </main>
   );
 }
@@ -121,6 +119,20 @@ function SituatedProfile({ instance, supabase, session }) {
           </button>
           {declaration.error && <p role="alert">{declaration.error}</p>}
         </form>
+      )}
+      {!error && (profile?.status === "registered" || profile?.status === "inactive") && (
+        <CivicTwinLink
+          instance={instance}
+          supabase={supabase}
+          session={session}
+          inactive={profile.status === "inactive"}
+        />
+      )}
+      {profile?.status === "registered" && !error && (
+        <CivicPortfolio
+          situatedInstanceId={instance.instanceId}
+          accessToken={session.access_token}
+        />
       )}
     </>
   );

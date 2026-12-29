@@ -43,3 +43,40 @@ test("access errors remain errors and cancellation is passed to the actual reque
     },
   });
 });
+
+test("situated feed uses the human token only on the private same-origin endpoint", async () => {
+  const token = "fixture-token";
+  const instanceId = "fixture-instance";
+  const body = {
+    version: "https://jsonfeed.org/version/1.1",
+    items: [],
+    _stats: { wiki_revisions: 1 },
+    _meta: { instance_id: instanceId },
+  };
+  const fetcher = async (_url, options) => {
+    assert.equal(options.headers.Authorization, "Bearer " + token);
+    return Response.json(body);
+  };
+  const result = await fetchCivicPortfolio("/api/civic/portfolio", {
+    accessToken: token,
+    instanceId,
+    fetcher,
+  });
+  assert.equal(result.stats.wikiRevisions, 1);
+  assert.equal(result.stats.posts, null);
+  await assert.rejects(
+    fetchCivicPortfolio("/api/civic/portfolio", {
+      accessToken: token,
+      instanceId: "other",
+      fetcher,
+    }),
+    /incohérent/
+  );
+  await fetchCivicPortfolio("https://other.invalid/feed", {
+    accessToken: token,
+    fetcher: async (_url, options) => {
+      assert.equal(options.headers, undefined);
+      return Response.json(body);
+    },
+  });
+});

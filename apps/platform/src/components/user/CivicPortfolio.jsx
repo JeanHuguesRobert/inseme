@@ -2,32 +2,46 @@ import { useState, useEffect } from "react";
 import { parseFeed } from "../../lib/FeedAdapter.js";
 import { fetchCivicPortfolio } from "./civicPortfolio.js";
 
-export default function CivicPortfolio({ userId, instanceUrl }) {
-  const url = userId
-    ? `${instanceUrl?.replace(/\/$/, "") || ""}/api/feed/activity/${encodeURIComponent(userId)}`
-    : null;
+export default function CivicPortfolio({ userId, instanceUrl, situatedInstanceId, accessToken }) {
+  const situated = Boolean(situatedInstanceId);
+  const url = situated
+    ? "/api/civic/portfolio"
+    : userId
+      ? `${instanceUrl?.replace(/\/$/, "") || ""}/api/feed/activity/${encodeURIComponent(userId)}`
+      : null;
   const [result, setResult] = useState(null);
 
   useEffect(() => {
     if (!url) return;
     const controller = new AbortController();
     let active = true;
-    fetchCivicPortfolio(url, { signal: controller.signal })
+    fetchCivicPortfolio(url, {
+      signal: controller.signal,
+      accessToken,
+      instanceId: situatedInstanceId,
+    })
       .then(({ feed, stats }) => {
         const activity = parseFeed(feed).items.slice(0, 5);
-        if (active) setResult({ url, stats, activity });
+        if (active)
+          setResult({
+            url,
+            instanceId: situatedInstanceId,
+            stats,
+            activity,
+            unconfirmed: feed._meta?.unconfirmed_wiki_revisions,
+          });
       })
       .catch((err) => {
-        if (active) setResult({ url, error: err.message });
+        if (active) setResult({ url, instanceId: situatedInstanceId, error: err.message });
       });
     return () => {
       active = false;
       controller.abort();
     };
-  }, [url]);
+  }, [url, accessToken, situatedInstanceId]);
 
   if (!url) return null;
-  if (result?.url !== url) {
+  if (result?.url !== url || result?.instanceId !== situatedInstanceId) {
     return (
       <div
         className="animate-pulse h-32 bg-gray-100 rounded"
@@ -35,7 +49,7 @@ export default function CivicPortfolio({ userId, instanceUrl }) {
       ></div>
     );
   }
-  const { stats, activity, error } = result;
+  const { stats, activity, error, unconfirmed } = result;
 
   if (error) {
     return (
@@ -58,11 +72,18 @@ export default function CivicPortfolio({ userId, instanceUrl }) {
 
       {/* Stats Grid */}
       <div className="grid grid-cols-3 gap-4 mb-8">
-        <StatCard label="Contributions" value={stats.posts} icon="✍️" />
+        {situated ? (
+          <StatCard label="Révisions Wiki vérifiées" value={stats.wikiRevisions} icon="✍️" />
+        ) : (
+          <StatCard label="Contributions" value={stats.posts} icon="✍️" />
+        )}
         <StatCard label="Propositions" value={stats.propositions} icon="💡" />
         <StatCard label="Votes" value={stats.votes} icon="🗳️" />
       </div>
 
+      {situated && unconfirmed > 0 && (
+        <p>Des inscriptions Wiki restent à rapprocher de leur preuve COP.</p>
+      )}
       {/* Recent Activity */}
       <div>
         <h3 className="text-lg font-semibold mb-3 text-gray-700 dark:text-gray-300">
@@ -74,14 +95,25 @@ export default function CivicPortfolio({ userId, instanceUrl }) {
               <div className="text-gray-500 text-xs">
                 {new Date(item.date_published).toLocaleDateString()}
               </div>
-              <a
-                href={item.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-medium hover:underline"
-              >
-                {item.title}
-              </a>
+              {item.url ? (
+                <a
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium hover:underline"
+                >
+                  {item.title}
+                </a>
+              ) : (
+                <span className="font-medium">{item.title}</span>
+              )}
+              {situated && item._meta?.revision && (
+                <div className="text-xs break-all">
+                  Révision Git : <code>{item._meta.revision}</code>
+                  <br />
+                  Acte : <code>{item._meta.act_ref}</code>
+                </div>
+              )}
             </div>
           ))}
           {activity.length === 0 && (

@@ -129,12 +129,25 @@ export async function handlePertitelluRequest(
   request: Request,
   database: PublicDatabase,
   fetcher = fetch,
-  startup?: CivicStartup
+  startup?: CivicStartup,
+  portfolio?: (request: Request) => Promise<Response>
 ): Promise<Response> {
   const url = new URL(request.url);
   const host = url.hostname;
   const expected = Object.hasOwn(CIVIC_ORIGINS, host) ? CIVIC_ORIGINS[host] : null;
   if (!expected) return Response.json({ error: "unknown_civic_host" }, { status: 404 });
+  if (url.pathname === "/api/civic/portfolio") {
+    // No implicit storage or credentials from the host. #32/#207 supply
+    // the same situated COP/Git sources when the actual host binds them.
+    if (request.method !== "GET")
+      return Response.json({ error: "method_not_allowed" }, { status: 405 });
+    return portfolio
+      ? portfolio(request)
+      : Response.json(
+          { error: "portfolio_source_unavailable" },
+          { status: 503, headers: { "Cache-Control": "private, no-store" } }
+        );
+  }
   if (request.method !== "GET")
     return Response.json({ error: "method_not_allowed" }, { status: 405 });
   if (url.pathname === "/wiki" || url.pathname.startsWith("/wiki/")) {
@@ -173,7 +186,7 @@ export async function handlePertitelluRequest(
 
 export const pertitelluHttpService = {
   id: "pertitellu-corte",
-  mounts: ["/api/pertitellu", "/api/health", "/api/instance", "/wiki"],
+  mounts: ["/api/pertitellu", "/api/health", "/api/instance", "/api/civic/portfolio", "/wiki"],
   handle: handlePertitelluRequest,
 };
 
@@ -198,7 +211,13 @@ if (import.meta.main) {
   createServer(async (req, res) => {
     try {
       // The loopback server accepts the exact Host preserved by Caddy only.
-      const request = new Request("http://" + req.headers.host + req.url, { method: req.method });
+      const request = new Request("http://" + req.headers.host + req.url, {
+        method: req.method,
+        headers:
+          req.url?.split("?")[0] === "/api/civic/portfolio" && req.headers.authorization
+            ? { Authorization: req.headers.authorization }
+            : {},
+      });
       const response = await handlePertitelluRequest(request, database, fetch, startup);
       res.writeHead(response.status, Object.fromEntries(response.headers.entries()));
       res.end(Buffer.from(await response.arrayBuffer()));
