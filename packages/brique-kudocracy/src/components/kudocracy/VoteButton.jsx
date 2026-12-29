@@ -1,8 +1,10 @@
 import React, { useState, useMemo } from "react";
 import { getSupabase } from "@inseme/cop-host";
 import { getGovernanceModel } from "@inseme/kudocracy";
+import { changeObservedVote } from "../../lib/vote-observation.js";
 
 export default function VoteButton({
+  instanceId,
   propositionId,
   userId,
   currentVote,
@@ -10,6 +12,7 @@ export default function VoteButton({
   modelId = "democratie_directe",
 }) {
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState(null);
 
   const model = useMemo(() => getGovernanceModel(modelId), [modelId]);
 
@@ -36,38 +39,22 @@ export default function VoteButton({
     setLoading(true);
     setShowRefusalOptions(false); // Reset UI
 
+    setErrorMessage(null);
     try {
-      if (currentVote) {
-        // Toggle off if clicking same value
-        if (currentVote.vote_value === voteValue) {
-          // Special case: If toggling off False Choice, just delete.
-          // If clicking False Choice again to change reason, it's an update.
-          // However, simple alignment: click same button = remove.
-          await getSupabase().from("votes").delete().eq("id", currentVote.id);
-        } else {
-          // Update existing
-          await getSupabase()
-            .from("votes")
-            .update({
-              vote_value: voteValue,
-              metadata: metadata, // Save reason if present
-              updated_at: new Date().toISOString(),
-            })
-            .eq("id", currentVote.id);
-        }
-      } else {
-        // New vote
-        await getSupabase().from("votes").insert({
-          user_id: userId,
-          proposition_id: propositionId,
-          vote_value: voteValue,
-          metadata: metadata,
-        });
-      }
-
-      onVoteChange();
+      await changeObservedVote(getSupabase(), {
+        instanceId,
+        propositionId,
+        userId,
+        currentVote,
+        voteValue,
+        metadata,
+      });
+      onVoteChange?.();
     } catch (error) {
       console.error("Erreur lors du vote:", error);
+      setErrorMessage(
+        "Modification du vote non confirmée. Actualisez la proposition avant de réessayer."
+      );
     } finally {
       setLoading(false);
     }
@@ -94,7 +81,7 @@ export default function VoteButton({
           <button
             key={opt.value}
             onClick={() => onOptionClick(opt)}
-            disabled={loading}
+            disabled={loading || !instanceId}
             className={`flex-1 min-w-[100px] py-2 px-3 text-sm font-semibold transition-colors disabled:opacity-50 rounded shadow-sm ${
               currentVote?.vote_value === opt.value ? opt.displayClass : opt.hoverClass
             }`}
@@ -105,6 +92,11 @@ export default function VoteButton({
         ))}
       </div>
 
+      {errorMessage && (
+        <p role="alert" className="text-sm text-red-700">
+          {errorMessage}
+        </p>
+      )}
       {showRefusalOptions && (
         <div className="bg-purple-50 p-2 rounded border border-purple-200 animate-in fade-in slide-in-from-top-2">
           <p className="text-xs text-purple-800 mb-2 font-semibold">
@@ -114,6 +106,7 @@ export default function VoteButton({
             {refusalReasons.map((reason) => (
               <button
                 key={reason.value}
+                disabled={loading || !instanceId}
                 onClick={() => handleVote("false_choice", { refusal_reason: reason.value })}
                 className="text-xs px-2 py-1 bg-white border border-purple-200 text-purple-700 hover:bg-purple-100 rounded"
               >

@@ -8,6 +8,8 @@ import { getSupabase } from "../lib/supabase.js";
 import SiteFooter from "../components/layout/SiteFooter";
 import { getLatestModifier } from "../../../../packages/cop-host/src/lib/socialMetadata.js";
 import { useVoteRecommendation } from "../hooks/useVoteRecommendation.js";
+import { VoteButton } from "@inseme/brique-kudocracy";
+import SubscribeButton from "../components/common/SubscribeButton.jsx";
 
 export default function Proposition() {
   // const { supabase } = useSupabase();
@@ -17,7 +19,13 @@ export default function Proposition() {
   const [error, setError] = useState(null);
   const { currentUser } = useCurrentUser(); // Hook pour l'utilisateur connecté
   const [votes, setVotes] = useState({ approve: 0, disapprove: 0, blank: 0 });
-  const [userVote, setUserVote] = useState(null);
+  const [observedVote, setUserVote] = useState(null);
+  const userVote =
+    observedVote?.user_id === currentUser?.id &&
+    observedVote?.proposition_id === id &&
+    observedVote?.instance_id === proposition?.instance_id
+      ? observedVote
+      : null;
   const [showAnalysis, setShowAnalysis] = useState(false);
   const [analysisData, setAnalysisData] = useState(null);
   const [analyzing, setAnalyzing] = useState(false);
@@ -26,7 +34,8 @@ export default function Proposition() {
   const { recommendation } = useVoteRecommendation(
     id,
     currentUser?.id,
-    proposition?.proposition_tags
+    proposition?.id === id ? proposition.proposition_tags : null,
+    proposition?.id === id ? proposition.instance_id : null
   );
 
   useEffect(() => {
@@ -125,6 +134,7 @@ export default function Proposition() {
   };
 
   const loadUserVote = async () => {
+    setUserVote(null);
     if (!currentUser || !getSupabase()) return;
     const { data, error } = await getSupabase()
       .from("votes")
@@ -262,7 +272,7 @@ export default function Proposition() {
           <div className="mb-4 p-4 border border-blue-200 bg-blue-50 dark:bg-blue-900/20 dark:border-blue-800 rounded-lg flex items-start gap-4">
             <div className="flex-1">
               <h4 className="font-bold text-blue-900 dark:text-blue-100 flex items-center gap-2">
-                🗳️ Recommandation de votre délégué
+                🗳️ Vote observé de votre délégué
               </h4>
               <p className="text-sm text-blue-800 dark:text-blue-200 mt-1">
                 Votre délégué <strong>{recommendation.delegateName}</strong> (pour le sujet{" "}
@@ -285,8 +295,7 @@ export default function Proposition() {
                 {recommendation.voteValue === false && <span className="text-red-600">CONTRE</span>}
               </div>
               <p className="text-xs text-blue-700 dark:text-blue-300 mt-2">
-                Si vous ne votez pas, ce vote sera comptabilisé automatiquement à la fin de la
-                période (Auto-Voting).
+                Cette observation ne constitue pas un vote enregistré en votre nom.
               </p>
             </div>
           </div>
@@ -299,6 +308,7 @@ export default function Proposition() {
         {/* Boutons de vote */}
         {currentUser ? (
           <VoteButton
+            instanceId={proposition.instance_id}
             propositionId={id}
             userId={currentUser.id}
             currentVote={userVote}

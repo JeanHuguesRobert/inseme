@@ -4,21 +4,26 @@ import { getSupabase, canWrite } from "@inseme/cop-host";
 import { PetitionLinkSimple } from "../common/PetitionLink";
 import { useVoteRecommendation } from "../../hooks/useVoteRecommendation.js";
 import ReframingPanel from "./ReframingPanel.jsx";
+import VoteButton from "./VoteButton.jsx";
+import { parseObservedTally } from "../../lib/vote-observation.js";
 
 export default function PropositionCard({ proposition, user }) {
-  const [votes, setVotes] = useState({
-    approve: 0,
-    disapprove: 0,
-    blank: 0,
-    proxyCount: 0,
-  });
-  const [userVote, setUserVote] = useState(null);
+  const [tally, setTally] = useState(null);
+  const votes = tally?.propositionId === proposition.id ? tally.votes : null;
+  const [observedVote, setUserVote] = useState(null);
+  const userVote =
+    observedVote?.user_id === user?.id &&
+    observedVote?.proposition_id === proposition.id &&
+    observedVote?.instance_id === proposition.instance_id
+      ? observedVote
+      : null;
 
   // Hook for Liquid Democracy Recommendation
   const { recommendation } = useVoteRecommendation(
     proposition.id,
     user?.id,
-    proposition.proposition_tags
+    proposition.proposition_tags,
+    proposition.instance_id
   );
 
   useEffect(() => {
@@ -29,28 +34,23 @@ export default function PropositionCard({ proposition, user }) {
   }, [proposition.id, user]);
 
   const loadVotes = async () => {
+    setTally(null);
     try {
       const response = await fetch(`/api/tally/${proposition.id}`);
-      if (response.ok) {
-        const data = await response.json();
-        setVotes({
-          approve: data.approve,
-          disapprove: data.disapprove,
-          blank: data.blank,
-          falseChoice: data.falseChoice,
-          proxyCount: data.proxyCount || 0,
-        });
-      }
+      if (!response.ok) throw new Error(`Tally HTTP ${response.status}`);
+      setTally({ propositionId: proposition.id, votes: parseObservedTally(await response.json()) });
     } catch (err) {
       console.error("Error loading tally:", err);
     }
   };
 
   const loadUserVote = async () => {
-    if (!user || !getSupabase()) return;
+    setUserVote(null);
+    if (!user || !getSupabase() || !proposition.instance_id) return;
     const { data, error } = await getSupabase()
       .from("votes")
       .select("*")
+      .eq("instance_id", proposition.instance_id)
       .eq("proposition_id", proposition.id)
       .eq("user_id", user.id)
       .maybeSingle();
@@ -60,7 +60,7 @@ export default function PropositionCard({ proposition, user }) {
     }
   };
 
-  const totalVotes = votes.approve + votes.disapprove + votes.blank + (votes.falseChoice || 0);
+  const totalVotes = votes ? votes.approve + votes.disapprove + votes.blank + votes.falseChoice : 0;
   const approvePercent = totalVotes > 0 ? (votes.approve / totalVotes) * 100 : 0;
   const blankPercent = totalVotes > 0 ? (votes.blank / totalVotes) * 100 : 0;
   const disapprovePercent = totalVotes > 0 ? (votes.disapprove / totalVotes) * 100 : 0;
@@ -110,51 +110,55 @@ export default function PropositionCard({ proposition, user }) {
         </div>
       </div>
 
-      <div className="mb-4">
-        <div className="flex justify-between text-sm font-semibold mb-2">
-          <span className="text-green-700">
-            {votes.approve} Pour ({approvePercent.toFixed(1)}%)
-          </span>
-          <span className="text-gray-600">
-            {votes.blank} Neutre ({blankPercent.toFixed(1)}%)
-          </span>
-          <span className="text-red-700">
-            {votes.disapprove} Contre ({disapprovePercent.toFixed(1)}%)
-          </span>
-          {(votes.falseChoice || 0) > 0 && (
-            <span className="text-purple-700">
-              {votes.falseChoice} F.D. ({falseChoicePercent.toFixed(1)}%)
+      {votes ? (
+        <div className="mb-4">
+          <div className="flex justify-between text-sm font-semibold mb-2">
+            <span className="text-green-700">
+              {votes.approve} Pour ({approvePercent.toFixed(1)}%)
             </span>
+            <span className="text-gray-600">
+              {votes.blank} Neutre ({blankPercent.toFixed(1)}%)
+            </span>
+            <span className="text-red-700">
+              {votes.disapprove} Contre ({disapprovePercent.toFixed(1)}%)
+            </span>
+            {(votes.falseChoice || 0) > 0 && (
+              <span className="text-purple-700">
+                {votes.falseChoice} F.D. ({falseChoicePercent.toFixed(1)}%)
+              </span>
+            )}
+          </div>
+          <div className="vote-bar flex h-2 rounded-full overflow-hidden bg-gray-100">
+            <div
+              className="bg-green-500"
+              style={{ width: `${approvePercent}%` }}
+              title={`Pour: ${approvePercent.toFixed(1)}%`}
+            ></div>
+            <div
+              className="bg-gray-400"
+              style={{ width: `${blankPercent}%` }}
+              title={`Neutre: ${blankPercent.toFixed(1)}%`}
+            ></div>
+            <div
+              className="bg-red-500"
+              style={{ width: `${disapprovePercent}%` }}
+              title={`Contre: ${disapprovePercent.toFixed(1)}%`}
+            ></div>
+            <div
+              className="bg-purple-500"
+              style={{ width: `${falseChoicePercent}%` }}
+              title={`Faux Dilemme: ${falseChoicePercent.toFixed(1)}%`}
+            ></div>
+          </div>
+          {votes.proxyCount > 0 && (
+            <div className="text-right text-xs text-blue-800 dark:text-blue-300 mt-1">
+              Dont {votes.proxyCount} votes par procuration
+            </div>
           )}
         </div>
-        <div className="vote-bar flex h-2 rounded-full overflow-hidden bg-gray-100">
-          <div
-            className="bg-green-500"
-            style={{ width: `${approvePercent}%` }}
-            title={`Pour: ${approvePercent.toFixed(1)}%`}
-          ></div>
-          <div
-            className="bg-gray-400"
-            style={{ width: `${blankPercent}%` }}
-            title={`Neutre: ${blankPercent.toFixed(1)}%`}
-          ></div>
-          <div
-            className="bg-red-500"
-            style={{ width: `${disapprovePercent}%` }}
-            title={`Contre: ${disapprovePercent.toFixed(1)}%`}
-          ></div>
-          <div
-            className="bg-purple-500"
-            style={{ width: `${falseChoicePercent}%` }}
-            title={`Faux Dilemme: ${falseChoicePercent.toFixed(1)}%`}
-          ></div>
-        </div>
-        {votes.proxyCount > 0 && (
-          <div className="text-right text-xs text-blue-800 dark:text-blue-300 mt-1">
-            Dont {votes.proxyCount} votes par procuration
-          </div>
-        )}
-      </div>
+      ) : (
+        <p className="text-sm text-gray-500 mb-4">Décompte non disponible.</p>
+      )}
 
       {user && canWrite(user) && (
         <div>
@@ -176,7 +180,7 @@ export default function PropositionCard({ proposition, user }) {
           ) : recommendation ? (
             <div className="vote-status vote-status--delegated">
               <p>
-                Délégué à {recommendation.delegateName} qui a voté :{" "}
+                Vote observé de votre délégué {recommendation.delegateName} :{" "}
                 <strong>
                   {recommendation.voteValue === "approve" && "Pour"}
                   {recommendation.voteValue === "disapprove" && "Contre"}
@@ -191,6 +195,7 @@ export default function PropositionCard({ proposition, user }) {
           ) : null}
 
           <VoteButton
+            instanceId={proposition.instance_id}
             propositionId={proposition.id}
             userId={user.id}
             currentVote={userVote}
