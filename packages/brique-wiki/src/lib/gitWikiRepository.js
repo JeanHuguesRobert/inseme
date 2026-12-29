@@ -132,6 +132,7 @@ export class GitWikiRepository {
       proposalRef: change.proposalRef,
       subjectRef: change.subjectRef,
       authorName: change.authorName,
+      ...(change.attribution ? { attribution: structuredClone(change.attribution) } : {}),
     });
   }
 
@@ -255,6 +256,8 @@ export class GitWikiRepository {
           projection_status: "projected",
           subject_ref: page.subjectRef,
           author_name: page.authorName,
+          membership_ref: page.attribution?.membership_ref ?? null,
+          attribution_basis: page.attribution?.attribution_basis ?? null,
           act_ref: page.actRef,
         });
       }
