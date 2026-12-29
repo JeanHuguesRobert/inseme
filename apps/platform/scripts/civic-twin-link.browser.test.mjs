@@ -1,4 +1,4 @@
-/** Browser fixture: real React component + Supabase client, intercepted HTTP.
+/** Browser fixture: real situated profile page, React + Supabase client, intercepted HTTP.
  * Run with installed Playwright/esbuild modules and a local Chromium executable.
  * No live credentials, requests or accounts. */
 import assert from "node:assert/strict";
@@ -23,17 +23,17 @@ test("the citizen can explicitly associate, revoke and switch situated profiles 
       contents: `
         import React from "react";
         import { createRoot } from "react-dom/client";
-        import CivicTwinLink from "./src/components/user/CivicTwinLink.jsx";
+        import { MemoryRouter } from "react-router-dom";
+        import CivicProfile from "./src/pages/CivicProfile.jsx";
         const origins = ${JSON.stringify(origins)};
         const root = createRoot(document.getElementById("root"));
         const supabase = { auth: { getUser: async token => ({data:{user:{id:token}}}) } };
-        window.show = (index, account = "account-a", inactive = false) => root.render(
-          React.createElement(CivicTwinLink, {
-            key: origins[index].instanceId + ":" + account,
-            instance: origins[index], supabase,
-            session: { access_token: account, user: { id: account } }, inactive
-          })
-        );
+        window.show = (index, account = "account-a") => {
+          window.fixtureSession = { supabase, loading: false,
+            session: account ? { access_token: account, user: { id: account } } : null };
+          root.render(React.createElement(MemoryRouter, null,
+            React.createElement(CivicProfile, {instance: origins[index]})));
+        };
         window.show(0);
       `,
       resolveDir: fileURLToPath(new URL("..", import.meta.url)),
@@ -44,7 +44,25 @@ test("the citizen can explicitly associate, revoke and switch situated profiles 
     format: "esm",
     platform: "browser",
     jsx: "automatic",
-    define: { "process.env.NODE_ENV": '"production"' },
+    define: {
+      "process.env.NODE_ENV": '"production"',
+      "import.meta.env": JSON.stringify({ APP_VERSION: "fixture", MODE: "test", PROD: true }),
+    },
+    plugins: [
+      {
+        name: "fixture-auth-context",
+        setup(build) {
+          build.onResolve({ filter: /SupabaseContext\.jsx$/ }, () => ({
+            path: "fixture-auth-context",
+            namespace: "fixture",
+          }));
+          build.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({
+            contents: "export function useSupabase() { return window.fixtureSession; }",
+            loader: "js",
+          }));
+        },
+      },
+    ],
   });
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
@@ -62,6 +80,8 @@ test("the citizen can explicitly associate, revoke and switch situated profiles 
   let unavailable = false;
   try {
     const page = await browser.newPage();
+    page.setDefaultTimeout(8000);
+    page.on("pageerror", (error) => console.error("Browser fixture:", error.message));
     await page.route("**/*", async (route) => {
       const request = route.request();
       const url = new URL(request.url());
@@ -78,8 +98,32 @@ test("the citizen can explicitly associate, revoke and switch situated profiles 
           body: bundle.outputFiles[0].text,
         });
       }
-      if (url.pathname !== "/rest/v1/rpc/civic_personal_twin_link") return route.abort();
       const account = request.headers().authorization?.replace(/^Bearer /, "");
+      if (url.pathname === "/rest/v1/rpc/civic_contribution_attribution") {
+        const { p_instance_id: instance } = request.postDataJSON();
+        return route.fulfill({
+          json:
+            account === "account-c"
+              ? []
+              : [
+                  {
+                    instance_id: instance,
+                    membership_ref: "membership:" + instance + ":" + account,
+                    subject_ref: "subject:declared:" + instance + ":" + account,
+                    declared_name: "Citoyen " + account,
+                    attribution_basis: "authenticated_account_self_declaration",
+                  },
+                ],
+        });
+      }
+      if (url.pathname === "/rest/v1/civic_memberships") {
+        return route.fulfill({ json: [] });
+      }
+      if (url.pathname === "/api/civic/portfolio") {
+        // This fixture does not test the independent portfolio backend.
+        return route.fulfill({ status: 503, json: { error: "fixture_unavailable" } });
+      }
+      if (url.pathname !== "/rest/v1/rpc/civic_personal_twin_link") return route.abort();
       const {
         p_instance_id: instance,
         p_action: action,
@@ -108,6 +152,7 @@ test("the citizen can explicitly associate, revoke and switch situated profiles 
       return route.fulfill({ json: data });
     });
     await page.goto("https://fixture.invalid/");
+    await page.getByRole("heading", { name: "Votre profil citoyen" }).waitFor();
     await page.getByRole("button", { name: "Associer fixture-jhn" }).waitFor();
     assert.equal(calls.filter((c) => c.action === "associate").length, 0);
     await page.getByRole("button", { name: "Associer fixture-jhn" }).click();
@@ -136,6 +181,16 @@ test("the citizen can explicitly associate, revoke and switch situated profiles 
     unavailable = false;
     await page.getByRole("button", { name: "Actualiser" }).click();
     await page.getByRole("button", { name: "Associer fixture-jhn" }).waitFor();
+    const before = calls.length;
+    await page.evaluate(() => window.show(0, "account-c"));
+    await page.getByRole("heading", { name: "Déclarez votre participation" }).waitFor();
+    assert.equal(await page.getByRole("heading", { name: "Votre Jumeau Numérique" }).count(), 0);
+    await page.evaluate(() => window.show(0, null));
+    await page.getByRole("heading", { name: "Déclarez votre participation" }).waitFor({
+      state: "detached",
+    });
+    assert.equal(await page.getByRole("heading", { name: "Votre Jumeau Numérique" }).count(), 0);
+    assert.equal(calls.length, before);
     assert.equal(calls.filter((c) => c.action === "associate").length, 2);
     assert.equal(calls.filter((c) => c.action === "revoke").length, 1);
   } finally {

@@ -235,8 +235,10 @@ distinguishes unlinked, missing proof, no candidate, and backend failure.
 Client tests [`civic-twin-link.test.mjs`](../apps/platform/scripts/civic-twin-link.test.mjs)
 and [browser fixture](../apps/platform/scripts/civic-twin-link.browser.test.mjs)
 exercise situated actions, session switches, revoked proof, and an unavailable
-backend. The browser test uses actual React and Supabase client code with
-intercepted fixture HTTP, not production credentials. Run with the existing
+backend. The browser test mounts the real situated `CivicProfile` page with
+the actual association component and Supabase client, a fixture session
+context and intercepted HTTP (not production credentials); unauthenticated
+and unregistered users do not see association controls. Run with the existing
 Playwright/esbuild installations (or their module paths via
 `PLAYWRIGHT_MODULE` / `ESBUILD_MODULE`) and Chromium (`CHROMIUM` if needed).
 The authenticated public route and real voluntary JHN pilot remain to be
