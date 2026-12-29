@@ -1,12 +1,14 @@
 ---
 title: User ↔ Personal Twin link on collective instances
+author: unknown
 date: '2026-08-08'
-version: '0.1'
+version: '0.2'
+last_modified_at: 2026-12-29
 license: CC BY-SA 4.0
 document_role: operational
 document_kind: design-note
 visibility: public
-status: planned — not in schema yet
+status: working-paper — backend qualified — hosted same-project profile; UI integration pending
 github_issue: https://github.com/JeanHuguesRobert/inseme/issues/34
 related:
   - research/instance_map.md
@@ -172,10 +174,58 @@ collective instance) linking to personal TwinRoot **`jhn`**.
 | Item                              | Status                                                                                |
 | --------------------------------- | ------------------------------------------------------------------------------------- |
 | Doctrine / agent-shared plan      | **This document (2026-08-08)**                                                        |
-| Schema migration                  | **Not started**                                                                       |
-| UI claim/verify                   | **Not started**                                                                       |
+| Schema migration                  | **Hosted same-project profile applied (§8.1)**                                                                       |
+| UI claim/verify                   | **RPC qualified; citizen profile integration pending**                                                                       |
 | Email follow / authority sync     | **Deferred** (design only)                                                            |
 | Live instance registry on lepp.fr | **Not serving** `/api/instance/*` as of 2026-08-08 probes; site itself is operational |
+
+### 8.1 Hosted same-project implementation (2026-12-29, #34 / #59)
+
+Migration [20261229220818](../apps/platform/supabase/migrations/20261229220818_civic_personal_twin_link.sql)
+implements the optional relationship on top of the situated membership from #30.
+It is an association with an **already enrolled personal instance**, not an
+enrollment of its Principal or a resolution of civil identity. Since the three
+civic incarnations initially share John’s Supabase Auth project, equality of
+the authenticated account ID with the existing personal instance’s
+`principal_id` plus current confirmed Auth email is stronger than comparing
+two email strings. The method is explicitly `same_confirmed_auth_account`.
+A foreign project must later use verified inter-instance evidence of control
+and the email-correlation contract in §4; no trust is inferred from a public
+contact address, a display name, a registry entry or a global profile role.
+
+The private relation `civic_identity.personal_twin_links` is keyed by the
+situated membership; it stores stable instance, Subject and TwinRoot references,
+verification and revocation timestamps, but no email or credentials. The
+authenticated, invoker-rights RPC `public.civic_personal_twin_link` delegates
+only to the bounded private function. Pass the civic instance UUID obtained
+from the origin-resolved bootstrap, not a user-entered instance or default
+host. Operations:
+
+- `get`: current private link, `unlinked`, `membership_required` or
+  `verification_required`; evidence is re-evaluated on each observation.
+- `candidates`: only already enrolled personal living-person Twins controlled
+  by this confirmed Auth account, with scoped public URL if present. No
+  manual UUID entry or search of other persons is needed.
+- `associate`: explicit selection by `p_personal_instance_id`; idempotent
+  for the same verified target. No persisted unverified claim or auto-link.
+- `revoke`: removes the current association only for this membership; retains
+  dated revocation history and leaves other civic memberships and contribution
+  attribution untouched.
+
+This relation is the original narrow declaration, not a closed projection of a
+richer Packet. No mandate, electoral eligibility, public badge, account merge,
+automatic historical-account migration or access to personal contents follows.
+
+**Qualification:** applied to the JHN project at migration version
+`20261229220818`. PGlite test
+[`test-civic-personal-twin-link.mjs`](../apps/platform/scripts/test-civic-personal-twin-link.mjs)
+and a transaction on the live database (two fictitious Auth accounts, two
+existing civic instances, a fictitious personal Twin; rolled back) passed.
+The real JHN principal binding is eligible; no real civic association was
+created. #207 owns the situated citizen profile and #93 its public activation.
+The user-facing link controls and pilot on a real authenticated session remain
+to be connected and observed. Cross-project email matching and email-follow
+remain separate, deferred work.
 
 ## 9. See also
 
