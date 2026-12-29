@@ -2,13 +2,13 @@
 title: User ↔ Personal Twin link on collective instances
 author: unknown
 date: '2026-08-08'
-version: '0.2'
+version: '0.3'
 last_modified_at: 2026-12-29
 license: CC BY-SA 4.0
 document_role: operational
 document_kind: design-note
 visibility: public
-status: working-paper — backend qualified — hosted same-project profile; UI integration pending
+status: working-paper — hosted same-project backend and browser fixture qualified; public activation pending
 github_issue: https://github.com/JeanHuguesRobert/inseme/issues/34
 related:
   - research/instance_map.md
@@ -175,7 +175,7 @@ collective instance) linking to personal TwinRoot **`jhn`**.
 | --------------------------------- | ------------------------------------------------------------------------------------- |
 | Doctrine / agent-shared plan      | **This document (2026-08-08)**                                                        |
 | Schema migration                  | **Hosted same-project profile applied (§8.1)**                                                                       |
-| UI claim/verify                   | **RPC qualified; citizen profile integration pending**                                                                       |
+| UI claim/verify                   | **RPC and browser fixture qualified; public activation pending**                                                                       |
 | Email follow / authority sync     | **Deferred** (design only)                                                            |
 | Live instance registry on lepp.fr | **Not serving** `/api/instance/*` as of 2026-08-08 probes; site itself is operational |
 
@@ -223,9 +223,25 @@ and a transaction on the live database (two fictitious Auth accounts, two
 existing civic instances, a fictitious personal Twin; rolled back) passed.
 The real JHN principal binding is eligible; no real civic association was
 created. #207 owns the situated citizen profile and #93 its public activation.
-The user-facing link controls and pilot on a real authenticated session remain
-to be connected and observed. Cross-project email matching and email-follow
-remain separate, deferred work.
+The situated profile integration reuses its origin resolver and exact
+initiating Auth JWT (no second session). The component
+[`CivicTwinLink.jsx`](../apps/platform/src/components/user/CivicTwinLink.jsx)
+shows the current private association or discovered candidates, with explicit
+associate/revoke controls. No candidate is automatically linked. An inactive
+member can still explicitly remove an association. Success is based on
+server readback, including ambiguous transport responses; the component
+distinguishes unlinked, missing proof, no candidate, and backend failure.
+
+Client tests [`civic-twin-link.test.mjs`](../apps/platform/scripts/civic-twin-link.test.mjs)
+and [browser fixture](../apps/platform/scripts/civic-twin-link.browser.test.mjs)
+exercise situated actions, session switches, revoked proof, and an unavailable
+backend. The browser test uses actual React and Supabase client code with
+intercepted fixture HTTP, not production credentials. Run with the existing
+Playwright/esbuild installations (or their module paths via
+`PLAYWRIGHT_MODULE` / `ESBUILD_MODULE`) and Chromium (`CHROMIUM` if needed).
+The authenticated public route and real voluntary JHN pilot remain to be
+observed under #93. Cross-project email matching and email-follow remain
+separate, deferred work.
 
 ## 9. See also
 

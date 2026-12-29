@@ -113,3 +113,105 @@ export async function declareCivicProfile(client, instance, accountId, name) {
   if (error) throw new Error("La déclaration n’a pas été enregistrée.");
   throw new Error("Déclaration non confirmée.");
 }
+
+const TWIN_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function twinReference(row) {
+  if (
+    !TWIN_UUID.test(row?.personal_instance_id || "") ||
+    typeof row.canonical_slug !== "string" ||
+    !row.canonical_slug ||
+    typeof row.twin_root_ref !== "string" ||
+    !row.twin_root_ref
+  ) {
+    throw new Error("Référence du Jumeau Numérique incohérente.");
+  }
+  let canonicalUrl = null;
+  try {
+    const url = new URL(row.canonical_url);
+    if (url.protocol === "https:" && !url.username && !url.password) canonicalUrl = url.href;
+  } catch {
+    // An enrolled Twin need not yet have a public URL.
+  }
+  return {
+    personalInstanceId: row.personal_instance_id,
+    canonicalSlug: row.canonical_slug,
+    twinRootRef: row.twin_root_ref,
+    canonicalUrl,
+  };
+}
+
+async function twinLinkRpc(client, instanceId, action, personalInstanceId = null) {
+  const { data, error } = await client.rpc("civic_personal_twin_link", {
+    p_instance_id: instanceId,
+    p_action: action,
+    p_personal_instance_id: personalInstanceId,
+  });
+  if (error || !data || typeof data.status !== "string") {
+    throw new Error("Association au Jumeau Numérique indisponible.");
+  }
+  return data;
+}
+
+export async function readCivicTwinLink(client, instance, accountId) {
+  const instanceId = situatedInstance(instance);
+  await verifiedAccount(client, accountId);
+  const link = await twinLinkRpc(client, instanceId, "get");
+  if (link.status === "verified") {
+    if (
+      link.verification_method !== "same_confirmed_auth_account" ||
+      !TWIN_UUID.test(link.link_id || "")
+    ) {
+      throw new Error("Preuve d’association incohérente.");
+    }
+    return { status: "verified", twin: twinReference(link), candidates: [] };
+  }
+  if (link.status === "membership_required") {
+    return { status: link.status, candidates: [] };
+  }
+  if (!["unlinked", "verification_required"].includes(link.status)) {
+    throw new Error("État de l’association incohérent.");
+  }
+  const available = await twinLinkRpc(client, instanceId, "candidates");
+  if (available.status === "membership_required") {
+    return { status: available.status, candidates: [] };
+  }
+  if (available.status !== "candidates" || !Array.isArray(available.instances)) {
+    throw new Error("Liste des Jumeaux Numériques indisponible.");
+  }
+  const candidates = available.instances.map(twinReference);
+  if (new Set(candidates.map((twin) => twin.personalInstanceId)).size !== candidates.length) {
+    throw new Error("Liste des Jumeaux Numériques incohérente.");
+  }
+  return { status: link.status, candidates };
+}
+
+export async function changeCivicTwinLink(client, instance, accountId, action, target = null) {
+  const instanceId = situatedInstance(instance);
+  if (
+    !["associate", "revoke"].includes(action) ||
+    (action === "associate" ? !TWIN_UUID.test(target || "") : target !== null)
+  ) {
+    throw new Error("Action d’association invalide.");
+  }
+  await verifiedAccount(client, accountId);
+  let acknowledged = false;
+  try {
+    const response = await twinLinkRpc(client, instanceId, action, target);
+    acknowledged = response.status === "unlinked" && action === "revoke";
+  } catch {
+    // Transport may have failed after the write; reconcile without repeating it.
+  }
+  const observed = await readCivicTwinLink(client, instance, accountId);
+  if (
+    (action === "associate" &&
+      observed.status === "verified" &&
+      observed.twin.personalInstanceId === target) ||
+    (action === "revoke" &&
+      (observed.status === "unlinked" ||
+        (acknowledged && observed.status === "membership_required")))
+  ) {
+    return action === "revoke" ? { ...observed, revoked: true } : observed;
+  }
+  throw new Error("Modification de l’association non confirmée. Actualisez son état.");
+}
