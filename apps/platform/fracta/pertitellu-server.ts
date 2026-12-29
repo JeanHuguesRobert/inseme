@@ -1,80 +1,173 @@
-/**
- * Fracta preview HTTP adapter for the Inseme Platform pertitellu-corte instance.
- *
- * Provides a health check endpoint, manages CORS / proxy headers,
- * and routes API calls to Edge / brique handlers.
- */
+/** Shared civic preview HTTP adapter. Identity resolution only; no civic data writes. */
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { CIVIC_ORIGINS } from "../../../packages/cop-host/src/lib/instanceResolver.js";
 
-const hostname = Deno.env.get("PERTITELLU_HOST") || "127.0.0.1";
-const port = Number(Deno.env.get("PERTITELLU_PORT") || "8893");
+type PublicDatabase = { supabaseUrl: string; supabaseAnonKey: string };
 
-if (Deno.env.get("PERTITELLU_IGNORE_PROXY") === "1") {
-  for (const key of [
-    "HTTP_PROXY",
-    "HTTPS_PROXY",
-    "ALL_PROXY",
-    "http_proxy",
-    "https_proxy",
-    "all_proxy",
-  ]) {
-    try {
-      Deno.env.delete(key);
-    } catch {
-      // Ignore in restricted environments
-    }
+export function validatePublicDatabase(database: PublicDatabase) {
+  const url = new URL(database.supabaseUrl);
+  const key = database.supabaseAnonKey;
+  if (url.protocol !== "https:" || url.pathname !== "/" || url.username || url.password) {
+    throw new Error("invalid_public_database_url");
   }
+  if (key.startsWith("sb_publishable_")) return;
+  const jwt = JSON.parse(Buffer.from(key.split(".")[1] || "", "base64url").toString("utf8"));
+  if (jwt.role !== "anon") throw new Error("public_anon_key_required");
 }
 
-function publicRequest(request: Request) {
-  const incoming = new URL(request.url);
-  const protocol = request.headers.get("x-forwarded-proto") || incoming.protocol.replace(":", "");
-  const host =
-    request.headers.get("x-forwarded-host") || request.headers.get("host") || incoming.host;
-  const url = new URL(`${protocol}://${host}${incoming.pathname}${incoming.search}`);
-  return new Request(url, request);
-}
-
-export async function handlePertitelluRequest(request: Request): Promise<Response> {
-  const url = new URL(request.url);
-  const _publicFacingRequest = publicRequest(request);
-
+export async function readCivicBinding(host: string, database: PublicDatabase, fetcher = fetch) {
+  const expected = Object.hasOwn(CIVIC_ORIGINS, host) ? CIVIC_ORIGINS[host] : null;
+  if (!expected) return null;
+  validatePublicDatabase(database);
+  const headers: Record<string, string> = {
+    apikey: database.supabaseAnonKey,
+    Accept: "application/json",
+  };
+  if (database.supabaseAnonKey.startsWith("eyJ")) {
+    headers.Authorization = "Bearer " + database.supabaseAnonKey;
+  }
+  async function rows(table: string, params: Record<string, string>) {
+    const url = new URL("/rest/v1/" + table, database.supabaseUrl);
+    url.search = new URLSearchParams(params).toString();
+    const response = await fetcher(url, { headers, signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error("registry_unavailable");
+    const result = await response.json();
+    if (!Array.isArray(result)) throw new Error("registry_unavailable");
+    return result;
+  }
+  const [instances, aliases, config] = await Promise.all([
+    rows("instances", {
+      select:
+        "id,canonical_slug,display_name,bot_name,subject_ref,subject_root_ref,subject_kind,deployment_kind,metadata",
+      id: "eq." + expected.instanceId,
+    }),
+    rows("instance_aliases", { select: "instance_id", alias: "eq." + host }),
+    rows("instance_config", {
+      select: "key,value",
+      instance_id: "eq." + expected.instanceId,
+      key: "in.(community_name,app_url,canonical_url,subdomain,deployment_kind,application_profile)",
+      is_public: "eq.true",
+      is_secret: "eq.false",
+    }),
+  ]);
+  const row = instances[0];
+  const canonicalUrl = "https://" + host;
+  const wanted = {
+    community_name: expected.displayName,
+    app_url: canonicalUrl,
+    canonical_url: canonicalUrl,
+    subdomain: expected.slug,
+    deployment_kind: "civic",
+    application_profile: "civic-platform",
+  };
+  const observed = Object.fromEntries(config.map((item) => [item.key, item.value]));
   if (
-    url.pathname === "/health" ||
-    url.pathname === "/api/health" ||
-    url.pathname === "/api/pertitellu/health"
-  ) {
-    return Response.json({
-      ok: true,
-      service: "pertitellu-corte",
-      instance: "pertitellu-corte",
-      runtime: "fracta-preview",
-      version: "1.0.0",
-      timestamp: new Date().toISOString(),
-    });
-  }
-
-  if (url.pathname === "/api/instance") {
-    return Response.json({
-      subdomain: "pertitellu-corte",
-      community_name: "Le Petit Parti — Corte",
+    instances.length !== 1 ||
+    aliases.length !== 1 ||
+    row.id !== expected.instanceId ||
+    aliases[0].instance_id !== row.id ||
+    row.canonical_slug !== expected.slug ||
+    row.display_name !== expected.displayName ||
+    row.subject_ref !== expected.subject ||
+    row.subject_kind !== "collective" ||
+    row.deployment_kind !== "civic" ||
+    row.metadata?.canonical_url !== canonicalUrl ||
+    row.metadata?.documentary_only === true ||
+    Object.entries(wanted).some(([key, value]) => observed[key] !== value)
+  )
+    throw new Error("civic_binding_mismatch");
+  return {
+    isConfigured: true,
+    isDefault: false,
+    subdomain: row.canonical_slug,
+    displayName: row.display_name,
+    botName: row.bot_name,
+    instanceId: row.id,
+    supabaseUrl: database.supabaseUrl,
+    supabaseAnonKey: database.supabaseAnonKey,
+    metadata: {
+      instance_id: row.id,
+      subject_ref: row.subject_ref,
+      subject_root_ref: row.subject_root_ref,
       deployment_kind: "civic",
       application_profile: "civic-platform",
-      canonical_url: "https://pertitellu.baronsmariani.org",
-      // Do not advertise an unconfigured preview gateway.
-      preview_url: Deno.env.get("PERTITELLU_PREVIEW_URL") || null,
-    });
-  }
+      canonical_url: canonicalUrl,
+    },
+  };
+}
 
-  return Response.json({ error: "not_found", instance: "pertitellu-corte" }, { status: 404 });
+export async function handlePertitelluRequest(
+  request: Request,
+  database: PublicDatabase,
+  fetcher = fetch
+): Promise<Response> {
+  const url = new URL(request.url);
+  const host = url.hostname;
+  const expected = Object.hasOwn(CIVIC_ORIGINS, host) ? CIVIC_ORIGINS[host] : null;
+  if (!expected) return Response.json({ error: "unknown_civic_host" }, { status: 404 });
+  if (request.method !== "GET")
+    return Response.json({ error: "method_not_allowed" }, { status: 405 });
+  const health = ["/health", "/api/health", "/api/pertitellu/health"].includes(url.pathname);
+  if (!health && url.pathname !== "/api/instance") {
+    return Response.json({ error: "not_found" }, { status: 404 });
+  }
+  try {
+    const binding = await readCivicBinding(host, database, fetcher);
+    if (!binding) throw new Error("unknown_civic_host");
+    if (health)
+      return Response.json({
+        ok: true,
+        service: expected.slug,
+        mode: "identity-preview",
+        identity_ready: true,
+        backend_ready: false,
+      });
+    return Response.json(binding, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return Response.json(
+      {
+        error: "civic_binding_unavailable",
+        identity_ready: false,
+        backend_ready: false,
+      },
+      { status: 503, headers: { "Cache-Control": "no-store" } }
+    );
+  }
 }
 
 export const pertitelluHttpService = {
   id: "pertitellu-corte",
-  mounts: ["/api/pertitellu", "/api/health"],
+  mounts: ["/api/pertitellu", "/api/health", "/api/instance"],
   handle: handlePertitelluRequest,
 };
 
+export async function publicCivicDatabase() {
+  // Read only the published URL and anon key of the shared host; no instance
+  // identity or service-role credentials are inherited from this source.
+  const source = JSON.parse(
+    await readFile(new URL("../instances/pertitellu-corte.json", import.meta.url), "utf8")
+  );
+  const database = {
+    supabaseUrl: source.supabase_url,
+    supabaseAnonKey: source.supabase_anon_key,
+  };
+  validatePublicDatabase(database);
+  return database;
+}
+
 if (import.meta.main) {
-  console.log(`[pertitellu-preview] Starting Fracta preview server on http://${hostname}:${port}`);
-  Deno.serve({ hostname, port }, handlePertitelluRequest);
+  const database = await publicCivicDatabase();
+  const port = Number(process.env.PERTITELLU_PORT || "8893");
+  createServer(async (req, res) => {
+    try {
+      // The loopback server accepts the exact Host preserved by Caddy only.
+      const request = new Request("http://" + req.headers.host + req.url, { method: req.method });
+      const response = await handlePertitelluRequest(request, database);
+      res.writeHead(response.status, Object.fromEntries(response.headers.entries()));
+      res.end(Buffer.from(await response.arrayBuffer()));
+    } catch {
+      res.writeHead(400).end();
+    }
+  }).listen(port, "127.0.0.1");
 }

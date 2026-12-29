@@ -6,10 +6,17 @@ import { getConfig } from "../common/config/instanceConfig.client.js";
 /**
  * Met à jour les balises meta et le titre de la page à partir de la configuration actuelle
  */
-export function updatePageMeta() {
-  const partyName = getConfig("party_name", "Inseme");
-  const cityName = getConfig("city_name", "Corte");
-  const appUrl = getConfig("app_url", window.location.origin);
+export function updatePageMeta(instance = null) {
+  const civic = instance?.source === "civic-origin";
+  const partyName = civic ? instance.displayName : getConfig("party_name", "Inseme");
+  const cityName = civic
+    ? instance.subdomain === "pertitellu-corte"
+      ? "Corte"
+      : "la France"
+    : getConfig("city_name", "Corte");
+  const appUrl = civic
+    ? instance.metadata.canonical_url
+    : getConfig("app_url", window.location.origin);
   const fbAppId = getConfig("facebook_app_id", "");
 
   console.log(`🏷️ Mise à jour des métas pour "${partyName}" (${cityName})`);

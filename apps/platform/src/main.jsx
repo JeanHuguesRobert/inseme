@@ -21,7 +21,9 @@ import {
   initializeInstance,
   loadInstanceConfig,
   getConfig,
+  setCurrentInstance,
 } from "./common/config/instanceConfig.client.js";
+import { assertCivicConfig } from "@inseme/cop-host/src/lib/instanceResolver.js";
 import { updatePageMeta } from "./lib/meta.js";
 import { wrap, unwrap } from "./constants.js";
 import { routeRootRecoveryCallback, recoveryLanding } from "./lib/recoveryLanding.js";
@@ -31,8 +33,8 @@ import { routeRootRecoveryCallback, recoveryLanding } from "./lib/recoveryLandin
 routeRootRecoveryCallback(window.location, window.history);
 // Keep only non-secret intent flags in memory. Supabase may strip its tokens
 // asynchronously before React mounts the reset route.
-window.__JHN_RECOVERY_LANDING__ = window.location.pathname === "/auth/reset-password"
-  ? recoveryLanding(window.location) : null;
+window.__JHN_RECOVERY_LANDING__ =
+  window.location.pathname === "/auth/reset-password" ? recoveryLanding(window.location) : null;
 
 // Export global pour utilisation partout sans import
 window.wrap = wrap;
@@ -219,10 +221,12 @@ async function bootstrap() {
 
     // 2) Config vault (même client — évite deux clients disjoints)
     await initializeInstance(supabase, false);
+    if (instance.source === "civic-origin") setCurrentInstance(instance.instanceId);
     await loadInstanceConfig();
+    if (instance.source === "civic-origin") assertCivicConfig(instance, getConfig);
 
     // 3) Métadonnées de page (titre, SEO) — après config
-    updatePageMeta();
+    updatePageMeta(instance);
 
     // 4) Stocker l'instance pour accès global
     window.__OPHELIA_INSTANCE__ = instance;

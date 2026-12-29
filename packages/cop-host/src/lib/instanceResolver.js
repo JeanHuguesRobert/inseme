@@ -135,15 +135,18 @@ const KNOWN_SUBDOMAIN_FALLBACKS = {
 };
 
 // Public civic origins must never silently select a different tenant.
-const CIVIC_ORIGINS = Object.freeze({
+export const CIVIC_ORIGINS = Object.freeze({
   "pertitellu.baronsmariani.org": {
     slug: "pertitellu-corte",
+    displayName: "U Pertitellu",
     subject: "collective:pertitellu-corte",
     instanceId: "00000000-0000-0000-0000-000000000010",
   },
   "lepp.baronsmariani.org": {
     slug: "lepp-national",
+    displayName: "Le Petit Parti",
     subject: "collective:lepp-national",
+    instanceId: "56cc64dd-56a9-452d-8bac-d0fdd8b179e7",
   },
 });
 
@@ -164,10 +167,8 @@ export async function resolveCivicOrigin(hostname, fetcher = fetch) {
     value.isDefault ||
     value.subdomain !== expected.slug ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id || "") ||
-    id === KNOWN_SUBDOMAIN_FALLBACKS.jhn.instanceId ||
-    (expected.instanceId
-      ? id !== expected.instanceId
-      : id === CIVIC_ORIGINS["pertitellu.baronsmariani.org"].instanceId) ||
+    id !== expected.instanceId ||
+    value.displayName !== expected.displayName ||
     meta?.instance_id !== id ||
     meta?.deployment_kind !== "civic" ||
     meta?.application_profile !== "civic-platform" ||
@@ -178,6 +179,23 @@ export async function resolveCivicOrigin(hostname, fetcher = fetch) {
   )
     throw unavailable();
   return { ...value, source: "civic-origin" };
+}
+
+// Check the selected public instance_config before mounting civic components.
+export function assertCivicConfig(instance, getConfig) {
+  const expected = {
+    community_name: instance.displayName,
+    app_url: instance.metadata.canonical_url,
+    canonical_url: instance.metadata.canonical_url,
+    subdomain: instance.subdomain,
+    deployment_kind: "civic",
+    application_profile: "civic-platform",
+  };
+  for (const [key, value] of Object.entries(expected)) {
+    if (getConfig(key) !== value) {
+      throw new Error("Configuration civique incohérente : " + key);
+    }
+  }
 }
 
 // ============================================================================

@@ -1,15 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveCivicOrigin } from "../src/lib/instanceResolver.js";
+import { resolveCivicOrigin, assertCivicConfig } from "../src/lib/instanceResolver.js";
 
 const corte = "00000000-0000-0000-0000-000000000010";
-const national = "8d6ea21e-d6a7-42c8-9bf1-0cedc6fa246c"; // synthetic fixture, not a provisioned ID
+const national = "56cc64dd-56a9-452d-8bac-d0fdd8b179e7";
 const host = "lepp.baronsmariani.org";
 function binding(hostname, slug, id) {
   return {
     isConfigured: true,
     isDefault: false,
     subdomain: slug,
+    displayName: slug === "lepp-national" ? "Le Petit Parti" : "U Pertitellu",
     instanceId: id,
     supabaseUrl: "https://example.invalid",
     supabaseAnonKey: "fixture",
@@ -45,7 +46,12 @@ test("unavailable or wrong civic identity never falls back to default, Corte or 
     resolveCivicOrigin(host, async () => ({ ok: false })),
     /non configurée/
   );
-  for (const id of [corte, "00000000-0000-0000-0000-000000000001", "invalid"]) {
+  for (const id of [
+    corte,
+    "00000000-0000-0000-0000-000000000001",
+    "8d6ea21e-d6a7-42c8-9bf1-0cedc6fa246c",
+    "invalid",
+  ]) {
     await assert.rejects(
       resolveCivicOrigin(host, respond(binding(host, "lepp-national", id))),
       /non configurée/
@@ -63,5 +69,26 @@ test("unavailable or wrong civic identity never falls back to default, Corte or 
       throw Error("not called");
     }),
     null
+  );
+});
+
+test("civic client checks that runtime config matches its resolved identity", () => {
+  const value = binding(host, "lepp-national", national);
+  const conf = {
+    community_name: value.displayName,
+    app_url: value.metadata.canonical_url,
+    canonical_url: value.metadata.canonical_url,
+    subdomain: value.subdomain,
+    deployment_kind: "civic",
+    application_profile: "civic-platform",
+  };
+  assert.doesNotThrow(() => assertCivicConfig(value, (key) => conf[key]));
+  assert.throws(
+    () => assertCivicConfig(value, (key) => (key === "community_name" ? "John" : conf[key])),
+    /community_name/
+  );
+  assert.throws(
+    () => assertCivicConfig(value, (key) => (key === "app_url" ? "https://lepp.fr" : conf[key])),
+    /app_url/
   );
 });

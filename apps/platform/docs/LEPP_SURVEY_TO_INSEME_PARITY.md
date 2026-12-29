@@ -135,12 +135,30 @@ Premier défaut de préparation : le résolveur du client pouvait retomber
 sur l'instance par défaut après un échec de résolution. Les deux origines
 civiques sont désormais liées exclusivement à une réponse de leur propre
 `/api/instance`, avec identité et URL canonique concordantes ; un
-paramètre URL ne peut pas les détourner. Le slug technique national
-`lepp-national` est une proposition de réservation, non une instance
-créée. Le contrat de réponse doit encore être raccordé à l'annuaire
-effectif et aux politiques de données ; cette vérification côté client
-ne constitue pas une isolation SQL. Aucun ancien seed Corte ne doit
-être utilisé pour créer l'instance nationale.
+paramètre URL ne peut pas les détourner. Le 29 décembre, réconciliation
+effective des identités dans la base mutualisée : U Pertitellu conserve
+`00000000-0000-0000-0000-000000000010`, Le Petit Parti dispose de
+`56cc64dd-56a9-452d-8bac-d0fdd8b179e7` (slug `lepp-national`,
+statut provisional, sans Principal lié), les deux FQDN sont liés à
+leurs identités distinctes. Les anciens alias `lepp` et `lepp.fr`
+restent des références historiques de Corte, pas des routes nationales.
+Script de réconciliation :
+[reconcile-civic-identities.sql](../instances/sql/reconcile-civic-identities.sql).
+Les configurations publiques des deux instances sont distinctes et
+relues en SQL. Le client sélectionne l'UUID résolu avant de charger
+la configuration et contrôle la concordance des valeurs d'identité.
+Cette vérification ne constitue pas une isolation SQL. Les tables
+civiques Wiki, propositions, votes, délégations, consultations, posts,
+groupes et missions sont toujours absentes le 29 décembre.
+Aucun ancien seed Corte ne doit être rejoué. L'adaptateur commun
+`fracta/pertitellu-server.ts` utilise le runtime Node existant, vérifie
+l'UUID, le sujet, le FQDN et les six valeurs publiques de configuration
+dans le registre (clé publique uniquement). Les deux réponses
+`/api/instance` ont été éprouvées en lecture réelle depuis Fracta2,
+HTTP 200 avec les deux UUID attendus. L'adaptateur n'est pas encore
+installé derrière Caddy ; son health distingue identity_ready de
+backend_ready, qui reste false. Le bundle civique est compilable ;
+les fonctions civiques et l'isolation des données restent à qualifier.
 
 La matrice de la section 2 exprime le périmètre et les choix de remplacement,
 non une mesure de fonctionnement. Pour chaque capacité, séparer les preuves
