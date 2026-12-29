@@ -82,6 +82,60 @@ packages/brique-tasks/
 
 ---
 
+## Survey restoration and contributive campaigns
+
+Tracked by [#209](https://github.com/JeanHuguesRobert/inseme/issues/209),
+under [#59](https://github.com/JeanHuguesRobert/inseme/issues/59).
+Survey's durable representations are groups with metadata type `mission` or
+`task_project`, and posts with metadata type `task` and `group_id`.
+A project can link to a mission by `linked_mission_id`; the mission's
+`linked_task_project_ids` is a legacy inverse reference. Membership and
+task assignment are not evidence of contribution or accomplishment.
+
+| Survey page | Inseme reuse / remaining integration |
+| --- | --- |
+| MissionsPage | MissionCard; situated listing missing |
+| MissionCreate | MissionForm; route and situated write missing |
+| MissionDetail | Existing page incorrectly queries missions; restore linked projects and participation |
+| TaskProjectsPage | ProjectList / TaskProjectCard; situated listing missing |
+| TaskProjectCreate | Restore project creation using existing group representation |
+| TaskProjectDetail | KanbanBoardPage / KanbanBoard; provide project, tasks and workflow states |
+| TaskCreate / TaskEdit | TaskForm and taskHelpers; restore situated writes |
+| TaskDetail | TaskCard / TaskCommandPanel; restore detail and commands |
+
+The first source-level slice, `src/lib/missionContribution.js`, adapts an
+already resolved, instance-local project and linked mission to the existing
+[Contributive Service](https://github.com/JeanHuguesRobert/cogentia/tree/main/apps/contributive-service)
+([generic contract #319](https://github.com/JeanHuguesRobert/cogentia/issues/319),
+[#320](https://github.com/JeanHuguesRobert/cogentia/issues/320)).
+The service's current HTTP implementation uses a copy reference to accept a
+contribution; this is an implementation constraint, not a requirement of the
+generic Campaign protocol. The caller must resolve the binding and both group
+records from the same authorized instance, using trusted configuration.
+The adapter verifies the campaign/mission/copy association and returns the
+registrar's pending receipt. It neither creates a store nor authenticates a
+contributor, records a commitment, changes task status, nor invents accounting.
+The caller must not retry a submission automatically after an ambiguous response.
+
+Run the fixture tests from the Inseme root:
+
+```sh
+node --test packages/brique-tasks/test/missionContribution.test.js
+CONTRIBUTIVE_SERVICE_MODULE=/absolute/path/to/cogentia/apps/contributive-service/server.mjs \
+  node --test packages/brique-tasks/test/missionContribution.service.mjs
+```
+
+The latter starts the actual service on loopback with a temporary SQLite
+database and two fictitious campaigns. No production campaign is used.
+The tests establish source-level association and receipt semantics, not live
+civic authorization or tenant isolation. The adapter is not yet exposed by a
+civic route. Restore the situated read model and bind the adapter to the
+qualified civic instance backend before enabling participation; do not
+substitute globally visible legacy group queries. Use #78 as a biodiversity
+application, not a separate mission engine.
+
+---
+
 ## ⚖️ Neutrality & Commitment
 
 This infrastructure is a **neutral** technological tool. It is designed to ensure digital
