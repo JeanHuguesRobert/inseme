@@ -101,3 +101,33 @@ describe("Shared capability membership, without changing existing mandate semant
     ).toBe(authorityError || riskError);
   });
 });
+
+describe("Effective capability scope includes the parent mandate", () => {
+  const parent = { ...mandate, scope: { allowed_actions: ["fixture.read"] } };
+  const child = {
+    ...mandate,
+    mandate_id: "mandate:child-fixture",
+    parent_mandate_ref: parent.mandate_id,
+  };
+  it.each([undefined, []])(
+    "omitted or empty child list (%j) does not widen the parent",
+    (allowed_actions) => {
+      const m = { ...child, scope: { allowed_actions } };
+      const evaluate = (capability) =>
+        evaluateMandate(null, { mandate: m, parent_mandate: parent, capability });
+      expect(evaluate("fixture.read").granted).toBe(true);
+      expect(evaluate("fixture.write").error).toBe("child_authority_exceeds_parent");
+    }
+  );
+  it("a parent's prohibition binds the actual act without repeating it in the child", () => {
+    const p = {
+      ...parent,
+      scope: { allowed_actions: ["*"], forbidden_actions: ["fixture.write"] },
+    };
+    const m = { ...child, scope: { allowed_actions: ["*"] } };
+    const evaluate = (capability) =>
+      evaluateMandate(null, { mandate: m, parent_mandate: p, capability });
+    expect(evaluate("fixture.read").granted).toBe(true);
+    expect(evaluate("fixture.write").error).toBe("child_authority_exceeds_parent");
+  });
+});

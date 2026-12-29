@@ -1603,33 +1603,37 @@ export function evaluateMandate(store, options) {
     const parentScope = parent.scope || {};
     const parentAllowed =
       parentScope.allowed_actions || parentScope.capabilities || parent.authorized_capabilities;
-    if (Array.isArray(allowed) && Array.isArray(parentAllowed)) {
-      for (const cap of allowed) {
-        if (!parentAllowed.includes(cap) && !parentAllowed.includes("*")) {
-          return {
-            granted: false,
-            decision: "refused",
-            error: "child_authority_exceeds_parent",
-            reason: `child capability '${cap}' exceeds parent authorized scope [${parentAllowed.join(", ")}]`,
-            mandate_ref: mandateRef,
-            mandate_version: mandateVersion,
-            principal_ref: principalRef,
-            logical_agent_ref: logicalAgentRef,
-            capability,
-            evaluated_at: nowTime.toISOString(),
-            diagnostic: {
-              discovered: true,
-              reachable: true,
-              healthy: true,
-              admissible: true,
-              selected_or_funded: false,
-              authorized: false,
-              invoked: false,
-              committed: false,
-            },
-          };
-        }
-      }
+    const parentForbidden = parentScope.forbidden_actions || parent.forbidden_capabilities || [];
+    // The parent constrains the actual act even if the child omits a list.
+    // Do not require a second copy of the parent's prohibitions in the child.
+    const excessiveCapability = capabilityScopeViolation(capability, parentAllowed, parentForbidden)
+      ? capability
+      : Array.isArray(allowed) && Array.isArray(parentAllowed)
+        ? allowed.find((cap) => !parentAllowed.includes(cap) && !parentAllowed.includes("*"))
+        : undefined;
+    if (excessiveCapability != null) {
+      return {
+        granted: false,
+        decision: "refused",
+        error: "child_authority_exceeds_parent",
+        reason: `child capability '${excessiveCapability}' exceeds parent authorized scope`,
+        mandate_ref: mandateRef,
+        mandate_version: mandateVersion,
+        principal_ref: principalRef,
+        logical_agent_ref: logicalAgentRef,
+        capability,
+        evaluated_at: nowTime.toISOString(),
+        diagnostic: {
+          discovered: true,
+          reachable: true,
+          healthy: true,
+          admissible: true,
+          selected_or_funded: false,
+          authorized: false,
+          invoked: false,
+          committed: false,
+        },
+      };
     }
     if (
       mandate.valid_until &&
