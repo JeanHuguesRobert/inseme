@@ -23,6 +23,7 @@ import PostCreate from "./pages/PostCreate";
 import PostEdit from "./pages/PostEdit";
 import PostLocationPicker from "./pages/PostLocationPicker";
 import UserProfile from "./pages/UserProfile";
+import CivicProfile from "./pages/CivicProfile";
 import UserPage from "./pages/UserPage";
 import VotingDashboard from "../../../packages/brique-kudocracy/src/components/kudocracy/VotingDashboard";
 import UserDashboard from "./pages/UserDashboard";
@@ -97,7 +98,9 @@ const LazyRoute = ({ children }) => (
   </Suspense>
 );
 
-export function App() {
+export function App({ instance } = {}) {
+  const profilePage =
+    instance?.source === "civic-origin" ? <CivicProfile instance={instance} /> : <UserProfile />;
   // Olé Olé façade: hide civic chrome; John remains the service agent.
   const oleoleFacade = typeof window !== "undefined" && isOleoleFacade();
 
@@ -263,8 +266,8 @@ export function App() {
         <Route path="/social-dashboard" element={<SocialDashboard />} />
         <Route path="/voting-dashboard" element={<VotingDashboard />} />
         <Route path="/data-collector" element={<DataCollector />} />
-        <Route path="/user-profile" element={<UserProfile />} />
-        <Route path="/profile" element={<UserProfile />} />
+        <Route path="/user-profile" element={profilePage} />
+        <Route path="/profile" element={profilePage} />
         <Route
           path="/admin/data-review"
           element={

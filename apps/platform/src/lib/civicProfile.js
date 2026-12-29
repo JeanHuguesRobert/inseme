@@ -1,0 +1,115 @@
+import { createClient } from "@supabase/supabase-js";
+import { CIVIC_ORIGINS } from "@inseme/cop-host/src/lib/instanceResolver.js";
+import { ANONYMOUS_EMAIL } from "@inseme/cop-host/src/lib/permissions.js";
+
+// The instance is supplied by the existing origin-resolved bootstrap, not a
+// form field, an account's global profile, or the host's default instance.
+function situatedInstance(instance) {
+  const match = Object.entries(CIVIC_ORIGINS).find(
+    ([host, binding]) =>
+      instance?.source === "civic-origin" &&
+      instance.instanceId === binding.instanceId &&
+      instance.subdomain === binding.slug &&
+      instance.metadata?.canonical_url === "https://" + host
+  );
+  if (!match) throw new Error("Instance citoyenne non résolue");
+  return match[1].instanceId;
+}
+
+// Use the existing human session, but bind each read/write to its exact JWT.
+// An account switch while a request is in flight must not change its actor.
+// No second persisted auth session, refresh process or new identity store.
+export function bindCivicProfileSession(client, instance, session, factory = createClient) {
+  situatedInstance(instance);
+  const token = session?.access_token;
+  if (!token || !session?.user?.id) throw new Error("Session personnelle indisponible");
+  const bound = factory(instance.supabaseUrl, instance.supabaseAnonKey, {
+    accessToken: async () => token,
+  });
+  return {
+    auth: { getUser: () => client.auth.getUser(token) },
+    rpc: (...args) => bound.rpc(...args),
+    from: (...args) => bound.from(...args),
+  };
+}
+
+async function verifiedAccount(client, accountId) {
+  const { data, error } = await client.auth.getUser();
+  const user = data?.user;
+  if (
+    error ||
+    !user ||
+    user.id !== accountId ||
+    user.is_anonymous ||
+    user.email?.toLowerCase() === ANONYMOUS_EMAIL
+  ) {
+    throw new Error("Connectez-vous avec votre compte personnel.");
+  }
+}
+
+export async function readCivicProfile(client, instance, accountId) {
+  const instanceId = situatedInstance(instance);
+  await verifiedAccount(client, accountId);
+  const { data: attribution, error } = await client.rpc("civic_contribution_attribution", {
+    p_instance_id: instanceId,
+  });
+  if (error || !Array.isArray(attribution) || attribution.length > 1) {
+    throw new Error("Attribution citoyenne indisponible");
+  }
+  if (attribution.length) {
+    const row = attribution[0];
+    if (
+      row.instance_id !== instanceId ||
+      !row.membership_ref ||
+      !row.subject_ref ||
+      !row.declared_name ||
+      row.attribution_basis !== "authenticated_account_self_declaration"
+    ) {
+      throw new Error("Attribution citoyenne incohérente");
+    }
+    return {
+      status: "registered",
+      instanceId,
+      membershipRef: row.membership_ref,
+      subjectRef: row.subject_ref,
+      declaredName: row.declared_name,
+      attributionBasis: row.attribution_basis,
+    };
+  }
+  // An absent attribution is not proof of an absent membership: it may be
+  // suspended, revoked or otherwise ineffective. Use the existing self RLS.
+  const { data: membership, error: membershipError } = await client
+    .from("civic_memberships")
+    .select("status")
+    .eq("instance_id", instanceId)
+    .maybeSingle();
+  if (membershipError) throw new Error("Participation citoyenne indisponible");
+  return { status: membership ? "inactive" : "unregistered", instanceId };
+}
+
+export async function declareCivicProfile(client, instance, accountId, name) {
+  const instanceId = situatedInstance(instance);
+  const declaredName = name.trim();
+  if (!declaredName || [...declaredName].length > 160 || /[@\p{Cc}]/u.test(declaredName)) {
+    throw new Error("Indiquez un nom de participation valide (160 caractères maximum).");
+  }
+  const before = await readCivicProfile(client, instance, accountId);
+  if (before.status === "registered") return before;
+  if (before.status !== "unregistered") throw new Error("Participation non active.");
+  await verifiedAccount(client, accountId);
+  let error;
+  try {
+    ({ error } = await client.from("civic_memberships").insert({
+      instance_id: instanceId,
+      declared_name: declaredName,
+    }));
+  } catch (failure) {
+    error = failure;
+  }
+  // A concurrent declaration or ambiguous response is resolved by reading
+  // back the authoritative attribution, never by assuming the insert worked.
+  const after = await readCivicProfile(client, instance, accountId);
+  if (after.status === "registered") return after;
+  if (error) throw new Error("La déclaration n’a pas été enregistrée.");
+  throw new Error("Déclaration non confirmée.");
+}
