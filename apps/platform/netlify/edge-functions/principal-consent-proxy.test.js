@@ -373,3 +373,34 @@ test("step budget extension forwards an exact authenticated owner POST", async (
     globalThis.fetch = original;
   }
 });
+
+test("navigation purpose approval forwards only the authenticated exact-plan decision", async () => {
+  const url = "https://jhn.baronsmariani.org/api/cop/principal-consent/navigation-purpose-apply";
+  assert.equal((await handler(new Request(url))).status, 405);
+  const post = (origin, body) =>
+    new Request(url, {
+      method: "POST",
+      headers: { authorization: "Bearer some-valid-looking-session", origin },
+      body,
+    });
+  assert.equal((await handler(post("https://foreign.invalid", "{}"))).status, 403);
+  const previous = globalThis.fetch;
+  try {
+    const body = JSON.stringify({ plan_hash: "sha256:" + "a".repeat(64) });
+    globalThis.fetch = async (target, options) => {
+      assert.equal(
+        target,
+        "https://browser.fractavolta.com/api/cop/principal-consent/navigation-purpose-apply"
+      );
+      assert.equal(options.body, body);
+      assert.equal(options.headers.origin, "https://jhn.baronsmariani.org");
+      return new Response(JSON.stringify({ ok: true, mandate_amendment_applied: true }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    };
+    assert.equal((await handler(post("https://jhn.baronsmariani.org", body))).status, 200);
+  } finally {
+    globalThis.fetch = previous;
+  }
+});

@@ -20,7 +20,7 @@ const json = (status, error) =>
 export default async function principalConsentProxy(request) {
   const url = new URL(request.url);
   const match =
-    /^\/api\/cop\/principal-consent\/([a-f0-9-]{36}|continuation-request|repository-request|standing-apply|native-resource-apply|step-budget-apply|work-commission|judgment-response|work-observation(?:-[0-9a-f-]{36})?)$/.exec(
+    /^\/api\/cop\/principal-consent\/([a-f0-9-]{36}|continuation-request|repository-request|standing-apply|native-resource-apply|step-budget-apply|navigation-purpose-apply|work-commission|judgment-response|work-observation(?:-[0-9a-f-]{36})?)$/.exec(
       url.pathname
     );
   const observation = !!match && /^work-observation(?:-[0-9a-f-]{36})?$/.test(match[1]);
@@ -42,6 +42,7 @@ export default async function principalConsentProxy(request) {
         "standing-apply",
         "native-resource-apply",
         "step-budget-apply",
+        "navigation-purpose-apply",
         "work-commission",
         "judgment-response",
       ].includes(match[1])
@@ -58,6 +59,7 @@ export default async function principalConsentProxy(request) {
       "standing-apply",
       "native-resource-apply",
       "step-budget-apply",
+      "navigation-purpose-apply",
       "work-commission",
       "judgment-response",
     ].includes(match[1]) &&

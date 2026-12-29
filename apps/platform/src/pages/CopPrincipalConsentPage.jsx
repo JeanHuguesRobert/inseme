@@ -31,6 +31,7 @@ export default function CopPrincipalConsentPage() {
   const stepBudgetDirect = challengeId === "step-budget";
   const standingDirect = challengeId === "standing" || nativeResourceDirect || stepBudgetDirect;
   const workDirect = challengeId === "work-commission";
+  const navigationPurposeDirect = challengeId === "navigation-purpose";
   const mailRoute = /^(agent-mail(?:-provision)?)(-status)?$/.exec(challengeId || "");
   const [searchParams] = useSearchParams();
   const nativeObservationVersion = searchParams.get("from") || "";
@@ -42,6 +43,8 @@ export default function CopPrincipalConsentPage() {
     Number.isSafeInteger(stepBudgetCeiling) &&
     SHA.test(stepBudgetPlanHash);
   const workPlanHash = searchParams.get("plan") || "";
+  const navigationPurposePlanHash = searchParams.get("plan") || "";
+  const validNavigationPurposePlan = SHA.test(navigationPurposePlanHash);
   const ownedCloseHash = searchParams.get("approve-owned-close") || "";
   const ownedCloseAttempted = useRef(null);
   const validWorkPlan = SHA.test(workPlanHash);
@@ -118,6 +121,35 @@ export default function CopPrincipalConsentPage() {
       navigate("/cop/consent/" + data.challenge_id, { replace: true });
     } catch (e) {
       setError(e.message || "consent_service_unavailable");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function approveNavigationPurpose() {
+    if (!navigationPurposeDirect || !validNavigationPurposePlan || !token || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/cop/principal-consent/navigation-purpose-apply", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ plan_hash: navigationPurposePlanHash }),
+        cache: "no-store",
+      });
+      const data = await response.json().catch(() => ({}));
+      if (
+        !response.ok ||
+        data.ok !== true ||
+        !(data.already_authorized_in_scope === true || data.mandate_amendment_applied === true)
+      )
+        throw Error(data.error || `HTTP ${response.status}`);
+      setReceipt(data);
+    } catch (e) {
+      setError(e.message || "navigation_purpose_consent_unavailable");
     } finally {
       setBusy(false);
     }
@@ -459,6 +491,34 @@ export default function CopPrincipalConsentPage() {
           ) : null}
         </section>
       ) : null}
+      {navigationPurposeDirect ? (
+        <section>
+          <h2>Navigation ordinaire de John</h2>
+          <p>
+            Finalité : consulter des documents web. Domaine : le navigateur hébergé JHN
+            (fracta2-hosted). John pourra ouvrir un onglet vers une URL HTTPS explicite. Ce mandat
+            ne permet ni saisie, ni clic, ni fermeture d'onglet, ni envoi, publication ou engagement
+            envers un tiers. Budget, validité et autres dispositions du mandat inchangés.
+          </p>
+          {!validNavigationPurposePlan ? (
+            <p role="alert">Empreinte du plan invalide. Aucun mandat modifié.</p>
+          ) : !loading && !token ? (
+            <button type="button" onClick={() => setShowAuth(true)}>
+              Se connecter
+            </button>
+          ) : token && !receipt ? (
+            <button type="button" disabled={busy} onClick={approveNavigationPurpose}>
+              {busy ? "Vérification…" : "Ratifier cette finalité"}
+            </button>
+          ) : null}
+          {receipt?.already_authorized_in_scope || receipt?.mandate_amendment_applied ? (
+            <p role="status">
+              Finalité ratifiée — mandat {receipt.mandate_version}.
+              {receipt.approval_evidence_ref ? " Reçu COP : " + receipt.approval_evidence_ref : ""}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
       {standingDirect ? (
         <section>
           {stepBudgetDirect ? (
@@ -597,10 +657,15 @@ export default function CopPrincipalConsentPage() {
           ) : null}
         </section>
       ) : null}
-      {!creating && !standingDirect && !workDirect && !validId ? (
+      {!creating && !standingDirect && !workDirect && !navigationPurposeDirect && !validId ? (
         <p role="alert">Référence de demande invalide.</p>
       ) : null}
-      {!creating && !standingDirect && !workDirect && !loading && !token ? (
+      {!creating &&
+      !standingDirect &&
+      !workDirect &&
+      !navigationPurposeDirect &&
+      !loading &&
+      !token ? (
         <>
           <p>Connectez-vous avec votre compte Supabase JHN pour consulter la proposition.</p>
           <button type="button" onClick={() => setShowAuth(true)}>
