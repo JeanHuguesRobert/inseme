@@ -3,7 +3,7 @@ title: Cogentia Accounting Architecture — General, Statutory, Analytical, Budg
 author: Jean Hugues Noël Robert
 language: en
 date: '2026-08-08'
-last_modified_at: '2026-08-08'
+last_modified_at: '2026-12-29'
 version: '0.1'
 status: working source — human-directed, review pending
 document_role: source
@@ -354,6 +354,16 @@ Across all packets covered by one supplier invoice, reconciled allocations shoul
 This preserves a central corpus rule:
 
 > **New truth corrects provisional truth by leaving an additional trace; it does not rewrite what was previously believed.**
+
+### 8.2 Attention valuation by equivalent AI inference (Principal proposal, 2026-12-29)
+
+Human attention is a native COP resource dimension, not inherently a monetary one. The Principal proposes an analytical valuation analogous to the replacement-cost method used for volunteer contributions in French nonprofit accounting: estimate the cost of AI inference that would have been necessary to achieve an equivalent effect in the absence of the human cognitive contribution. This is a counterfactual cost of substitution, not the intrinsic value of a person, a wage, a cash expense, or a new authority or fungibility rule.
+
+Preserve the native attention quantity where measured, the actual attributable human contribution and effect, and a separate time- and source-bounded valuation with its reference model/workflow, available pricing or native compute quantities, equivalence criterion, method, range/confidence and evidence. Include the inference needed for a comparable verified outcome (including retries, review and correction as relevant), rather than equating a human minute with a fixed token count. Where AI cannot substitute for the human's contribution or no credible comparison exists (notably a sovereign decision or testimony originating with the person), retain the native quantity and an explicitly unestimated valuation, not zero. Revalue reference costs as technology changes without rewriting historical measurements. Avoid double-counting actual AI consumption and counterfactual avoided costs. Use opportunistic observations and existing COP traces, not a new obligation for humans to account for every minute.
+
+The French analogy is documented by the [ANC regulation 2018-06](https://www.anc.gouv.fr/reglement-ndeg-2018-06-du-5-decembre-2018) and the [HCVA opinion of 20 April 2026](https://associations.gouv.fr/avis-du-hcva-sur-la-valorisation-comptable-du-benevolat), pp. 2 and 6: replacement-cost valuation of volunteer work is a recognized method; contributions in kind may be recorded in balanced class-8 accounts (864 debit, 875 credit for volunteering) without altering the financial result. The HCVA also favors avoiding burdensome measurement. AI inference as a replacement reference is our proposed analytical extension, not a claim that the ANC has approved it for statutory accounts.
+
+Use this optional analytical view in the [principle-based audit work](https://github.com/JeanHuguesRobert/cogentia/blob/main/research/act_mandate_responsibility.md) to expose human attention consumed or saved and complementary contributions, while keeping native attention budgets, actual expenditures, counterfactual valuation and benefit distinct. This proposal is consistent with COP/Accounting v1.0 §4.2 (separate valuation events); it is not a revision of that validated protocol or a deployed pricing method. Material drafting: ChatGPT GPT-6.2.
 
 ## 9. Relationship to Archia and traceability of acts
 
