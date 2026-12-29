@@ -15,6 +15,11 @@ export default {
       protected: true,
     },
     {
+      path: "/wiki/new/:slug",
+      component: "./src/pages/WikiCreate",
+      protected: true,
+    },
+    {
       path: "/wiki/dashboard",
       component: "./src/pages/WikiDashboard",
       protected: true,

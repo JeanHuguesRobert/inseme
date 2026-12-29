@@ -47,7 +47,7 @@
     },
     {
       "id": "wiki",
-      "routes": ["/wiki", "/wiki/new", "/wiki/dashboard", "/wiki/:slug", "/wiki/:slug/edit"],
+      "routes": ["/wiki", "/wiki/new", "/wiki/new/:slug", "/wiki/dashboard", "/wiki/:slug", "/wiki/:slug/edit"],
       "functions": ["sync", "resolve", "propose", "search"],
       "edge_functions": []
     },

@@ -1,7 +1,7 @@
 ---
 title: Matrice de Parité Survey → Inseme Platform — LePP / pertitellu-corte
 date: '2026-08-31'
-last_modified_at: '2026-12-12'
+last_modified_at: '2026-12-29'
 author: unknown
 document_role: source
 document_kind: software-doc
@@ -111,6 +111,72 @@ Reprendre par référence les sources publiques versionnées, sans republier
 automatiquement l'archive Supabase. L'inventaire public constitue une
 projection, non un nouveau Corpus canonique. Les 17 pages Wiki et la
 proposition historique recensées en novembre restent à qualifier.
+
+### Décision du Principal — 29 décembre 2026 : incarnation nationale et parité mesurable
+
+La finalité opérationnelle de la reprise fonctionnelle Survey → Inseme est
+désormais son incarnation sur **https://lepp.baronsmariani.org/**, Le Petit Parti
+à l'échelle nationale. U Pertitellu reste le pilote historique cortenais ;
+Corsica2038 reste l'incarnation corse. Le runtime et les briques sont communs ;
+les sujets collectifs, identités, autorités, données et configurations sont
+distincts. Le domaine abandonné lepp.fr n'est pas réactivé. Ne pas attribuer
+à l'instance nationale les archives, UUID, alias ou mandats de Corte.
+
+La matrice de la section 2 exprime le périmètre et les choix de remplacement,
+non une mesure de fonctionnement. Pour chaque capacité, séparer les preuves
+suivantes : comportement historique identifié ; source retrouvée ; candidat
+Inseme identifié ; raccordement au substrat et au profil ; recette
+fonctionnelle ; Reality Test sur l'incarnation nationale. Une déclaration de
+route, un homonyme ou une brique expérimentale ne valent pas une recette.
+Une capacité historique supprimée intentionnellement reste identifiable
+avec le motif et, le cas échéant, son équivalent.
+
+Inventaire structurel reproductible en lecture seule, depuis la racine Inseme :
+
+```sh
+node apps/platform/scripts/survey-parity.mjs ../survey .
+node --test apps/platform/scripts/survey-parity.test.mjs
+```
+
+Le script compare deux arbres Git committés (révisions optionnelles après les
+deux chemins), produit du JSON déterministe, conserve les candidats ambigus
+et signale les fichiers d'API vides. Il ne compile pas les briques, n'exécute
+pas les routes, ne qualifie pas les schémas actifs et ne déduit aucune
+équivalence sémantique des noms. Ne pas traiter les ratios comme une
+progression fonctionnelle. Les routes dynamiques et les API renommées
+demandent une qualification complémentaire.
+
+Premier relevé sur Survey `6e4ddbe` et Inseme `eb1d76f` :
+
+| Surface | Déclarations historiques | Candidats nominaux |
+| --- | ---: | ---: |
+| Composants de page (y compris dormants) | 92 | 84 |
+| Routes littérales du dernier App.jsx Survey | 19 | 18 |
+| Fichiers d'API Netlify de premier niveau | 39 | 33 |
+
+Dix fichiers API candidats sont entièrement vides, dont café, fil,
+activité et RAG. Six API n'ont aucun homonyme ; certaines ont été déplacées
+ou renommées. La route Wiki `/wiki/new/:slug` est absente dans ce relevé,
+alors que WikiPage la génère et WikiCreate sait utiliser ce paramètre.
+Le premier correctif réintroduit cette route dans la brique et le profil
+de Corte ; sa recette applicative reste à faire.
+
+Ordre de reprise dans #59, sans nouveau registre concurrent :
+
+1. Inventaire de la totalité des parcours Survey (routes actives et code
+   dormant), API, schémas et tests ; distinguer reprise, remplacement et retrait.
+2. Préparer l'incarnation nationale distincte : résolution d'identité, profil
+   civique, configuration, DNS/TLS et surface de recette observable ; aucune
+   confusion avec l'identité historique. Le 29 décembre, aucun DNS utilisable
+   ni HTTPS national n'a été observé depuis Fracta2.
+3. Première chaîne réelle : identité, contribution, Wiki Git-first,
+   Portefeuille Citoyen et reçu d'acte ; réutiliser #30, #32, #185.
+4. Réintégrer social, Café, groupes, abonnements, consultations, propositions,
+   votes et délégations (#201), missions et Ophélia, par tranches verticales
+   partageables entre les trois incarnations.
+5. Pour chaque tranche, vérifier les opérations représentatives sur la cible
+   nationale, les effets durables et l'isolation inter-instance, en plus des
+   tests locaux. Une page documentaire seule ne satisfait pas ce critère.
 
 ### Première tranche verticale proposée : contribution Wiki et portefeuille
 
