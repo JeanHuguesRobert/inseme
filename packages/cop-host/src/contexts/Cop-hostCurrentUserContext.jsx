@@ -98,7 +98,6 @@ export function CurrentUserProvider({ children }) {
 
     const profileData = {
       id: authUser.id,
-      email: authUser.email,
       display_name: displayName,
       metadata: {
         avatarUrl: avatarUrl,
@@ -106,7 +105,6 @@ export function CurrentUserProvider({ children }) {
         schemaVersion: 1,
         oauth_metadata: metadata, // Conserver pour référence
       },
-      created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
 

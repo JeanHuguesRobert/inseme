@@ -91,20 +91,14 @@ export default function ConnectedAuthModal({ onClose, onSuccess }) {
         return;
       }
 
-      const { data, error } = await getSupabase().auth.signUp({ email, password });
+      // The existing auth.users trigger creates the private account profile.
+      // Sign-up may require email confirmation and return no session yet.
+      const { error } = await getSupabase().auth.signUp({
+        email,
+        password,
+        options: { data: { display_name: displayName } },
+      });
       if (error) throw error;
-
-      if (data.user) {
-        const { error: insertError } = await getSupabase().from("users").upsert({
-          id: data.user.id,
-          display_name: displayName,
-        });
-
-        if (insertError) {
-          console.error("Erreur création user dans table users:", insertError);
-          throw insertError;
-        }
-      }
 
       if (refreshUser) {
         try {

@@ -6,7 +6,12 @@ import { loadInstanceConfig } from "../../common/config/instanceConfig.client.js
 import { AuthModal as SharedAuthModal } from "@inseme/ui";
 import { recoveryRequestErrorMessage } from "../../lib/authRecoveryError.js";
 
-export default function AuthModal({ onClose, onSuccess, showAnonymous = true, showProviders = true }) {
+export default function AuthModal({
+  onClose,
+  onSuccess,
+  showAnonymous = true,
+  showProviders = true,
+}) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [recoveryNotice, setRecoveryNotice] = useState("");
@@ -53,7 +58,9 @@ export default function AuthModal({ onClose, onSuccess, showAnonymous = true, sh
         redirectTo: window.location.origin,
       });
       if (resetError) throw resetError;
-      setRecoveryNotice("Si ce compte existe, un courriel de récupération a été envoyé. Consultez votre boîte de réception.");
+      setRecoveryNotice(
+        "Si ce compte existe, un courriel de récupération a été envoyé. Consultez votre boîte de réception."
+      );
     } catch (recoveryError) {
       setError(recoveryRequestErrorMessage(recoveryError));
     } finally {
@@ -120,20 +127,14 @@ export default function AuthModal({ onClose, onSuccess, showAnonymous = true, sh
         return;
       }
 
-      const { data, error } = await getSupabase().auth.signUp({ email, password });
+      // The existing auth.users trigger creates the private account profile.
+      // Sign-up may require email confirmation and return no session yet.
+      const { error } = await getSupabase().auth.signUp({
+        email,
+        password,
+        options: { data: { display_name: displayName } },
+      });
       if (error) throw error;
-
-      if (data.user) {
-        const { error: insertError } = await getSupabase().from("users").upsert({
-          id: data.user.id,
-          display_name: displayName,
-        });
-
-        if (insertError) {
-          console.error("Erreur création user dans table users:", insertError);
-          throw insertError;
-        }
-      }
 
       if (refreshUser) {
         try {
