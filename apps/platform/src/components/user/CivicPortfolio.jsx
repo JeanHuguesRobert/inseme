@@ -1,54 +1,41 @@
 import { useState, useEffect } from "react";
 import { parseFeed } from "../../lib/FeedAdapter.js";
+import { fetchCivicPortfolio } from "./civicPortfolio.js";
 
 export default function CivicPortfolio({ userId, instanceUrl }) {
-  const [stats, setStats] = useState(null);
-  const [activity, setActivity] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const url = userId
+    ? `${instanceUrl?.replace(/\/$/, "") || ""}/api/feed/activity/${encodeURIComponent(userId)}`
+    : null;
+  const [result, setResult] = useState(null);
 
   useEffect(() => {
-    async function fetchPortfolio() {
-      setLoading(true);
-      setError(null);
-      try {
-        // Fetch the user's activity feed from the instance
-        // If instanceUrl is not provided, assume local
-        const url = instanceUrl
-          ? `${instanceUrl}/api/feed/activity/${userId}`
-          : `/api/feed/activity/${userId}`;
+    if (!url) return;
+    const controller = new AbortController();
+    let active = true;
+    fetchCivicPortfolio(url, { signal: controller.signal })
+      .then(({ feed, stats }) => {
+        const activity = parseFeed(feed).items.slice(0, 5);
+        if (active) setResult({ url, stats, activity });
+      })
+      .catch((err) => {
+        if (active) setResult({ url, error: err.message });
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [url]);
 
-        const response = await fetch(url);
-        if (!response.ok) {
-          if (response.status === 404) throw new Error("Profil utilisateur introuvable");
-          if (response.status === 403) throw new Error("Ce profil est privé");
-          throw new Error("Erreur lors du chargement du portfolio");
-        }
-
-        const json = await response.json();
-
-        // Extract stats from _stats extension
-        if (json._stats) {
-          setStats(json._stats);
-        }
-
-        // Parse items
-        const parsed = parseFeed(json);
-        setActivity(parsed.items.slice(0, 5)); // Top 5 recent activities
-      } catch (err) {
-        console.error("Error loading portfolio:", err);
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    if (userId) {
-      fetchPortfolio();
-    }
-  }, [userId, instanceUrl]);
-
-  if (loading) return <div className="animate-pulse h-32 bg-gray-100 rounded"></div>;
+  if (!url) return null;
+  if (result?.url !== url) {
+    return (
+      <div
+        className="animate-pulse h-32 bg-gray-100 rounded"
+        aria-label="Chargement du portefeuille citoyen"
+      ></div>
+    );
+  }
+  const { stats, activity, error } = result;
 
   if (error) {
     return (
@@ -63,9 +50,6 @@ export default function CivicPortfolio({ userId, instanceUrl }) {
     );
   }
 
-  // Debug log for activity items
-  console.log("Activity items:", activity);
-
   return (
     <div className="civic-portfolio bg-white dark:bg-gray-800 p-6 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700">
       <h2 className="text-2xl font-bold mb-4 font-display text-gray-900 dark:text-white">
@@ -74,9 +58,9 @@ export default function CivicPortfolio({ userId, instanceUrl }) {
 
       {/* Stats Grid */}
       <div className="grid grid-cols-3 gap-4 mb-8">
-        <StatCard label="Contributions" value={stats?.posts || 0} icon="✍️" />
-        <StatCard label="Propositions" value={stats?.propositions || 0} icon="💡" />
-        <StatCard label="Votes" value={stats?.votes || 0} icon="🗳️" />
+        <StatCard label="Contributions" value={stats.posts} icon="✍️" />
+        <StatCard label="Propositions" value={stats.propositions} icon="💡" />
+        <StatCard label="Votes" value={stats.votes} icon="🗳️" />
       </div>
 
       {/* Recent Activity */}
@@ -101,7 +85,7 @@ export default function CivicPortfolio({ userId, instanceUrl }) {
             </div>
           ))}
           {activity.length === 0 && (
-            <div className="text-gray-500 italic">Aucune activité récente.</div>
+            <div className="text-gray-500 italic">Aucune activité dans le fil reçu.</div>
           )}
         </div>
       </div>
@@ -113,7 +97,8 @@ function StatCard({ label, value, icon }) {
   return (
     <div className="text-center p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
       <div className="text-2xl mb-1">{icon}</div>
-      <div className="text-xl font-bold text-gray-900 dark:text-white">{value}</div>
+      <div className="text-xl font-bold text-gray-900 dark:text-white">{value ?? "—"}</div>
+      {value === null && <div className="text-xs text-gray-500">Non renseigné</div>}
       <div className="text-xs text-gray-500 uppercase tracking-wide">{label}</div>
     </div>
   );
