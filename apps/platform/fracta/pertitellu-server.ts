@@ -1,5 +1,6 @@
-/** Shared civic preview HTTP adapter. Identity resolution only; no civic data writes. */
+/** Shared civic preview HTTP adapter. Identity and public Wiki reads; no civic data writes. */
 import { createServer } from "node:http";
+import { handlePublicCorteWiki } from "./pertitellu-wiki.mjs";
 import { readFile } from "node:fs/promises";
 import { CIVIC_ORIGINS } from "../../../packages/cop-host/src/lib/instanceResolver.js";
 
@@ -108,6 +109,11 @@ export async function handlePertitelluRequest(
   if (!expected) return Response.json({ error: "unknown_civic_host" }, { status: 404 });
   if (request.method !== "GET")
     return Response.json({ error: "method_not_allowed" }, { status: 405 });
+  if (url.pathname === "/wiki" || url.pathname.startsWith("/wiki/")) {
+    if (expected.slug !== "pertitellu-corte")
+      return Response.json({ error: "not_found" }, { status: 404 });
+    return handlePublicCorteWiki(url);
+  }
   const health = ["/health", "/api/health", "/api/pertitellu/health"].includes(url.pathname);
   if (!health && url.pathname !== "/api/instance") {
     return Response.json({ error: "not_found" }, { status: 404 });
@@ -138,7 +144,7 @@ export async function handlePertitelluRequest(
 
 export const pertitelluHttpService = {
   id: "pertitellu-corte",
-  mounts: ["/api/pertitellu", "/api/health", "/api/instance"],
+  mounts: ["/api/pertitellu", "/api/health", "/api/instance", "/wiki"],
   handle: handlePertitelluRequest,
 };
 
