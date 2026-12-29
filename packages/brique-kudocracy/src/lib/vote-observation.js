@@ -82,3 +82,17 @@ export function parseObservedTally(data) {
     throw new Error("Tally not observed");
   return Object.fromEntries(keys.map((key) => [key, data[key]]));
 }
+
+// Counts visible direct rows; never resolves a delegation or certifies a tally.
+export function countVoteOrientations(votes) {
+  const result = { approve: 0, disapprove: 0, blank: 0, falseChoice: 0, total: 0 };
+  for (const { vote_value: value } of votes) {
+    if (value === "approve" || value === true) result.approve++;
+    else if (value === "disapprove" || value === false) result.disapprove++;
+    else if (value === "neutral" || value === "blank" || value === null) result.blank++;
+    else if (value === "false_choice") result.falseChoice++;
+    else throw new Error("Unknown vote orientation");
+    result.total++;
+  }
+  return result;
+}

@@ -1,107 +1,92 @@
 import React, { useState, useEffect } from "react";
-import { getSupabase } from "@inseme/cop-host";
+import { getSupabase, getInstance } from "@inseme/cop-host";
 
 export default function DelegationManager({ user }) {
-  const [delegations, setDelegations] = useState([]);
-  const [tags, setTags] = useState([]);
-  const [users, setUsers] = useState([]);
-  const [selectedTag, setSelectedTag] = useState("");
-  const [selectedDelegate, setSelectedDelegate] = useState("");
+  const instanceId = getInstance()?.instanceId;
+  const [observation, setObservation] = useState(null);
+  const scope = JSON.stringify([instanceId, user?.id]);
+  const delegations = observation?.scope === scope ? observation.rows : null;
+  const [readError, setReadError] = useState(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    loadDelegations();
-    loadTags();
-    loadUsers();
-  }, [user]);
+    let cancelled = false;
+    setObservation(null);
+    setReadError(null);
+    const load = async () => {
+      try {
+        const rows = await readDelegations();
+        if (!cancelled) setObservation({ scope, rows });
+      } catch (error) {
+        console.error("Délégations non disponibles:", error);
+        if (!cancelled) setReadError(scope);
+      }
+    };
+    load();
+    // There is no situated public candidate directory yet. Never enumerate
+    // private account profiles to manufacture one.
+    return () => {
+      cancelled = true;
+    };
+  }, [scope]);
 
-  const loadDelegations = async () => {
+  const readDelegations = async () => {
+    if (!instanceId || !user?.id) throw new Error("Contexte de délégation absent");
     const { data, error } = await getSupabase()
       .from("delegations")
-      .select(
-        `
-        *,
-        delegate:users!delegations_delegate_id_fkey(display_name),
-        tag:tags(name)
-      `
-      )
-      .eq("delegator_id", user.id);
-
-    if (!error && data) {
-      setDelegations(data);
-    }
+      .select("id,instance_id,delegator_id,tag_id,status,tag:tags(name)")
+      .eq("instance_id", instanceId)
+      .eq("delegator_id", user.id)
+      .eq("status", "active");
+    if (error) throw error;
+    if (!Array.isArray(data)) throw new Error("Délégations non confirmées");
+    return data;
   };
 
-  const loadTags = async () => {
-    const { data, error } = await getSupabase().from("tags").select("*").order("name");
-
-    if (!error && data) {
-      setTags(data);
-    }
-  };
-
-  const loadUsers = async () => {
-    const { data, error } = await getSupabase()
-      .from("users")
-      .select("id, display_name")
-      .neq("id", user.id)
-      .order("display_name");
-
-    if (!error && data) {
-      setUsers(data);
-    }
-  };
-
-  const handleCreateDelegation = async () => {
-    if (!selectedTag || !selectedDelegate) {
-      alert("Veuillez sélectionner un tag et un délégué");
-      return;
-    }
-
-    const existing = delegations.find((d) => d.tag_id === selectedTag);
-    if (existing) {
-      alert("Vous avez déjà une délégation pour ce tag");
-      return;
-    }
-
-    setLoading(true);
-
+  const loadDelegations = async () => {
+    setObservation(null);
+    setReadError(null);
     try {
-      const { error } = await getSupabase().from("delegations").insert({
-        delegator_id: user.id,
-        delegate_id: selectedDelegate,
-        tag_id: selectedTag,
-      });
-
-      if (error) throw error;
-
-      await loadDelegations();
-      setSelectedTag("");
-      setSelectedDelegate("");
+      setObservation({ scope, rows: await readDelegations() });
     } catch (error) {
-      console.error("Erreur lors de la création:", error);
-      alert("Erreur lors de la création de la délégation");
-    } finally {
-      setLoading(false);
+      console.error("Délégations non disponibles:", error);
+      setReadError(scope);
+      throw error;
     }
   };
 
   const handleDeleteDelegation = async (delegationId) => {
-    if (!confirm("Supprimer cette délégation ?")) return;
+    if (
+      !delegations?.some((d) => d.id === delegationId) ||
+      !confirm("Supprimer cette délégation ?")
+    )
+      return;
+    setLoading(true);
 
     try {
-      const { error } = await getSupabase().from("delegations").delete().eq("id", delegationId);
-
+      const { data, error } = await getSupabase()
+        .from("delegations")
+        .delete()
+        .eq("id", delegationId)
+        .eq("instance_id", instanceId)
+        .eq("delegator_id", user.id)
+        .select("id,instance_id,delegator_id")
+        .single();
       if (error) throw error;
-
+      if (
+        data?.id !== delegationId ||
+        data.instance_id !== instanceId ||
+        data.delegator_id !== user.id
+      )
+        throw new Error("Suppression non confirmée");
       await loadDelegations();
     } catch (error) {
       console.error("Erreur lors de la suppression:", error);
-      alert("Erreur lors de la suppression de la délégation");
+      alert("Suppression de la délégation non confirmée");
+    } finally {
+      setLoading(false);
     }
   };
-
-  const availableTags = tags.filter((tag) => !delegations.some((d) => d.tag_id === tag.id));
 
   return (
     <div className="space-y-6">
@@ -110,12 +95,16 @@ export default function DelegationManager({ user }) {
 
         <div className="bg-blue-50 border border-blue-200 p-4 mb-6">
           <p className="text-sm text-blue-800">
-            Déléguez votre pouvoir de vote sur des sujets spécifiques à des personnes en qui vous
-            avez confiance. Votre vote direct sur une proposition remplace toujours la délégation.
+            Déléguez votre pouvoir de vote sur des sujets spécifiques. Le décompte effectif des
+            délégations reste à qualifier.
           </p>
         </div>
 
-        {delegations.length > 0 ? (
+        {delegations === null ? (
+          <p role="status">
+            {readError === scope ? "Délégations non disponibles." : "Chargement des délégations…"}
+          </p>
+        ) : delegations.length > 0 ? (
           <div className="space-y-3 mb-6">
             {delegations.map((delegation) => (
               <div
@@ -123,12 +112,13 @@ export default function DelegationManager({ user }) {
                 className="flex justify-between items-center p-4 border border-gray-200"
               >
                 <div>
-                  <p className="font-semibold text-gray-50">{delegation.tag.name}</p>
-                  <p className="text-sm text-gray-300">
-                    Délégué à : {delegation.delegate.display_name}
+                  <p className="font-semibold text-gray-50">
+                    {delegation.tag?.name || "Sujet non disponible"}
                   </p>
+                  <p className="text-sm text-gray-300">Identité du délégué non disponible</p>
                 </div>
                 <button
+                  disabled={loading}
                   onClick={() => handleDeleteDelegation(delegation.id)}
                   className="px-3 py-1 bg-red-100 text-red-700 hover:bg-red-200 font-semibold text-sm"
                 >
@@ -142,50 +132,9 @@ export default function DelegationManager({ user }) {
         )}
       </div>
 
-      <div className="   shadow-md p-6">
+      <div className="shadow-md p-6">
         <h3 className="text-xl font-bold text-gray-50 mb-4">Créer une nouvelle délégation</h3>
-
-        <div className="space-y-4">
-          <div>
-            <label className="block text-gray-200 font-semibold mb-2">Sujet (tag)</label>
-            <select
-              value={selectedTag}
-              onChange={(e) => setSelectedTag(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 "
-            >
-              <option value="">-- Sélectionnez un tag --</option>
-              {availableTags.map((tag) => (
-                <option key={tag.id} value={tag.id}>
-                  {tag.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-gray-200 font-semibold mb-2">Délégué</label>
-            <select
-              value={selectedDelegate}
-              onChange={(e) => setSelectedDelegate(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 "
-            >
-              <option value="">-- Sélectionnez un utilisateur --</option>
-              {users.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.display_name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <button
-            onClick={handleCreateDelegation}
-            disabled={loading}
-            className="w-full py-3 bg-blue-900 text-bauhaus-white font-bold hover:bg-blue-800 disabled:opacity-50"
-          >
-            {loading ? "Création..." : "Créer la délégation"}
-          </button>
-        </div>
+        <p role="status">Annuaire des délégués de cette instance non disponible.</p>
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { getSupabase } from "@inseme/cop-host";
+import { getSupabase, getInstance } from "@inseme/cop-host";
 import {
   BarChart,
   Bar,
@@ -16,7 +16,8 @@ import {
   Legend,
 } from "recharts";
 
-const COLORS = ["#0A3F73", "#F54928", "#66BB6A", "#FFA726", "#42A5F5", "#FF5722"];
+const COLORS = ["#4CAF50", "#F44336", "#9CA3AF", "#9333EA"];
+import { countVoteOrientations } from "../../lib/vote-observation.js";
 
 export default function VotingDashboard() {
   const [stats, setStats] = useState(null);
@@ -39,40 +40,37 @@ export default function VotingDashboard() {
 
   const loadStats = async () => {
     setLoading(true);
-
-    const [propositionsRes, votesRes, delegationsRes, usersRes, tagsRes] = await Promise.all([
-      getSupabase()
-        .from("propositions")
-        .select("*, proposition_tags(tag:tags(*))")
-        .eq("status", "active"),
-      getSupabase().from("votes").select("*"),
-      getSupabase().from("delegations").select("*"),
-      getSupabase().from("users").select("id"),
-      getSupabase().from("tags").select("*"),
-    ]);
-
-    if (
-      propositionsRes.data &&
-      votesRes.data &&
-      delegationsRes.data &&
-      usersRes.data &&
-      tagsRes.data
-    ) {
-      const propositions = propositionsRes.data;
-      const votes = votesRes.data;
-      const delegations = delegationsRes.data;
+    setStats(null);
+    try {
+      const instanceId = getInstance()?.instanceId;
+      if (!instanceId) throw new Error("Instance non déterminée");
+      const client = getSupabase();
+      const responses = await Promise.all([
+        client
+          .from("propositions")
+          .select("*, proposition_tags(tag:tags(*))")
+          .eq("instance_id", instanceId)
+          .eq("status", "active"),
+        client
+          .from("votes")
+          .select("*")
+          .eq("instance_id", instanceId)
+          .is("delegated_from_user_id", null),
+        client.from("delegations").select("*").eq("instance_id", instanceId).eq("status", "active"),
+        client.from("tags").select("*").eq("instance_id", instanceId),
+      ]);
+      if (responses.some((r) => r.error || !Array.isArray(r.data)))
+        throw new Error("Données du tableau de bord non confirmées");
+      const [propositions, votes, delegations, tags] = responses.map((r) => r.data);
 
       const propositionStats = propositions
         .map((prop) => {
           const propVotes = votes.filter((v) => v.proposition_id === prop.id);
-          const approve = propVotes.filter((v) => v.vote_value === true).length;
-          const disapprove = propVotes.filter((v) => v.vote_value === false).length;
+          const counts = countVoteOrientations(propVotes);
 
           return {
             title: prop.title.substring(0, 30) + (prop.title.length > 30 ? "..." : ""),
-            approve,
-            disapprove,
-            total: approve + disapprove,
+            ...counts,
           };
         })
         .sort((a, b) => b.total - a.total)
@@ -80,30 +78,30 @@ export default function VotingDashboard() {
 
       const tagVotes = {};
       propositions.forEach((prop) => {
-        prop.proposition_tags.forEach((pt) => {
+        (prop.proposition_tags || []).forEach((pt) => {
+          if (!pt.tag) return;
           const tagName = pt.tag.name;
           const propVotes = votes.filter((v) => v.proposition_id === prop.id);
 
           if (!tagVotes[tagName]) {
-            tagVotes[tagName] = { approve: 0, disapprove: 0 };
+            tagVotes[tagName] = { total: 0 };
           }
 
-          tagVotes[tagName].approve += propVotes.filter((v) => v.vote_value === true).length;
-          tagVotes[tagName].disapprove += propVotes.filter((v) => v.vote_value === false).length;
+          tagVotes[tagName].total += countVoteOrientations(propVotes).total;
         });
       });
 
       const tagStats = Object.entries(tagVotes)
         .map(([name, data]) => ({
           name,
-          total: data.approve + data.disapprove,
+          total: data.total,
         }))
         .sort((a, b) => b.total - a.total)
         .slice(0, 8);
 
       const delegationsByTag = {};
       delegations.forEach((d) => {
-        const tag = tagsRes.data.find((t) => t.id === d.tag_id);
+        const tag = tags.find((t) => t.id === d.tag_id);
         if (tag) {
           delegationsByTag[tag.name] = (delegationsByTag[tag.name] || 0) + 1;
         }
@@ -116,26 +114,27 @@ export default function VotingDashboard() {
         }))
         .sort((a, b) => b.value - a.value);
 
-      const totalVotes = votes.length;
-      const approveVotes = votes.filter((v) => v.vote_value === true).length;
-      const disapproveVotes = votes.filter((v) => v.vote_value === false).length;
-
+      const counts = countVoteOrientations(votes);
       setStats({
         totalPropositions: propositions.length,
-        totalVotes,
+        totalVotes: counts.total,
         totalDelegations: delegations.length,
-        totalUsers: usersRes.data.length,
         propositionStats,
         tagStats,
         delegationStats,
         voteDistribution: [
-          { name: "Pour", value: approveVotes },
-          { name: "Contre", value: disapproveVotes },
+          { name: "Pour", value: counts.approve },
+          { name: "Contre", value: counts.disapprove },
+          { name: "Neutre", value: counts.blank },
+          { name: "Faux Dilemme", value: counts.falseChoice },
         ],
       });
+    } catch (error) {
+      console.error("Statistiques non confirmées:", error);
+      setStats(null);
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   };
 
   if (loading) {
@@ -150,27 +149,30 @@ export default function VotingDashboard() {
   if (!stats) {
     return (
       <div className="   shadow-md p-12 text-center">
-        <p className="text-gray-300">Aucune donnée disponible</p>
+        <p className="text-gray-300">Statistiques non disponibles.</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <StatCard
           title="Propositions actives"
           value={stats.totalPropositions}
           color="bg-blue-900"
         />
-        <StatCard title="Votes totaux" value={stats.totalVotes} color="bg-green-600" />
-        <StatCard title="Délégations" value={stats.totalDelegations} color="bg-yellow-600" />
-        <StatCard title="Utilisateurs" value={stats.totalUsers} color="bg-red-600" />
+        <StatCard title="Votes directs observés" value={stats.totalVotes} color="bg-green-600" />
+        <StatCard
+          title="Délégations actives observées"
+          value={stats.totalDelegations}
+          color="bg-yellow-600"
+        />
       </div>
 
       <div className="   shadow-md p-6">
         <h3 className="text-xl font-bold text-gray-50 mb-4">
-          Top 10 propositions par nombre de votes
+          Top 10 propositions par nombre de votes directs observés
         </h3>
         <ResponsiveContainer width="100%" height={400}>
           <BarChart data={stats.propositionStats} layout="vertical">
@@ -181,13 +183,17 @@ export default function VotingDashboard() {
             <Legend />
             <Bar dataKey="approve" name="Pour" fill="#4CAF50" />
             <Bar dataKey="disapprove" name="Contre" fill="#F44336" />
+            <Bar dataKey="blank" name="Neutre" fill="#9CA3AF" />
+            <Bar dataKey="falseChoice" name="Faux Dilemme" fill="#9333EA" />
           </BarChart>
         </ResponsiveContainer>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="   shadow-md p-6">
-          <h3 className="text-xl font-bold text-gray-50 mb-4">Distribution globale des votes</h3>
+          <h3 className="text-xl font-bold text-gray-50 mb-4">
+            Distribution des votes directs observés
+          </h3>
           <ResponsiveContainer width="100%" height={300}>
             <PieChart>
               <Pie
@@ -201,7 +207,7 @@ export default function VotingDashboard() {
                 dataKey="value"
               >
                 {stats.voteDistribution.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={index === 0 ? "#4CAF50" : "#F44336"} />
+                  <Cell key={`cell-${index}`} fill={COLORS[index]} />
                 ))}
               </Pie>
               <Tooltip />

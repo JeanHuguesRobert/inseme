@@ -108,3 +108,16 @@ test("a missing or malformed tally is distinct from an observed zero", () => {
   for (const bad of [null, {}, { ...zero, approve: -1 }, { ...zero, blank: "0" }])
     assert.throws(() => parseObservedTally(bad));
 });
+
+test("dashboard counts legacy and current orientations, never converts an unknown value to neutral", async () => {
+  const { countVoteOrientations } = await import("../src/lib/vote-observation.js");
+  assert.deepEqual(
+    countVoteOrientations(
+      [true, false, "approve", "disapprove", "neutral", "false_choice"].map((vote_value) => ({
+        vote_value,
+      }))
+    ),
+    { approve: 2, disapprove: 2, blank: 1, falseChoice: 1, total: 6 }
+  );
+  assert.throws(() => countVoteOrientations([{ vote_value: "unexpected" }]));
+});

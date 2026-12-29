@@ -1234,61 +1234,61 @@ export default function useChatLogic(initial = {}) {
     return () => getSupabase().removeChannel(channel);
   }, [user]);
 
-  const createProposition = useCallback(async ({ title, description, tags = [] }) => {
-    // Prefer using centralized proposition helper when available
-    setShowPropositionForm(false);
-    setSuggestedTags([]);
-    if (!user) {
-      openAuthModal?.();
-      return null;
-    }
-    try {
-      if (user && canWrite(user)) {
-        let created = null;
-        await createPropositionOp(async () => {
-          created = await createPropositionWithTags({
-            userId: user.id,
-            title,
-            description,
-            status: "active",
-            selectedTags: tags,
-          });
-        });
-        if (created) {
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: Date.now() + 2,
-              text: `✅ Proposition créée: ${created.title}`,
-              sender: "system",
-              isNotification: true,
-              link: `/propositions/${created.id}`,
-            },
-          ]);
-          try {
-            navigate(`/propositions/${created.id}`);
-          } catch (_) {}
-          return created;
-        }
+  const createProposition = useCallback(
+    async ({ title, description, tags = [] }) => {
+      // Prefer using centralized proposition helper when available
+      if (!user) {
+        openAuthModal?.();
+        return null;
       }
-    } catch (e) {
-      // fallback to simulated notification
-    }
+      try {
+        if (user && canWrite(user)) {
+          let created = null;
+          await createPropositionOp(async () => {
+            created = await createPropositionWithTags({
+              userId: user.id,
+              title,
+              description,
+              status: "active",
+              selectedTags: tags,
+            });
+          });
+          if (created?.id) {
+            setShowPropositionForm(false);
+            setSuggestedTags([]);
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: Date.now() + 2,
+                text: `✅ Proposition créée: ${created.title}`,
+                sender: "system",
+                isNotification: true,
+                link: `/propositions/${created.id}`,
+              },
+            ]);
+            try {
+              navigate(`/propositions/${created.id}`);
+            } catch (_) {}
+            return created;
+          }
+        }
+      } catch (error) {
+        console.error("Proposition creation not confirmed:", error);
+      }
 
-    // fallback simulated creation for anonymous users or on error
-    const fake = { id: `p-${Date.now()}`, title, description, tags };
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: Date.now() + 2,
-        text: `✅ Proposition créée: ${title}`,
-        sender: "system",
-        isNotification: true,
-        link: `/propositions/${fake.id}`,
-      },
-    ]);
-    return fake;
-  }, []);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: Date.now() + 2,
+          text: "Création de la proposition non confirmée. Vérifiez la liste des propositions avant de réessayer.",
+          sender: "system",
+          isNotification: true,
+        },
+      ]);
+      return null;
+    },
+    [user, openAuthModal, createPropositionOp, navigate]
+  );
 
   // Determine if a real conversation exists (not just notifications)
   const hasConversation = messages.some((m) => !m.isNotification);

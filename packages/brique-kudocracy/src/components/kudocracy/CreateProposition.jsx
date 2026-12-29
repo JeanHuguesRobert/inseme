@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from "react";
-import { getSupabase, getDisplayName } from "@inseme/cop-host";
+import { getSupabase, getDisplayName, getInstance } from "@inseme/cop-host";
 import { createPropositionWithTags } from "@inseme/cop-host";
 import { validatePetitionUrl } from "@inseme/kudocracy";
 import { PetitionUrlField } from "../common/PetitionLink";
 
 export default function CreateProposition({ user }) {
+  const instanceId = getInstance()?.instanceId;
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [tags, setTags] = useState([]);
@@ -20,10 +21,16 @@ export default function CreateProposition({ user }) {
 
   useEffect(() => {
     loadTags();
-  }, []);
+  }, [instanceId]);
 
   const loadTags = async () => {
-    const { data, error } = await getSupabase().from("tags").select("*").order("name");
+    setTags([]);
+    if (!instanceId) return;
+    const { data, error } = await getSupabase()
+      .from("tags")
+      .select("*")
+      .eq("instance_id", instanceId)
+      .order("name");
 
     if (!error && data) {
       setTags(data);
@@ -31,18 +38,20 @@ export default function CreateProposition({ user }) {
   };
 
   const handleCreateTag = async () => {
-    if (!newTagName.trim()) return;
+    if (!instanceId || !newTagName.trim()) return;
 
     const { data, error } = await getSupabase()
       .from("tags")
-      .insert({ name: newTagName.toLowerCase().trim() })
+      .insert({ instance_id: instanceId, name: newTagName.toLowerCase().trim() })
       .select()
       .single();
 
-    if (!error && data) {
+    if (!error && data?.id && data.instance_id === instanceId) {
       setTags([...tags, data]);
       setSelectedTags([...selectedTags, data.id]);
       setNewTagName("");
+    } else {
+      alert("Création du sujet non confirmée");
     }
   };
 
@@ -74,21 +83,7 @@ export default function CreateProposition({ user }) {
     setLoading(true);
 
     try {
-      // DEBUG: Vérifions le user
-      console.log("User object:", user);
-      console.log("User ID:", user?.id);
-
-      // Vérifions si le user existe dans la table users
-      const { data: userExists, error: userCheckError } = await getSupabase()
-        .from("users")
-        .select("id")
-        .eq("id", user.id)
-        .single();
-
-      console.log("User exists in DB?", userExists);
-      console.log("User check error?", userCheckError);
-
-      const proposition = await createPropositionWithTags({
+      await createPropositionWithTags({
         userId: user.id,
         userDisplayName: getDisplayName(user),
         title: title.trim(),
@@ -109,7 +104,7 @@ export default function CreateProposition({ user }) {
       setTimeout(() => setSuccess(false), 3000);
     } catch (error) {
       console.error("Erreur lors de la création:", error);
-      alert("Erreur lors de la création de la proposition");
+      alert(error.propositionId ? error.message : "Création de la proposition non confirmée");
     } finally {
       setLoading(false);
     }
