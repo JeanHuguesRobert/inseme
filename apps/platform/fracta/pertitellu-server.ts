@@ -1,5 +1,11 @@
-/** Shared civic preview HTTP adapter. Identity and public Wiki reads; no civic data writes. */
+/** Shared civic HTTP adapter: verified identity, Wiki and scoped consultations. */
 import { createServer } from "node:http";
+import { Readable } from "node:stream";
+import {
+  createConsultationStore,
+  handleCivicConsultations,
+  isConsultationPath,
+} from "./pertitellu-consultations.mjs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { handlePublicCorteWiki } from "./pertitellu-wiki.mjs";
@@ -7,6 +13,9 @@ import { readFile } from "node:fs/promises";
 import { CIVIC_ORIGINS } from "../../../packages/cop-host/src/lib/instanceResolver.js";
 
 type PublicDatabase = { supabaseUrl: string; supabaseAnonKey: string };
+type CivicDatabase = PublicDatabase & {
+  consultations?: ReturnType<typeof createConsultationStore>;
+};
 
 export function validatePublicDatabase(database: PublicDatabase) {
   const url = new URL(database.supabaseUrl);
@@ -127,7 +136,7 @@ type CivicStartup = ReturnType<typeof observeCivicStartup>;
 
 export async function handlePertitelluRequest(
   request: Request,
-  database: PublicDatabase,
+  database: CivicDatabase,
   fetcher = fetch,
   startup?: CivicStartup,
   portfolio?: (request: Request) => Promise<Response>
@@ -147,6 +156,18 @@ export async function handlePertitelluRequest(
           { error: "portfolio_source_unavailable" },
           { status: 503, headers: { "Cache-Control": "private, no-store" } }
         );
+  }
+  if (isConsultationPath(url.pathname)) {
+    try {
+      const binding = await readCivicBinding(host, database, fetcher);
+      if (!binding) throw new Error("unknown_civic_host");
+      return handleCivicConsultations(request, binding, database.consultations);
+    } catch {
+      return Response.json(
+        { error: "civic_binding_unavailable" },
+        { status: 503, headers: { "Cache-Control": "no-store" } }
+      );
+    }
   }
   if (request.method !== "GET")
     return Response.json({ error: "method_not_allowed" }, { status: 405 });
@@ -186,7 +207,7 @@ export async function handlePertitelluRequest(
 
 export const pertitelluHttpService = {
   id: "pertitellu-corte",
-  mounts: ["/api/pertitellu", "/api/health", "/api/instance", "/api/civic/portfolio", "/wiki"],
+  mounts: ["/api/pertitellu", "/api/health", "/api/instance", "/api/civic/portfolio", "/wiki", "/api/consultations"],
   handle: handlePertitelluRequest,
 };
 
@@ -206,18 +227,28 @@ export async function publicCivicDatabase() {
 
 if (import.meta.main) {
   const startup = observeCivicStartup();
-  const database = await publicCivicDatabase();
+  const database: CivicDatabase = await publicCivicDatabase();
+  try {
+    database.consultations = createConsultationStore(
+      database,
+      process.env.SUPABASE_SERVICE_ROLE_KEY
+    );
+  } catch {
+    console.error("Consultation store configuration unavailable");
+  }
   const port = Number(process.env.PERTITELLU_PORT || "8893");
   createServer(async (req, res) => {
     try {
       // The loopback server accepts the exact Host preserved by Caddy only.
+      const method = req.method || "GET";
+      const headers = new Headers();
+      if (req.headers["content-type"]) headers.set("Content-Type", req.headers["content-type"]);
+      if (req.url?.split("?")[0] === "/api/civic/portfolio" && req.headers.authorization) headers.set("Authorization", req.headers.authorization);
       const request = new Request("http://" + req.headers.host + req.url, {
-        method: req.method,
-        headers:
-          req.url?.split("?")[0] === "/api/civic/portfolio" && req.headers.authorization
-            ? { Authorization: req.headers.authorization }
-            : {},
-      });
+        method,
+        headers,
+        ...(["GET", "HEAD"].includes(method) ? {} : { body: Readable.toWeb(req), duplex: "half" }),
+      } as RequestInit);
       const response = await handlePertitelluRequest(request, database, fetch, startup);
       res.writeHead(response.status, Object.fromEntries(response.headers.entries()));
       res.end(Buffer.from(await response.arrayBuffer()));

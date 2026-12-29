@@ -69,7 +69,12 @@ export default function ConsultationLayout({
   const FacebookPluginComponent = FacebookPlugin || (() => null);
 
   const USE_GESTURE_HEADER_MENU = !!Header;
-  const [page, setPage] = useState("form");
+  const [page, setPage] = useState(() =>
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("view") === "results"
+      ? "results"
+      : "form"
+  );
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isFormOpen, setIsFormOpen] = useState(() => {
     const saved = localStorage.getItem("consultationFormOpen");
@@ -134,9 +139,7 @@ export default function ConsultationLayout({
                 <button
                   type="button"
                   className="nav-toggle"
-                  aria-label={
-                    isMenuOpen ? "Fermer la navigation" : "Ouvrir la navigation"
-                  }
+                  aria-label={isMenuOpen ? "Fermer la navigation" : "Ouvrir la navigation"}
                   aria-expanded={isMenuOpen}
                   aria-controls="mainNav"
                   onClick={() => setIsMenuOpen((prev) => !prev)}
@@ -200,11 +203,7 @@ export default function ConsultationLayout({
                       </Link>
                     </li>
                     <li className="nav-item">
-                      <Link
-                        to="/kudocracy"
-                        onClick={closeMenu}
-                        className="nav-link"
-                      >
+                      <Link to="/kudocracy" onClick={closeMenu} className="nav-link">
                         Propositions
                       </Link>
                     </li>
@@ -219,57 +218,33 @@ export default function ConsultationLayout({
                       </Link>
                     </li>
                     <li className="nav-item">
-                      <Link
-                        to="/social"
-                        onClick={closeMenu}
-                        className="nav-link"
-                      >
+                      <Link to="/social" onClick={closeMenu} className="nav-link">
                         Café
                       </Link>
                     </li>
                     <li className="nav-item">
-                      <Link
-                        to="/transparence"
-                        onClick={closeMenu}
-                        className="nav-link"
-                      >
+                      <Link to="/transparence" onClick={closeMenu} className="nav-link">
                         Transparence
                       </Link>
                     </li>
                     <li className="nav-item">
-                      <Link
-                        to="/methodologie"
-                        onClick={closeMenu}
-                        className="nav-link"
-                      >
+                      <Link to="/methodologie" onClick={closeMenu} className="nav-link">
                         Méthodologie
                       </Link>
                     </li>
                     <li className="nav-item">
-                      <Link
-                        to="/audit"
-                        onClick={closeMenu}
-                        className="nav-link"
-                      >
+                      <Link to="/audit" onClick={closeMenu} className="nav-link">
                         Audit
                       </Link>
                     </li>
                     <li className="nav-item">
-                      <Link
-                        to="/global-dashboard"
-                        onClick={closeMenu}
-                        className="nav-link"
-                      >
+                      <Link to="/global-dashboard" onClick={closeMenu} className="nav-link">
                         📊 Tableau de bord
                       </Link>
                     </li>
                     {currentUser && (
                       <li className="nav-item">
-                        <Link
-                          to="/subscriptions"
-                          onClick={closeMenu}
-                          className="nav-link"
-                        >
+                        <Link to="/subscriptions" onClick={closeMenu} className="nav-link">
                           🔔 Vos abonnements
                         </Link>
                       </li>
@@ -278,14 +253,9 @@ export default function ConsultationLayout({
                   <div className="mt-4 pt-4 border-t border-gray-700">
                     {currentUser ? (
                       <div className="px-3 py-2">
-                        <div className="text-xs text-gray-400 mb-2">
-                          👤 Connecté en tant que:
-                        </div>
+                        <div className="text-xs text-gray-400 mb-2">👤 Connecté en tant que:</div>
                         <div className="text-sm font-medium text-light mb-3">
-                          <Link
-                            to={`/users/${currentUser.id}`}
-                            className="hover:underline"
-                          >
+                          <Link to={`/users/${currentUser.id}`} className="hover:underline">
                             {getDisplayName(currentUser)}
                           </Link>
                         </div>
@@ -319,8 +289,7 @@ export default function ConsultationLayout({
                     )}
                   </div>
                   <div className="mt-6 text-xs text-gray-400">
-                    {PARTY_NAME} — {MOVEMENT_NAME} {CITY_NAME} ©{" "}
-                    {new Date().getFullYear()}
+                    {PARTY_NAME} — {MOVEMENT_NAME} {CITY_NAME} © {new Date().getFullYear()}
                   </div>
                   <div className="mt-4">
                     <FacebookPluginComponent />
@@ -345,10 +314,7 @@ export default function ConsultationLayout({
           {submitted ? (
             <div className="theme-card success-message">
               <h2>Merci pour votre participation !</h2>
-              <p>
-                Votre réponse a été enregistrée. Redirection vers les
-                résultats...
-              </p>
+              <p>Votre réponse a été enregistrée. Redirection vers les résultats...</p>
             </div>
           ) : (
             <div className="landing-card">
@@ -380,10 +346,7 @@ export default function ConsultationLayout({
 
                   <div className="mt-8 text-center">
                     <div className="flex justify-center gap-4">
-                      <button
-                        onClick={handleShare}
-                        className="btn-secondary-action"
-                      >
+                      <button onClick={handleShare} className="btn-secondary-action">
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
                           className="h-5 w-5"
@@ -394,10 +357,7 @@ export default function ConsultationLayout({
                         </svg>
                         Partager
                       </button>
-                      <button
-                        onClick={() => setPage("results")}
-                        className="btn-tertiary-action"
-                      >
+                      <button onClick={() => setPage("results")} className="btn-tertiary-action">
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
                           className="h-5 w-5"
@@ -456,9 +416,7 @@ export default function ConsultationLayout({
             }}
           >
             {!stats ? (
-              <div className="text-center hint-text">
-                Chargement des résultats...
-              </div>
+              <div className="text-center hint-text">Chargement des résultats...</div>
             ) : (
               <>
                 <div className="flex justify-between items-center mb-6">
@@ -483,10 +441,7 @@ export default function ConsultationLayout({
 
             <div className="mt-8 text-center">
               <div className="flex justify-center gap-4">
-                <button
-                  onClick={() => setPage("form")}
-                  className="btn btn-secondary py-3 px-6"
-                >
+                <button onClick={() => setPage("form")} className="btn btn-secondary py-3 px-6">
                   Participer à la consultation
                 </button>
                 <button
@@ -537,10 +492,7 @@ export function PieChartSection({ title, data, colors = COLORS }) {
             dataKey="value"
           >
             {data.map((entry, index) => (
-              <Cell
-                key={`cell-${index}`}
-                fill={colors[index % colors.length]}
-              />
+              <Cell key={`cell-${index}`} fill={colors[index % colors.length]} />
             ))}
           </Pie>
           <Tooltip />
@@ -554,10 +506,7 @@ export function BarChartSection({ title, data, color = "#B35A4A" }) {
   return (
     <section className="px-2 md:px-4">
       {title && <h2 className="section-title">{title}</h2>}
-      <ResponsiveContainer
-        width="100%"
-        height={window.innerWidth < 768 ? 200 : 300}
-      >
+      <ResponsiveContainer width="100%" height={window.innerWidth < 768 ? 200 : 300}>
         <BarChart
           data={data}
           margin={

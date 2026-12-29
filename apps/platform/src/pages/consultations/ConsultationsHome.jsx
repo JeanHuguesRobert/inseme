@@ -11,10 +11,9 @@ import { PetitionLinks } from "../../components/common/PetitionLink";
 import {
   getActiveConsultations,
   hasAlreadyResponded,
-  generateSessionId,
+  isConsultationOpen,
   getConsultationStats,
 } from "../../lib/consultations.js";
-import { useCurrentUser } from "@inseme/cop-host";
 import FilNewsFeed from "../../components/fil/FilNewsFeed";
 import GestureHeaderMenu from "../../components/layout/GestureHeaderMenu";
 import SiteFooter from "../../components/layout/SiteFooter";
@@ -41,10 +40,8 @@ function QuickAccessCard({ to, icon, title, description }) {
  * - Accès rapides aux autres fonctionnalités
  */
 export default function ConsultationsHome() {
-  const { currentUser } = useCurrentUser();
   const config = getDynamicConfig();
   const { cityName, movementName, communityName, cityTagline, hashtag } = config;
-  const [sessionId] = useState(() => generateSessionId());
 
   // État replié/déplié de la section consultation (persisté)
   const [isConsultationOpen, setIsConsultationOpen] = useState(() => {
@@ -62,6 +59,7 @@ export default function ConsultationsHome() {
   const [participationStatus, setParticipationStatus] = useState({});
   const [consultationStats, setConsultationStats] = useState({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   // Consultation "à la une" (aléatoire mais stable pendant la session)
   const featuredConsultation = useMemo(() => {
@@ -77,6 +75,7 @@ export default function ConsultationsHome() {
   useEffect(() => {
     async function loadData() {
       setLoading(true);
+      setLoadError(false);
 
       try {
         // Récupérer les consultations actives depuis la DB
@@ -85,10 +84,7 @@ export default function ConsultationsHome() {
 
         // Vérifier le statut de participation pour chaque consultation
         const statusPromises = active.map(async (consultation) => {
-          const hasResponded = await hasAlreadyResponded(consultation.id, {
-            userId: currentUser?.id,
-            sessionId,
-          });
+          const hasResponded = await hasAlreadyResponded(consultation.id).catch(() => false);
           return { id: consultation.id, slug: consultation.slug, hasResponded };
         });
 
@@ -101,7 +97,7 @@ export default function ConsultationsHome() {
 
         // Récupérer les stats pour chaque consultation
         const statsPromises = active.map(async (consultation) => {
-          const stats = await getConsultationStats(consultation.id);
+          const stats = await getConsultationStats(consultation.id).catch(() => null);
           return { slug: consultation.slug, stats };
         });
 
@@ -113,34 +109,37 @@ export default function ConsultationsHome() {
         setConsultationStats(statsMap);
       } catch (err) {
         console.error("Erreur chargement consultations:", err);
+        setLoadError(true);
       }
 
       setLoading(false);
     }
 
     loadData();
-  }, [currentUser?.id, sessionId]);
+  }, []);
 
   // Fusionner les données du catalogue avec celles de la DB
   const enrichedConsultations = useMemo(() => {
-    return CONSULTATIONS.map((catalogItem) => {
-      const dbItem = dbConsultations.find((db) => db.slug === catalogItem.slug);
-      return {
-        ...catalogItem,
-        ...dbItem,
-        hasResponded: participationStatus[catalogItem.slug] || false,
-        stats: consultationStats[catalogItem.slug] || null,
-      };
-    });
+    return dbConsultations
+      .filter((dbItem) => CONSULTATIONS.some((c) => c.slug === dbItem.slug))
+      .map((dbItem) => {
+        const catalogItem = CONSULTATIONS.find((c) => c.slug === dbItem.slug) || {};
+        return {
+          ...catalogItem,
+          ...dbItem,
+          hasResponded: participationStatus[dbItem.slug] || false,
+          stats: consultationStats[dbItem.slug] || null,
+        };
+      });
   }, [dbConsultations, participationStatus, consultationStats]);
 
   // Consultation à la une enrichie
-  const enrichedFeatured = enrichedConsultations.find((c) => c.slug === featuredConsultation?.slug);
+  const enrichedFeatured =
+    enrichedConsultations.find((c) => c.slug === featuredConsultation?.slug) ||
+    enrichedConsultations[0];
 
   // Autres consultations (sans la featured)
-  const otherConsultations = enrichedConsultations.filter(
-    (c) => c.slug !== featuredConsultation?.slug
-  );
+  const otherConsultations = enrichedConsultations.filter((c) => c.slug !== enrichedFeatured?.slug);
 
   // Fonction pour obtenir l'URL d'une consultation
   const getConsultationUrl = (slug) => {
@@ -253,8 +252,18 @@ export default function ConsultationsHome() {
                         </p>
                       )}
 
-                      <Link to={getConsultationUrl(enrichedFeatured.slug)} className="featured-cta">
-                        {enrichedFeatured.hasResponded ? "Voir les résultats" : "Participer"}
+                      <Link
+                        to={
+                          getConsultationUrl(enrichedFeatured.slug) +
+                          (enrichedFeatured.hasResponded || !isConsultationOpen(enrichedFeatured)
+                            ? "?view=results"
+                            : "")
+                        }
+                        className="featured-cta"
+                      >
+                        {enrichedFeatured.hasResponded || !isConsultationOpen(enrichedFeatured)
+                          ? "Voir les résultats"
+                          : "Participer"}
                       </Link>
 
                       <PetitionLinks
@@ -274,7 +283,7 @@ export default function ConsultationsHome() {
               {/* Autres consultations */}
               {otherConsultations.length > 0 && (
                 <div className="other-section">
-                  <h3 className="subsection-label">📋 Autres consultations en cours</h3>
+                  <h3 className="subsection-label">📋 Autres consultations publiées</h3>
                   <div className="consultations-grid">
                     {otherConsultations.map((consultation) => (
                       <ConsultationCard
@@ -290,7 +299,11 @@ export default function ConsultationsHome() {
 
               {enrichedConsultations.length === 0 && (
                 <div className="no-consultations">
-                  <p>Aucune consultation en cours pour le moment.</p>
+                  <p>
+                    {loadError
+                      ? "Catalogue des consultations indisponible."
+                      : "Aucune consultation publiée pour le moment."}
+                  </p>
                 </div>
               )}
             </div>
@@ -353,8 +366,8 @@ export default function ConsultationsHome() {
           <div className="info-content">
             <p>
               Les consultations citoyennes permettent de recueillir l'avis des habitants sur des
-              sujets importants. Vos réponses sont confidentielles et contribuent à une meilleure
-              prise de décision démocratique.
+              sujets importants. Vos réponses individuelles ne sont pas publiées ; les statistiques
+              agrégées éclairent la prise de décision démocratique.
             </p>
             <div className="scope-legend">
               <h3>Types de consultations :</h3>
@@ -425,8 +438,16 @@ function ConsultationCard({ consultation, url, scopeInfo }) {
         </p>
       )}
 
-      <Link to={url} className="card-link">
-        {consultation.hasResponded ? "Voir les résultats →" : "Participer →"}
+      <Link
+        to={
+          url +
+          (consultation.hasResponded || !isConsultationOpen(consultation) ? "?view=results" : "")
+        }
+        className="card-link"
+      >
+        {consultation.hasResponded || !isConsultationOpen(consultation)
+          ? "Voir les résultats →"
+          : "Participer →"}
       </Link>
 
       {/* Pétitions en version compacte */}

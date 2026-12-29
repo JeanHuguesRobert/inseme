@@ -15,7 +15,11 @@ export function getShareUrl(consultation, options = {}) {
   const { includeResults = false, utmSource = null, utmMedium = null } = options;
 
   const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
-  let url = `${baseUrl}/consultation/${consultation.slug}`;
+  const routeSlug =
+    { "quasquara-2024": "quasquara", "democratie-locale-2024": "democratie-locale" }[
+      consultation.slug
+    ] || consultation.slug;
+  let url = `${baseUrl}/consultation/${routeSlug}`;
 
   const params = new URLSearchParams();
   if (includeResults) {

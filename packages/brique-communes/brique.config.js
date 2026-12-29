@@ -16,6 +16,6 @@ export default {
 
   // Librairies internes (exposées via workspace context si besoin)
   libs: {
-    consultations: "./src/lib/consultations.js",
+    consultations: "./src/lib/Communesconsultations.js",
   },
 };

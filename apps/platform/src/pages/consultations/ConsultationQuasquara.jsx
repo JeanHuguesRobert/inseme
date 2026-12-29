@@ -20,22 +20,20 @@ import {
   getConsultationBySlug,
   submitConsultationResponse,
   calculateResponseStats,
-  hasAlreadyResponded,
-  generateSessionId,
+  getOwnConsultationResponse,
+  isConsultationOpen,
   validateResponses,
   saveDraft,
   loadDraft,
   clearDraft,
   formatDraftDate,
 } from "../../lib/consultations.js";
-import { useCurrentUser } from "@inseme/cop-host";
 import { projectQuasquaraResults } from "../../lib/quasquaraResults.js";
 
 // Slug de cette consultation
 const CONSULTATION_SLUG = "quasquara-2024";
 
 export default function ConsultationQuasquara() {
-  const { currentUser } = useCurrentUser();
   const config = getDynamicConfig();
   const { cityName, movementName, communityName, communityType } = config;
   const baseInitialState = generateInitialFormState(communityType);
@@ -61,7 +59,6 @@ export default function ConsultationQuasquara() {
   const [validationErrors, setValidationErrors] = useState([]);
   const [consultation, setConsultation] = useState(null);
   const [alreadyResponded, setAlreadyResponded] = useState(false);
-  const [sessionId] = useState(() => generateSessionId());
   const [draftInfo, setDraftInfo] = useState(null);
   const [draftRestored, setDraftRestored] = useState(false);
 
@@ -75,9 +72,14 @@ export default function ConsultationQuasquara() {
         setConsultation(null);
         return;
       }
-      const data = await getConsultationBySlug(CONSULTATION_SLUG);
-      setConsultation(data);
-      if (!data) setError("Cette consultation n'est pas disponible actuellement.");
+      try {
+        const data = await getConsultationBySlug(CONSULTATION_SLUG);
+        setConsultation(data);
+        if (!data) setError("Cette consultation n'est pas disponible actuellement.");
+      } catch {
+        setConsultation(null);
+        setError("Cette consultation est temporairement indisponible.");
+      }
     }
     loadConsultation();
   }, [isCorte]);
@@ -96,13 +98,13 @@ export default function ConsultationQuasquara() {
 
   // Sauvegarder le brouillon automatiquement (debounced)
   const saveDraftDebounced = useCallback(() => {
-    if (!alreadyResponded && !submitted) {
+    if (consultation?.id && !alreadyResponded && !submitted) {
       const saved = saveDraft(CONSULTATION_SLUG, formData);
       if (saved) {
         setDraftInfo({ savedAt: new Date().toISOString() });
       }
     }
-  }, [formData, alreadyResponded, submitted]);
+  }, [formData, alreadyResponded, submitted, consultation?.id]);
 
   useEffect(() => {
     const timer = setTimeout(saveDraftDebounced, 2000);
@@ -114,14 +116,16 @@ export default function ConsultationQuasquara() {
     async function checkExistingResponse() {
       if (!consultation?.id) return;
 
-      const hasResponded = await hasAlreadyResponded(consultation.id, {
-        userId: currentUser?.id,
-        sessionId,
-      });
-      setAlreadyResponded(hasResponded);
+      try {
+        const own = await getOwnConsultationResponse(consultation.id);
+        setAlreadyResponded(!!own);
+        if (own) setFormData((prev) => ({ ...prev, ...own.responses }));
+      } catch {
+        setError("Impossible de vérifier votre réponse précédente.");
+      }
     }
     checkExistingResponse();
-  }, [consultation?.id, currentUser?.id, sessionId]);
+  }, [consultation?.id]);
 
   // Charger uniquement les résultats agrégés réellement disponibles.
   useEffect(() => {
@@ -133,8 +137,11 @@ export default function ConsultationQuasquara() {
       setAggregateStats(null);
       return;
     }
-    const stats = await calculateResponseStats(consultation.id);
-    setAggregateStats(stats);
+    try {
+      setAggregateStats(await calculateResponseStats(consultation.id));
+    } catch {
+      setAggregateStats(null);
+    }
   };
 
   const handleInputChange = (e) => {
@@ -147,14 +154,18 @@ export default function ConsultationQuasquara() {
           : prev.sujetsReferendum.filter((s) => s !== value),
       }));
     } else if (type === "checkbox") {
-      setFormData((prev) => ({ ...prev, [name]: checked }));
+      setFormData((prev) => ({
+        ...prev,
+        [name]: checked,
+        ...(name === "accepteContact" && !checked ? { email: "" } : {}),
+      }));
     } else {
       setFormData((prev) => ({ ...prev, [name]: value }));
     }
   };
 
   const handleSubmit = async () => {
-    if (!isCorte || !consultation?.id) {
+    if (!isCorte || !isConsultationOpen(consultation) || consultation.participation !== "open") {
       setError("Cette consultation n'est pas disponible actuellement.");
       return;
     }
@@ -184,11 +195,7 @@ export default function ConsultationQuasquara() {
     setValidationErrors([]);
 
     try {
-      const result = await submitConsultationResponse(consultation.id, formData, {
-        userId: currentUser?.id,
-        sessionId,
-        syncToNational: false,
-      });
+      const result = await submitConsultationResponse(consultation.id, formData);
 
       if (!result.success) {
         if (result.error === "duplicate") {
@@ -285,6 +292,12 @@ export default function ConsultationQuasquara() {
       )}
 
       {error && <div className="consultation-error-banner">{error}</div>}
+      {consultation && !isConsultationOpen(consultation) && (
+        <p>Cette consultation ne reçoit pas de réponses actuellement.</p>
+      )}
+      {consultation?.participation === "qualified" && (
+        <p>La participation qualifiée n’est pas encore disponible.</p>
+      )}
 
       {alreadyResponded && !submitted && (
         <>
@@ -446,7 +459,7 @@ export default function ConsultationQuasquara() {
                 onChange={handleInputChange}
                 className="w-full"
               >
-                <option value="">Je préfère ne pas répondre</option>
+                <option value="">Sélectionnez une note</option>
                 <option value="1">1 - Pas du tout satisfait</option>
                 <option value="2">2 - Peu satisfait</option>
                 <option value="3">3 - Moyennement satisfait</option>
@@ -481,7 +494,7 @@ export default function ConsultationQuasquara() {
                 onChange={handleInputChange}
                 className="w-full"
               >
-                <option value="">Je préfère ne pas répondre</option>
+                <option value="">Sélectionnez une note</option>
                 <option value="1">1 - En développement</option>
                 <option value="2">2 - Plutôt en développement</option>
                 <option value="3">3 - Stable</option>
@@ -584,7 +597,12 @@ export default function ConsultationQuasquara() {
               Êtes-vous inscrit(e) sur les listes électorales à {cityName} ?
             </label>
             <div className="choice-group">
-              {["Oui", "Non", "Pas encore (prochainement)"].map((opt) => (
+              {[
+                "Oui",
+                "Non",
+                "Pas encore mais je compte le faire",
+                "Je ne souhaite pas répondre",
+              ].map((opt) => (
                 <label key={opt} className="choice-label">
                   <input
                     type="radio"
@@ -729,7 +747,12 @@ export default function ConsultationQuasquara() {
 
         <button
           onClick={handleSubmit}
-          disabled={formLoading || alreadyResponded || !consultation?.id}
+          disabled={
+            formLoading ||
+            alreadyResponded ||
+            !isConsultationOpen(consultation) ||
+            consultation?.participation !== "open"
+          }
           className="btn btn-primary w-full py-3 px-6 text-lg"
         >
           {formLoading

@@ -1,6 +1,6 @@
 // src/pages/consultations/ConsultationDemocratieLocale.jsx
 // Consultation nationale fédérée : Baromètre de la démocratie locale
-// Les réponses sont stockées localement ET synchronisées vers la base nationale
+// Les réponses restent dans l’instance qui héberge le questionnaire.
 
 import { useState, useEffect, useCallback } from "react";
 import {
@@ -11,16 +11,14 @@ import {
   ShareCallToAction,
   ShareButton,
 } from "@inseme/brique-kudocracy";
-import { getDynamicConfig, useCurrentUser } from "@inseme/cop-host";
+import { getDynamicConfig } from "@inseme/cop-host";
 import {
   getConsultationBySlug,
   submitConsultationResponse,
   getConsultationStats,
-  getNationalStats,
-  compareWithNational,
-  hasAlreadyResponded,
-  generateSessionId,
   validateResponses,
+  getOwnConsultationResponse,
+  isConsultationOpen,
   saveDraft,
   loadDraft,
   clearDraft,
@@ -30,9 +28,8 @@ import {
 const CONSULTATION_SLUG = "democratie-locale-2024";
 
 export default function ConsultationDemocratieLocale() {
-  const { currentUser } = useCurrentUser();
   const config = getDynamicConfig();
-  const { cityName, movementName, communityName, isNationalHub } = config;
+  const { communityName } = config;
 
   // État du formulaire
   const [formData, setFormData] = useState({
@@ -61,23 +58,23 @@ export default function ConsultationDemocratieLocale() {
 
   const [consultation, setConsultation] = useState(null);
   const [localStats, setLocalStats] = useState(null);
-  const [nationalStats, setNationalStats] = useState(null);
   const [submitted, setSubmitted] = useState(false);
   const [formLoading, setFormLoading] = useState(false);
   const [error, setError] = useState("");
   const [validationErrors, setValidationErrors] = useState([]);
   const [alreadyResponded, setAlreadyResponded] = useState(false);
-  const [sessionId] = useState(() => generateSessionId());
   const [draftInfo, setDraftInfo] = useState(null);
   const [draftRestored, setDraftRestored] = useState(false);
-  const [showComparison, setShowComparison] = useState(false);
 
   // Charger la consultation
   useEffect(() => {
     async function load() {
-      const data = await getConsultationBySlug(CONSULTATION_SLUG);
-      if (data) {
+      try {
+        const data = await getConsultationBySlug(CONSULTATION_SLUG);
         setConsultation(data);
+        if (!data) setError("Cette consultation n’est pas publiée dans cette instance.");
+      } catch {
+        setError("Cette consultation est temporairement indisponible.");
       }
     }
     load();
@@ -96,13 +93,13 @@ export default function ConsultationDemocratieLocale() {
 
   // Sauvegarde auto du brouillon
   const saveDraftDebounced = useCallback(() => {
-    if (!alreadyResponded && !submitted) {
+    if (consultation?.id && !alreadyResponded && !submitted) {
       const saved = saveDraft(CONSULTATION_SLUG, formData);
       if (saved) {
         setDraftInfo({ savedAt: new Date().toISOString() });
       }
     }
-  }, [formData, alreadyResponded, submitted]);
+  }, [formData, alreadyResponded, submitted, consultation?.id]);
 
   useEffect(() => {
     const timer = setTimeout(saveDraftDebounced, 2000);
@@ -113,27 +110,27 @@ export default function ConsultationDemocratieLocale() {
   useEffect(() => {
     async function check() {
       if (!consultation?.id) return;
-      const hasResponded = await hasAlreadyResponded(consultation.id, {
-        userId: currentUser?.id,
-        sessionId,
-      });
-      setAlreadyResponded(hasResponded);
+      try {
+        const own = await getOwnConsultationResponse(consultation.id);
+        setAlreadyResponded(!!own);
+        if (own) setFormData((prev) => ({ ...prev, ...own.responses }));
+      } catch {
+        setError("Impossible de vérifier votre réponse précédente.");
+      }
     }
     check();
-  }, [consultation?.id, currentUser?.id, sessionId]);
+  }, [consultation?.id]);
 
   // Charger les statistiques
   useEffect(() => {
     async function loadStats() {
       if (!consultation?.id) return;
 
-      // Stats locales
-      const local = await getConsultationStats(consultation.id);
-      setLocalStats(local);
-
-      // Stats nationales
-      const national = await getNationalStats(CONSULTATION_SLUG);
-      setNationalStats(national);
+      try {
+        setLocalStats(await getConsultationStats(consultation.id));
+      } catch {
+        setLocalStats(null);
+      }
     }
     loadStats();
   }, [consultation?.id, submitted]);
@@ -147,6 +144,10 @@ export default function ConsultationDemocratieLocale() {
   };
 
   const handleSubmit = async () => {
+    if (!isConsultationOpen(consultation) || consultation.participation !== "open") {
+      setError("Cette consultation ne reçoit pas de réponses actuellement.");
+      return;
+    }
     if (alreadyResponded) {
       setError("Vous avez déjà participé à cette consultation.");
       return;
@@ -167,11 +168,7 @@ export default function ConsultationDemocratieLocale() {
     setValidationErrors([]);
 
     try {
-      const result = await submitConsultationResponse(consultation.id, formData, {
-        userId: currentUser?.id,
-        sessionId,
-        syncToNational: true, // Toujours synchroniser vers la base nationale
-      });
+      const result = await submitConsultationResponse(consultation.id, formData);
 
       if (!result.success) {
         if (result.error === "duplicate") {
@@ -192,10 +189,11 @@ export default function ConsultationDemocratieLocale() {
 
       setTimeout(async () => {
         // Recharger les stats
-        const local = await getConsultationStats(consultation.id);
-        setLocalStats(local);
-        const national = await getNationalStats(CONSULTATION_SLUG);
-        setNationalStats(national);
+        try {
+          setLocalStats(await getConsultationStats(consultation.id));
+        } catch {
+          setLocalStats(null);
+        }
 
         setSubmitted(false);
         setFormLoading(false);
@@ -296,20 +294,18 @@ export default function ConsultationDemocratieLocale() {
         <h1 className="page-title">Baromètre de la démocratie locale</h1>
         <ShareButton
           consultation={{ slug: CONSULTATION_SLUG, title: "Baromètre de la démocratie locale" }}
-          scope="national"
-          stats={nationalStats?.global}
+          scope={consultation?.scope || "local"}
+          stats={localStats}
         />
       </div>
       <p className="section-description">
-        Consultation nationale fédérée — Vos réponses contribuent à {communityName} et à la base
-        nationale.
+        Consultation sur la démocratie locale. Les résultats présentés concernent {communityName}.
       </p>
-
-      {isNationalHub && (
-        <div className="hub-notice">
-          🏛️ Cette instance ({communityName}) est le hub national qui agrège les réponses de toutes
-          les communes.
-        </div>
+      {!isConsultationOpen(consultation) && (
+        <p>Cette consultation ne reçoit pas de réponses actuellement.</p>
+      )}
+      {consultation.participation === "qualified" && (
+        <p>La participation qualifiée n’est pas encore disponible.</p>
       )}
 
       {draftRestored && draftInfo && (
@@ -340,12 +336,12 @@ export default function ConsultationDemocratieLocale() {
         <>
           <div className="consultation-info-banner">
             <p>✅ Vous avez déjà participé à cette consultation. Merci !</p>
-            <p>Consultez les résultats locaux et la comparaison nationale ci-dessous.</p>
+            <p>Consultez les résultats de cette instance ci-dessous.</p>
           </div>
           <ShareCallToAction
             consultation={{ slug: CONSULTATION_SLUG, title: "Baromètre de la démocratie locale" }}
-            scope="national"
-            stats={nationalStats?.global}
+            scope={consultation?.scope || "local"}
+            stats={localStats}
             message="Merci pour votre participation ! Partagez cette consultation pour amplifier la voix des citoyens."
           />
         </>
@@ -362,7 +358,12 @@ export default function ConsultationDemocratieLocale() {
 
         <button
           onClick={handleSubmit}
-          disabled={formLoading || alreadyResponded}
+          disabled={
+            formLoading ||
+            alreadyResponded ||
+            !isConsultationOpen(consultation) ||
+            consultation.participation !== "open"
+          }
           className="btn btn-primary submit-btn"
         >
           {formLoading
@@ -374,7 +375,7 @@ export default function ConsultationDemocratieLocale() {
       </div>
     </>
   ) : (
-    <div className="loading">Chargement de la consultation...</div>
+    <div className="loading">{error || "Chargement de la consultation..."}</div>
   );
 
   // Contenu des résultats
@@ -389,21 +390,20 @@ export default function ConsultationDemocratieLocale() {
             {localStats.totalResponses > 1 ? "s" : ""}
           </p>
 
-          {/* Satisfaction démocratie locale */}
-          <ScoreSection
-            title="Satisfaction démocratie locale"
-            score={localStats.byField?.satisfactionDemocratie?._average || 0}
-            maxScore={5}
-            description="Note moyenne sur 5"
-          />
-
-          {/* Satisfaction transparence */}
-          <ScoreSection
-            title="Satisfaction transparence"
-            score={localStats.byField?.satisfactionTransparence?._average || 0}
-            maxScore={5}
-            description="Note moyenne sur 5"
-          />
+          {localStats.byField?.satisfactionDemocratie?._average != null && (
+            <ScoreSection
+              title="Satisfaction démocratie locale"
+              value={localStats.byField.satisfactionDemocratie._average}
+              description="Note moyenne sur 5"
+            />
+          )}
+          {localStats.byField?.satisfactionTransparence?._average != null && (
+            <ScoreSection
+              title="Satisfaction transparence"
+              value={localStats.byField.satisfactionTransparence._average}
+              description="Note moyenne sur 5"
+            />
+          )}
 
           {/* Participation conseil */}
           {localStats.byField?.participationConseil && (
@@ -426,116 +426,22 @@ export default function ConsultationDemocratieLocale() {
           )}
         </>
       ) : (
-        <p className="no-results">Aucune réponse locale pour le moment.</p>
+        <p className="no-results">
+          {localStats ? "Aucune réponse locale pour le moment." : "Résultats indisponibles."}
+        </p>
       )}
 
-      {/* Comparaison nationale */}
-      {nationalStats && nationalStats.communeCount > 1 && (
-        <div className="national-comparison">
-          <h2 className="section-title">
-            Comparaison nationale
-            <button onClick={() => setShowComparison(!showComparison)} className="toggle-btn">
-              {showComparison ? "Masquer" : "Afficher"}
-            </button>
-          </h2>
-
-          {showComparison && (
-            <>
-              <p className="stats-summary">
-                {nationalStats.global.totalResponses} réponses de {nationalStats.communeCount}{" "}
-                commune{nationalStats.communeCount > 1 ? "s" : ""}
-              </p>
-
-              {/* Tableau comparatif */}
-              <table className="comparison-table">
-                <thead>
-                  <tr>
-                    <th>Indicateur</th>
-                    <th>{communityName}</th>
-                    <th>Moyenne nationale</th>
-                    <th>Écart</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>Satisfaction démocratie</td>
-                    <td>
-                      {(localStats?.byField?.satisfactionDemocratie?._average || 0).toFixed(1)}/5
-                    </td>
-                    <td>
-                      {(
-                        nationalStats.global.byField?.satisfactionDemocratie?._average || 0
-                      ).toFixed(1)}
-                      /5
-                    </td>
-                    <td
-                      className={
-                        (localStats?.byField?.satisfactionDemocratie?._average || 0) >=
-                        (nationalStats.global.byField?.satisfactionDemocratie?._average || 0)
-                          ? "positive"
-                          : "negative"
-                      }
-                    >
-                      {(
-                        (localStats?.byField?.satisfactionDemocratie?._average || 0) -
-                        (nationalStats.global.byField?.satisfactionDemocratie?._average || 0)
-                      ).toFixed(1)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>Satisfaction transparence</td>
-                    <td>
-                      {(localStats?.byField?.satisfactionTransparence?._average || 0).toFixed(1)}/5
-                    </td>
-                    <td>
-                      {(
-                        nationalStats.global.byField?.satisfactionTransparence?._average || 0
-                      ).toFixed(1)}
-                      /5
-                    </td>
-                    <td
-                      className={
-                        (localStats?.byField?.satisfactionTransparence?._average || 0) >=
-                        (nationalStats.global.byField?.satisfactionTransparence?._average || 0)
-                          ? "positive"
-                          : "negative"
-                      }
-                    >
-                      {(
-                        (localStats?.byField?.satisfactionTransparence?._average || 0) -
-                        (nationalStats.global.byField?.satisfactionTransparence?._average || 0)
-                      ).toFixed(1)}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-
-              {/* Classement des communes */}
-              <h3>Réponses par commune</h3>
-              <ul className="commune-list">
-                {Object.entries(nationalStats.byCommune)
-                  .sort((a, b) => b[1].count - a[1].count)
-                  .map(([commune, stats]) => (
-                    <li key={commune} className={commune === communityName ? "current" : ""}>
-                      <span className="commune-name">{commune}</span>
-                      <span className="commune-count">
-                        {stats.count} réponse{stats.count > 1 ? "s" : ""}
-                      </span>
-                    </li>
-                  ))}
-              </ul>
-            </>
-          )}
-        </div>
-      )}
+      <p>La comparaison fédérée entre instances n’est pas encore disponible.</p>
 
       {/* Partage en fin de résultats */}
-      <ShareCallToAction
-        consultation={{ slug: CONSULTATION_SLUG, title: "Baromètre de la démocratie locale" }}
-        scope="national"
-        stats={nationalStats?.global}
-        message="Plus de communes participantes = des comparaisons plus significatives. Partagez !"
-      />
+      {consultation && (
+        <ShareCallToAction
+          consultation={{ slug: CONSULTATION_SLUG, title: "Baromètre de la démocratie locale" }}
+          scope={consultation?.scope || "local"}
+          stats={localStats}
+          message="Partagez cette consultation pour recueillir davantage de réponses."
+        />
+      )}
     </div>
   );
 
