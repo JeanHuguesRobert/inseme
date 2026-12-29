@@ -9,7 +9,6 @@ import ConsultationLayout, {
   ScoreSection,
 } from "../../components/consultations/ConsultationLayout";
 
-const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx.../exec"; // Replace with actual URL
 import { ShareCallToAction, ShareButton } from "@inseme/brique-kudocracy";
 import FilNewsFeed from "../../components/fil/FilNewsFeed";
 import { getDynamicConfig, getCommunityLabels } from "../../constants.js";
@@ -21,7 +20,6 @@ import {
   getConsultationBySlug,
   submitConsultationResponse,
   calculateResponseStats,
-  formatStatsForChart,
   hasAlreadyResponded,
   generateSessionId,
   validateResponses,
@@ -31,6 +29,7 @@ import {
   formatDraftDate,
 } from "../../lib/consultations.js";
 import { useCurrentUser } from "@inseme/cop-host";
+import { projectQuasquaraResults } from "../../lib/quasquaraResults.js";
 
 // Slug de cette consultation
 const CONSULTATION_SLUG = "quasquara-2024";
@@ -55,14 +54,13 @@ export default function ConsultationQuasquara() {
     horaireConseil: "",
     commentaire: "",
   });
-  const [responses, setResponses] = useState([]);
+  const [aggregateStats, setAggregateStats] = useState(null);
   const [submitted, setSubmitted] = useState(false);
   const [formLoading, setFormLoading] = useState(false);
   const [error, setError] = useState("");
   const [validationErrors, setValidationErrors] = useState([]);
   const [consultation, setConsultation] = useState(null);
   const [alreadyResponded, setAlreadyResponded] = useState(false);
-  const [useSupabase, setUseSupabase] = useState(true);
   const [sessionId] = useState(() => generateSessionId());
   const [draftInfo, setDraftInfo] = useState(null);
   const [draftRestored, setDraftRestored] = useState(false);
@@ -73,17 +71,16 @@ export default function ConsultationQuasquara() {
   // Charger la consultation depuis Supabase
   useEffect(() => {
     async function loadConsultation() {
-      const data = await getConsultationBySlug(CONSULTATION_SLUG);
-      if (data) {
-        setConsultation(data);
-        setUseSupabase(true);
-      } else {
-        // Fallback: Supabase non disponible, utiliser Google Sheets
-        setUseSupabase(false);
+      if (!isCorte) {
+        setConsultation(null);
+        return;
       }
+      const data = await getConsultationBySlug(CONSULTATION_SLUG);
+      setConsultation(data);
+      if (!data) setError("Cette consultation n'est pas disponible actuellement.");
     }
     loadConsultation();
-  }, []);
+  }, [isCorte]);
 
   // Charger le brouillon au démarrage
   useEffect(() => {
@@ -126,81 +123,18 @@ export default function ConsultationQuasquara() {
     checkExistingResponse();
   }, [consultation?.id, currentUser?.id, sessionId]);
 
-  // Charger les réponses
+  // Charger uniquement les résultats agrégés réellement disponibles.
   useEffect(() => {
     loadResponses();
-  }, [consultation?.id, useSupabase]);
+  }, [consultation?.id, isCorte]);
 
   const loadResponses = async () => {
-    if (useSupabase && consultation?.id) {
-      // Charger depuis Supabase
-      const stats = await calculateResponseStats(consultation.id);
-      if (stats) {
-        // Convertir les stats en format compatible avec le code existant
-        setResponses(convertSupabaseStatsToResponses(stats));
-        return;
-      }
+    if (!isCorte || !consultation?.id) {
+      setAggregateStats(null);
+      return;
     }
-
-    // Fallback: charger depuis Google Sheets
-    await loadResponsesFromGoogleSheets();
-  };
-
-  const loadResponsesFromGoogleSheets = async () => {
-    try {
-      const response = await fetch(GOOGLE_SCRIPT_URL);
-      const data = await response.json();
-
-      if (data.success && data.data) {
-        const formattedResponses = data.data.map((row) => ({
-          connaissanceQuasquara: row["Connaissance Quasquara"] || "",
-          positionQuasquara: row["Position Quasquara"] || "",
-          quiDecide: row["Qui décide"] || "",
-          satisfactionDemocratie: parseInt(row["Satisfaction Démocratie"]) || 3,
-          favorableReferendum: row["Favorable Référendum"] || "",
-          horaireConseil: row["Horaire Conseil"] || "",
-          declinVille: parseInt(row["Déclin Ville"]) || 3,
-          sujetsReferendum: row["Sujets Référendum"] ? row["Sujets Référendum"].split(", ") : [],
-          age: row["Âge"] || "",
-          dureeHabitation: row["Durée Habitation"] || "",
-        }));
-        setResponses(formattedResponses);
-      }
-    } catch (err) {
-      console.error("Erreur chargement:", err);
-      // En cas d'erreur, utiliser des données de démo
-      setResponses([
-        {
-          connaissanceQuasquara: "Oui",
-          positionQuasquara: "Maintien",
-          quiDecide: "Référendum des habitants",
-          satisfactionDemocratie: 2,
-          favorableReferendum: "Oui",
-          sujetsReferendum: ["culture", "patrimoine"],
-          age: "41-60",
-          dureeHabitation: ">10 ans",
-        },
-      ]);
-    }
-  };
-
-  // Convertir les stats Supabase en format compatible
-  const convertSupabaseStatsToResponses = (stats) => {
-    // Créer des réponses synthétiques à partir des stats agrégées
-    const responses = [];
-    const totalResponses = stats.totalResponses || 0;
-
-    // Reconstruire les réponses à partir des stats
-    for (let i = 0; i < totalResponses; i++) {
-      responses.push({
-        // Les vraies valeurs seront calculées depuis stats.byField
-        _synthetic: true,
-      });
-    }
-
-    // Stocker les stats brutes pour le calcul
-    responses._stats = stats;
-    return responses;
+    const stats = await calculateResponseStats(consultation.id);
+    setAggregateStats(stats);
   };
 
   const handleInputChange = (e) => {
@@ -220,6 +154,10 @@ export default function ConsultationQuasquara() {
   };
 
   const handleSubmit = async () => {
+    if (!isCorte || !consultation?.id) {
+      setError("Cette consultation n'est pas disponible actuellement.");
+      return;
+    }
     if (alreadyResponded) {
       setError("Vous avez déjà participé à cette consultation.");
       return;
@@ -246,37 +184,21 @@ export default function ConsultationQuasquara() {
     setValidationErrors([]);
 
     try {
-      if (useSupabase && consultation?.id) {
-        // Soumettre à Supabase
-        const result = await submitConsultationResponse(consultation.id, formData, {
-          userId: currentUser?.id,
-          sessionId,
-          metadata: {
-            userAgent: navigator.userAgent,
-            timestamp: new Date().toISOString(),
-          },
-        });
+      const result = await submitConsultationResponse(consultation.id, formData, {
+        userId: currentUser?.id,
+        sessionId,
+        syncToNational: false,
+      });
 
-        if (!result.success) {
-          if (result.error === "duplicate") {
-            setError("Vous avez déjà participé à cette consultation.");
-            setAlreadyResponded(true);
-          } else {
-            throw new Error(result.error || "Erreur lors de l'envoi");
-          }
-          setFormLoading(false);
-          return;
+      if (!result.success) {
+        if (result.error === "duplicate") {
+          setError("Vous avez déjà participé à cette consultation.");
+          setAlreadyResponded(true);
+        } else {
+          throw new Error(result.error || "Erreur lors de l'envoi");
         }
-      } else {
-        // Fallback: soumettre à Google Sheets
-        await fetch(GOOGLE_SCRIPT_URL, {
-          method: "POST",
-          mode: "no-cors",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(formData),
-        });
+        setFormLoading(false);
+        return;
       }
 
       // Succès : supprimer le brouillon
@@ -303,82 +225,7 @@ export default function ConsultationQuasquara() {
     return validationErrors.find((e) => e.field === fieldId)?.message;
   };
 
-  const calculateStats = () => {
-    if (responses.length === 0) return null;
-
-    const connaissanceData = [
-      { name: "Oui", value: responses.filter((r) => r.connaissanceQuasquara === "Oui").length },
-      { name: "Non", value: responses.filter((r) => r.connaissanceQuasquara === "Non").length },
-    ];
-
-    const positionData = [
-      {
-        name: "Maintien",
-        value: responses.filter((r) => r.positionQuasquara === "Maintien").length,
-      },
-      { name: "Retrait", value: responses.filter((r) => r.positionQuasquara === "Retrait").length },
-      { name: "Sans avis", value: responses.filter((r) => r.positionQuasquara === "Sans").length },
-    ];
-
-    const decisionData = [
-      { name: "Justice", value: responses.filter((r) => r.quiDecide === "Justice").length },
-      { name: "Élus locaux", value: responses.filter((r) => r.quiDecide === "Élus locaux").length },
-      {
-        name: "Référendum",
-        value: responses.filter((r) => r.quiDecide === "Référendum des habitants").length,
-      },
-      { name: "Autre", value: responses.filter((r) => r.quiDecide === "Autre").length },
-    ];
-
-    const horaireConseilData = [
-      { name: "Oui", value: responses.filter((r) => r.horaireConseil === "Oui").length },
-      { name: "Non", value: responses.filter((r) => r.horaireConseil === "Non").length },
-      {
-        name: "Je ne sais pas",
-        value: responses.filter((r) => r.horaireConseil === "Je ne sais pas").length,
-      },
-      {
-        name: "Je préfère ne pas répondre",
-        value: responses.filter((r) => r.horaireConseil === "Je préfère ne pas répondre").length,
-      },
-    ];
-
-    const satisfactionMoyenne =
-      responses.reduce((acc, r) => acc + r.satisfactionDemocratie, 0) / responses.length;
-    const declinMoyen =
-      responses.reduce((acc, r) => acc + parseInt(r.declinVille || 3), 0) / responses.length;
-
-    const referendumData = [
-      { name: "Oui", value: responses.filter((r) => r.favorableReferendum === "Oui").length },
-      { name: "Non", value: responses.filter((r) => r.favorableReferendum === "Non").length },
-      {
-        name: "Selon sujets",
-        value: responses.filter((r) => r.favorableReferendum === "Selon").length,
-      },
-    ];
-
-    const sujetsCount = {};
-    responses.forEach((r) => {
-      r.sujetsReferendum.forEach((sujet) => {
-        sujetsCount[sujet] = (sujetsCount[sujet] || 0) + 1;
-      });
-    });
-    const sujetsData = Object.entries(sujetsCount).map(([name, value]) => ({ name, value }));
-
-    return {
-      connaissanceData,
-      positionData,
-      decisionData,
-      horaireConseilData,
-      satisfactionMoyenne,
-      declinMoyen,
-      referendumData,
-      sujetsData,
-      totalResponses: responses.length,
-    };
-  };
-
-  const stats = calculateStats();
+  const stats = projectQuasquaraResults(aggregateStats);
 
   // Contenu du formulaire
   const formContent = isCorte ? (
@@ -391,7 +238,7 @@ export default function ConsultationQuasquara() {
         <ShareButton
           consultation={{ slug: CONSULTATION_SLUG, title: "L'affaire de Quasquara" }}
           scope="local"
-          stats={{ totalResponses: stats?.totalResponses || responses.length }}
+          stats={{ totalResponses: aggregateStats?.totalResponses ?? 0 }}
         />
       </div>
       <p className="section-description">
@@ -448,8 +295,8 @@ export default function ConsultationQuasquara() {
           <ShareCallToAction
             consultation={{ slug: CONSULTATION_SLUG, title: "L'affaire de Quasquara" }}
             scope="local"
-            stats={{ totalResponses: stats?.totalResponses || responses.length }}
-            message={`Aidez-nous à recueillir plus d'avis ! ${stats?.totalResponses || responses.length} réponses jusqu'ici.`}
+            stats={{ totalResponses: aggregateStats?.totalResponses ?? 0 }}
+            message={`Aidez-nous à recueillir plus d'avis ! ${aggregateStats?.totalResponses ?? 0} réponses jusqu'ici.`}
           />
         </>
       )}
@@ -882,7 +729,7 @@ export default function ConsultationQuasquara() {
 
         <button
           onClick={handleSubmit}
-          disabled={formLoading || alreadyResponded}
+          disabled={formLoading || alreadyResponded || !consultation?.id}
           className="btn btn-primary w-full py-3 px-6 text-lg"
         >
           {formLoading
@@ -900,7 +747,7 @@ export default function ConsultationQuasquara() {
   );
 
   // Contenu des résultats
-  const resultsContent = stats && (
+  const resultsContent = stats ? (
     <div className="space-y-12">
       <PieChartSection
         title="Connaissance de l'affaire de Quasquara"
@@ -911,17 +758,21 @@ export default function ConsultationQuasquara() {
 
       <BarChartSection title="Qui devrait décider ?" data={stats.decisionData} color="#3B4E6B" />
 
-      <ScoreSection
-        title="Satisfaction de la démocratie locale"
-        value={stats.satisfactionMoyenne}
-        description="Note moyenne"
-      />
+      {stats.satisfactionMoyenne !== null && (
+        <ScoreSection
+          title="Satisfaction de la démocratie locale"
+          value={stats.satisfactionMoyenne}
+          description="Note moyenne"
+        />
+      )}
 
-      <ScoreSection
-        title={`État de ${cityName}`}
-        value={stats.declinMoyen}
-        description="1 = En développement, 5 = En déclin"
-      />
+      {stats.declinMoyen !== null && (
+        <ScoreSection
+          title={`État de ${cityName}`}
+          value={stats.declinMoyen}
+          description="1 = En développement, 5 = En déclin"
+        />
+      )}
 
       <PieChartSection title="Favorable aux référendums locaux ?" data={stats.referendumData} />
 
@@ -942,6 +793,8 @@ export default function ConsultationQuasquara() {
         message="Plus il y a de réponses, plus les résultats sont représentatifs. Partagez !"
       />
     </div>
+  ) : (
+    <p>{aggregateStats ? "Aucune réponse enregistrée." : "Résultats indisponibles."}</p>
   );
 
   return (
