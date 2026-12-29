@@ -122,6 +122,26 @@ les sujets collectifs, identités, autorités, données et configurations sont
 distincts. Le domaine abandonné lepp.fr n'est pas réactivé. Ne pas attribuer
 à l'instance nationale les archives, UUID, alias ou mandats de Corte.
 
+**Objectif de calendrier du Principal, 29 décembre : ouvrir la V2 du
+Pertitellu avant la fin de l'année 2026 (31 décembre).** Le Petit Parti
+est le nom national ; U Pertitellu est le nom cortenais. L'objectif est
+une ouverture applicative progressive, distincte de la publication
+documentaire déjà acquise, et non une affirmation que toute la parité
+sera atteinte au 31 décembre. Le domaine national reste la cible
+d'incarnation du résultat de la migration ; le pilote Corte conserve
+son identité historique.
+
+Premier défaut de préparation : le résolveur du client pouvait retomber
+sur l'instance par défaut après un échec de résolution. Les deux origines
+civiques sont désormais liées exclusivement à une réponse de leur propre
+`/api/instance`, avec identité et URL canonique concordantes ; un
+paramètre URL ne peut pas les détourner. Le slug technique national
+`lepp-national` est une proposition de réservation, non une instance
+créée. Le contrat de réponse doit encore être raccordé à l'annuaire
+effectif et aux politiques de données ; cette vérification côté client
+ne constitue pas une isolation SQL. Aucun ancien seed Corte ne doit
+être utilisé pour créer l'instance nationale.
+
 La matrice de la section 2 exprime le périmètre et les choix de remplacement,
 non une mesure de fonctionnement. Pour chaque capacité, séparer les preuves
 suivantes : comportement historique identifié ; source retrouvée ; candidat

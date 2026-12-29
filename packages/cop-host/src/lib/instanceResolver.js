@@ -134,6 +134,52 @@ const KNOWN_SUBDOMAIN_FALLBACKS = {
   },
 };
 
+// Public civic origins must never silently select a different tenant.
+const CIVIC_ORIGINS = Object.freeze({
+  "pertitellu.baronsmariani.org": {
+    slug: "pertitellu-corte",
+    subject: "collective:pertitellu-corte",
+    instanceId: "00000000-0000-0000-0000-000000000010",
+  },
+  "lepp.baronsmariani.org": {
+    slug: "lepp-national",
+    subject: "collective:lepp-national",
+  },
+});
+
+export async function resolveCivicOrigin(hostname, fetcher = fetch) {
+  const host = String(hostname).toLowerCase();
+  const expected = Object.hasOwn(CIVIC_ORIGINS, host) ? CIVIC_ORIGINS[host] : null;
+  if (!expected) return null;
+  const unavailable = () => new Error("Instance civique non configurée pour " + host);
+  const response = await fetcher("/api/instance", {
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) throw unavailable();
+  const value = await response.json();
+  const meta = value?.metadata;
+  const id = value?.instanceId;
+  if (
+    !value?.isConfigured ||
+    value.isDefault ||
+    value.subdomain !== expected.slug ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id || "") ||
+    id === KNOWN_SUBDOMAIN_FALLBACKS.jhn.instanceId ||
+    (expected.instanceId
+      ? id !== expected.instanceId
+      : id === CIVIC_ORIGINS["pertitellu.baronsmariani.org"].instanceId) ||
+    meta?.instance_id !== id ||
+    meta?.deployment_kind !== "civic" ||
+    meta?.application_profile !== "civic-platform" ||
+    meta?.subject_ref !== expected.subject ||
+    meta?.canonical_url !== "https://" + host ||
+    !value.supabaseUrl ||
+    !value.supabaseAnonKey
+  )
+    throw unavailable();
+  return { ...value, source: "civic-origin" };
+}
+
 // ============================================================================
 // ÉTAT GLOBAL
 // ============================================================================
@@ -217,16 +263,22 @@ export async function resolveInstance() {
   }
 
   resolvePromise = doResolveInstance();
-  currentInstance = await resolvePromise;
-  resolvePromise = null;
-
-  return currentInstance;
+  try {
+    currentInstance = await resolvePromise;
+    return currentInstance;
+  } finally {
+    resolvePromise = null;
+  }
 }
 
 /**
  * Logique de résolution interne
  */
 async function doResolveInstance() {
+  // Civic public origins resolve only their own binding, before dev overrides.
+  const civic = await resolveCivicOrigin(window.location.hostname);
+  if (civic) return civic;
+
   // 1. Priorité max : paramètre URL (dev/test)
   const instanceParam = getInstanceParam();
   if (instanceParam) {
