@@ -114,14 +114,10 @@ export default function ConsultationLayout({
     }
   };
 
-  // Si soumis, afficher le message de confirmation puis rediriger
+  // The parent sets submitted only after a persisted receipt. Do not race
+  // its confirmation timeout against a second navigation timeout.
   useEffect(() => {
-    if (submitted) {
-      const timer = setTimeout(() => {
-        setPage("results");
-      }, 2000);
-      return () => clearTimeout(timer);
-    }
+    if (submitted) setPage("results");
   }, [submitted]);
 
   if (page === "form") {
@@ -415,29 +411,23 @@ export default function ConsultationLayout({
               padding: "2rem",
             }}
           >
-            {!stats ? (
-              <div className="text-center hint-text">Chargement des résultats...</div>
-            ) : (
-              <>
-                <div className="flex justify-between items-center mb-6">
-                  <div>
-                    <h1 className="page-title">Résultats de la consultation</h1>
-                    <p className="section-description">
-                      {stats?.totalResponses} participation
-                      {stats?.totalResponses > 1 ? "s" : ""} enregistrée
-                      {stats?.totalResponses > 1 ? "s" : ""}
-                    </p>
-                  </div>
-                  {onRefresh && (
-                    <button onClick={onRefresh} className="btn btn-secondary">
-                      Actualiser
-                    </button>
-                  )}
-                </div>
-
-                {resultsContent || children}
-              </>
-            )}
+            <div className="flex justify-between items-center mb-6">
+              <div>
+                <h1 className="page-title">Résultats de la consultation</h1>
+                {stats && (
+                  <p className="section-description">
+                    {stats.totalResponses} participation{stats.totalResponses > 1 ? "s" : ""}{" "}
+                    enregistrée{stats.totalResponses > 1 ? "s" : ""}
+                  </p>
+                )}
+              </div>
+              {onRefresh && (
+                <button onClick={onRefresh} className="btn btn-secondary">
+                  Actualiser
+                </button>
+              )}
+            </div>
+            {resultsContent ?? children ?? <p className="hint-text">Résultats indisponibles.</p>}
 
             <div className="mt-8 text-center">
               <div className="flex justify-center gap-4">
@@ -462,7 +452,7 @@ export default function ConsultationLayout({
             </div>
           </div>
         </main>
-        <SiteFooter />
+        <FooterComponent />
         {showAuthModal && (
           <AuthModal
             onClose={() => setShowAuthModal(false)}

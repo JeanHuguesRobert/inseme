@@ -445,5 +445,20 @@ export default function ConsultationDemocratieLocale() {
     </div>
   );
 
-  return <ConsultationLayout formContent={formContent} resultsContent={resultsContent} />;
+  return (
+    <ConsultationLayout
+      formContent={formContent}
+      resultsContent={resultsContent}
+      submitted={submitted}
+      stats={localStats}
+      onRefresh={async () => {
+        if (!consultation?.id) return;
+        try {
+          setLocalStats(await getConsultationStats(consultation.id));
+        } catch {
+          setLocalStats(null);
+        }
+      }}
+    />
+  );
 }

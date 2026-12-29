@@ -318,66 +318,70 @@ export default function ConsultationQuasquara() {
         {/* Modules de questionnaire dynamiques */}
         <div className="question-set">
           <h2 className="section-title">{modules.title}</h2>
-          {modules.modules.map((module) => (
-            <div key={module.id} className="question-group">
-              <h3 className="subsection-title">{module.title}</h3>
-              {module.questions.map((q) => (
-                <div key={q.id} className="question-group">
-                  <label className="form-label">{q.label}</label>
-                  {q.type === "radio" && (
-                    <div className="choice-group">
-                      {q.options.map((opt) => (
-                        <label key={opt} className="choice-label">
-                          <input
-                            type="radio"
-                            name={q.id}
-                            value={opt}
-                            checked={formData[q.id] === opt}
-                            onChange={handleInputChange}
-                          />
-                          {opt}
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                  {q.type === "scale" && (
-                    <div>
-                      <div className="md:hidden">
-                        <select
-                          name={q.id}
-                          value={formData[q.id] ?? 3}
-                          onChange={handleInputChange}
-                          className="w-full"
-                        >
-                          <option value="1">{q.labels?.[0] || "1"}</option>
-                          <option value="2">{q.labels?.[1] || "2"}</option>
-                          <option value="3">{q.labels?.[2] || "3"}</option>
-                          <option value="4">{q.labels?.[3] || "4"}</option>
-                          <option value="5">{q.labels?.[4] || "5"}</option>
-                        </select>
-                      </div>
-                      <div className="hidden md:flex items-center space-x-4">
-                        <span className="hint-text">{q.labels?.[0] || "1"}</span>
-                        {[1, 2, 3, 4, 5].map((num) => (
-                          <label key={num} className="choice-label">
-                            <input
-                              type="radio"
+          {modules.modules
+            .filter((module) => module.questions.some((q) => q.id !== "satisfactionDemocratie"))
+            .map((module) => (
+              <div key={module.id} className="question-group">
+                <h3 className="subsection-title">{module.title}</h3>
+                {module.questions
+                  .filter((q) => q.id !== "satisfactionDemocratie")
+                  .map((q) => (
+                    <div key={q.id} className="question-group">
+                      <label className="form-label">{q.label}</label>
+                      {q.type === "radio" && (
+                        <div className="choice-group">
+                          {q.options.map((opt) => (
+                            <label key={opt} className="choice-label">
+                              <input
+                                type="radio"
+                                name={q.id}
+                                value={opt}
+                                checked={formData[q.id] === opt}
+                                onChange={handleInputChange}
+                              />
+                              {opt}
+                            </label>
+                          ))}
+                        </div>
+                      )}
+                      {q.type === "scale" && (
+                        <div>
+                          <div className="md:hidden">
+                            <select
                               name={q.id}
-                              value={num}
-                              checked={Number(formData[q.id] ?? 3) === num}
+                              value={formData[q.id] ?? 3}
                               onChange={handleInputChange}
-                            />
-                            {num}
-                          </label>
-                        ))}
-                        <span className="hint-text">{q.labels?.[4] || "5"}</span>
-                      </div>
+                              className="w-full"
+                            >
+                              <option value="1">{q.labels?.[0] || "1"}</option>
+                              <option value="2">{q.labels?.[1] || "2"}</option>
+                              <option value="3">{q.labels?.[2] || "3"}</option>
+                              <option value="4">{q.labels?.[3] || "4"}</option>
+                              <option value="5">{q.labels?.[4] || "5"}</option>
+                            </select>
+                          </div>
+                          <div className="hidden md:flex items-center space-x-4">
+                            <span className="hint-text">{q.labels?.[0] || "1"}</span>
+                            {[1, 2, 3, 4, 5].map((num) => (
+                              <label key={num} className="choice-label">
+                                <input
+                                  type="radio"
+                                  name={q.id}
+                                  value={num}
+                                  checked={Number(formData[q.id] ?? 3) === num}
+                                  onChange={handleInputChange}
+                                />
+                                {num}
+                              </label>
+                            ))}
+                            <span className="hint-text">{q.labels?.[4] || "5"}</span>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          ))}
+                  ))}
+              </div>
+            ))}
         </div>
 
         <div className="bordered-section bordered-section-primary question-set">
