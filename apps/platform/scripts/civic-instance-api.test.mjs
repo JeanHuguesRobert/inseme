@@ -42,7 +42,7 @@ function fixture(host, overrides = {}) {
     return Response.json(overrides[table] ?? data);
   };
 }
-test("both real civic origin contracts round-trip through the same HTTP handler and client", async () => {
+test("all three civic origin contracts round-trip through the same HTTP handler and client", async () => {
   for (const [host, e] of Object.entries(CIVIC_ORIGINS)) {
     const value = await resolveCivicOrigin(host, (path) =>
       handlePertitelluRequest(new Request("https://" + host + path), db, fixture(host))

@@ -148,6 +148,12 @@ export const CIVIC_ORIGINS = Object.freeze({
     subject: "collective:lepp-national",
     instanceId: "56cc64dd-56a9-452d-8bac-d0fdd8b179e7",
   },
+  "2038.baronsmariani.org": {
+    slug: "corsica2038",
+    displayName: "Corsica2038",
+    subject: "collective:corsica2038",
+    instanceId: "b12f1d34-b180-4088-8e87-85386a6ab125",
+  },
 });
 
 export async function resolveCivicOrigin(hostname, fetcher = fetch) {

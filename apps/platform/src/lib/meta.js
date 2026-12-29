@@ -12,7 +12,9 @@ export function updatePageMeta(instance = null) {
   const cityName = civic
     ? instance.subdomain === "pertitellu-corte"
       ? "Corte"
-      : "la France"
+      : instance.subdomain === "corsica2038"
+        ? "la Corse"
+        : "la France"
     : getConfig("city_name", "Corte");
   const appUrl = civic
     ? instance.metadata.canonical_url

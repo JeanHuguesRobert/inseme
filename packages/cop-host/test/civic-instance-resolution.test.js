@@ -4,13 +4,18 @@ import { resolveCivicOrigin, assertCivicConfig } from "../src/lib/instanceResolv
 
 const corte = "00000000-0000-0000-0000-000000000010";
 const national = "56cc64dd-56a9-452d-8bac-d0fdd8b179e7";
+const corse = "b12f1d34-b180-4088-8e87-85386a6ab125";
 const host = "lepp.baronsmariani.org";
 function binding(hostname, slug, id) {
   return {
     isConfigured: true,
     isDefault: false,
     subdomain: slug,
-    displayName: slug === "lepp-national" ? "Le Petit Parti" : "U Pertitellu",
+    displayName: {
+      "lepp-national": "Le Petit Parti",
+      "pertitellu-corte": "U Pertitellu",
+      corsica2038: "Corsica2038",
+    }[slug],
     instanceId: id,
     supabaseUrl: "https://example.invalid",
     supabaseAnonKey: "fixture",
@@ -27,19 +32,22 @@ const respond = (value) => async (path) => {
   assert.equal(path, "/api/instance");
   return { ok: true, json: async () => value };
 };
-test("the two civic hosts resolve distinct exact bindings", async () => {
-  const a = binding(host, "lepp-national", national);
-  const b = binding("pertitellu.baronsmariani.org", "pertitellu-corte", corte);
-  assert.equal((await resolveCivicOrigin(host, respond(a))).instanceId, national);
-  assert.equal(
-    (await resolveCivicOrigin("pertitellu.baronsmariani.org", respond(b))).instanceId,
-    corte
-  );
-  await assert.rejects(resolveCivicOrigin(host, respond(b)), /non configurée/);
-  await assert.rejects(
-    resolveCivicOrigin("pertitellu.baronsmariani.org", respond(a)),
-    /non configurée/
-  );
+test("the three civic hosts resolve distinct exact bindings without cross-tenant substitution", async () => {
+  const fixtures = [
+    [host, binding(host, "lepp-national", national)],
+    [
+      "pertitellu.baronsmariani.org",
+      binding("pertitellu.baronsmariani.org", "pertitellu-corte", corte),
+    ],
+    ["2038.baronsmariani.org", binding("2038.baronsmariani.org", "corsica2038", corse)],
+  ];
+  for (const [hostname, own] of fixtures) {
+    assert.equal((await resolveCivicOrigin(hostname, respond(own))).instanceId, own.instanceId);
+    for (const [, other] of fixtures) {
+      if (own !== other)
+        await assert.rejects(resolveCivicOrigin(hostname, respond(other)), /non configurée/);
+    }
+  }
 });
 test("unavailable or wrong civic identity never falls back to default, Corte or John", async () => {
   await assert.rejects(
@@ -48,6 +56,7 @@ test("unavailable or wrong civic identity never falls back to default, Corte or 
   );
   for (const id of [
     corte,
+    corse,
     "00000000-0000-0000-0000-000000000001",
     "8d6ea21e-d6a7-42c8-9bf1-0cedc6fa246c",
     "invalid",
