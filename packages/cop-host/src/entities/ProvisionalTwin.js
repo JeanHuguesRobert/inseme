@@ -106,7 +106,9 @@ export function claimProvisionalTwin(twin, principal_id, claimEvidence = {}) {
 }
 
 /**
- * Promotes a claimed twin to autonomous status with independent or reparented host chain.
+ * Updates the lifecycle projection after a separately established autonomy decision.
+ * Hosting and storage remain independent; this helper does not establish authority
+ * or perform a migration. A storage isolation change must be supplied explicitly.
  */
 export function promoteTwinToAutonomous(twin, promotionOptions = {}) {
   if (twin.status !== "claimed" && twin.status !== "provisional") {
@@ -118,7 +120,9 @@ export function promoteTwinToAutonomous(twin, promotionOptions = {}) {
     twin.host_instance_id = promotionOptions.reparent_host_instance_id;
   }
   twin.metadata.promoted_at = new Date().toISOString();
-  twin.metadata.storage_isolation = promotionOptions.storage_isolation || "dedicated";
+  if (promotionOptions.storage_isolation !== undefined) {
+    twin.metadata.storage_isolation = promotionOptions.storage_isolation;
+  }
 
   return twin;
 }

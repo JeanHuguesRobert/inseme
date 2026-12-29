@@ -89,3 +89,26 @@ test("Issue #57 Phase C: Provisional Twin lifecycle, idempotency, claiming and p
   assert.equal(autonomousTwin.metadata.storage_isolation, "dedicated_postgres");
   assert.equal(autonomousTwin.instance_id, twin1.instance_id);
 });
+
+test("Issue #185: autonomy does not manufacture dedicated storage or change host/identity", () => {
+  const { twin } = ensureProvisionalTwin(new Map(), {
+    external_identity: { provider: "fixture", provider_subject_id: "hosted" },
+    metadata: { storage_isolation: "shared" },
+  });
+  const originalId = twin.instance_id;
+  const originalSlug = twin.canonical_slug;
+  const host = twin.host_instance_id;
+  promoteTwinToAutonomous(twin);
+  assert.equal(twin.status, "autonomous");
+  assert.equal(twin.metadata.storage_isolation, "shared");
+  assert.equal(twin.host_instance_id, host);
+  assert.equal(twin.instance_id, originalId);
+  assert.equal(twin.canonical_slug, originalSlug);
+  assert.equal(twin.principal_id, null);
+
+  const { twin: unknown } = ensureProvisionalTwin(new Map(), {
+    external_identity: { provider: "fixture", provider_subject_id: "unknown-storage" },
+  });
+  promoteTwinToAutonomous(unknown);
+  assert.equal(unknown.metadata.storage_isolation, undefined);
+});
