@@ -514,10 +514,19 @@ export function projectLocalNasaStatus(
                 target: bounded(p.target),
                 ok: flag(p.ok),
                 skipped: flag(p.skipped),
+                ...(p.probe_kind === "guide_semantic"
+                  ? {
+                      semantic_retrieval: bounded(p.result?.semantic_retrieval, 40),
+                    }
+                  : {}),
                 ...(p.probe_kind === "guide_effectiveness"
                   ? {
                       effectiveness: {
                         state: bounded(p.result?.state, 40),
+                        history_state: bounded(p.result?.history_state, 40),
+                        matched_expected_tests: count(p.result?.matched_expected_tests),
+                        unqualified: count(p.result?.unqualified),
+                        latest_at: bounded(p.result?.latest_at, 40),
                         completed: count(p.result?.completed),
                         synthesis_candidates: count(p.result?.synthesis_candidates),
                         documentary_leads: count(p.result?.documentary_leads),

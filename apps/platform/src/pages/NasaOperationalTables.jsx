@@ -87,16 +87,19 @@ export function NasaProbeTable({ items }) {
               degraded_observed: "Dégradation observée",
               attention_required: "À examiner",
               synthesis_observed: "Synthèse observée",
+              expected_test_only: "Test de dégradation conforme",
               unknown: "Non attesté",
             }[probe.effectiveness.state] || "Non attesté"
-          : probe.ok === true
-            ? "Réussie"
-            : probe.skipped
-              ? "Ignorée"
-              : "Échec ou état inconnu",
+          : probe.kind === "guide_semantic" && probe.semantic_retrieval === "unknown"
+            ? "Non attesté"
+            : probe.ok === true
+              ? "Réussie"
+              : probe.skipped
+                ? "Ignorée"
+                : "Échec ou état inconnu",
         detail:
           probe.effectiveness && probe.effectiveness.completed != null
-            ? `${probe.effectiveness.completed} traitements · ${probe.effectiveness.synthesis_candidates ?? "?"} synthèses candidates · ${probe.effectiveness.documentary_leads ?? "?"} pistes · ${probe.effectiveness.documentary_orientation ?? "?"} orientations · ${probe.effectiveness.coverage || "couverture inconnue"}${probe.effectiveness.latest_reason ? " · " + probe.effectiveness.latest_reason : ""}${probe.effectiveness.measured_native_neurons != null ? " · " + probe.effectiveness.measured_native_neurons + " Neurons mesurés" : " · coût natif non attesté"}`
+            ? `${probe.effectiveness.completed} traitements · ${probe.effectiveness.synthesis_candidates ?? "?"} synthèses candidates · ${probe.effectiveness.documentary_leads ?? "?"} pistes · ${probe.effectiveness.documentary_orientation ?? "?"} orientations · ${probe.effectiveness.coverage || "couverture inconnue"}${probe.effectiveness.matched_expected_tests != null ? " · " + probe.effectiveness.matched_expected_tests + " tests conformes" : ""}${probe.effectiveness.latest_reason ? " · " + probe.effectiveness.latest_reason : ""}${probe.effectiveness.latest_at ? " · preuve " + probe.effectiveness.latest_at : ""}${probe.effectiveness.measured_native_neurons != null ? " · " + probe.effectiveness.measured_native_neurons + " Neurons mesurés" : " · coût natif non attesté"}`
             : "—",
       }))}
     />

@@ -462,3 +462,53 @@ test("Guide degradation survives NASA observation projection without visitor con
   assert.equal(item.effectiveness.latest_reason, "guide_daily_ceiling");
   assert.doesNotMatch(JSON.stringify(view), /MUST_NOT_LEAK/);
 });
+
+test("NASA preserves expected-test attribution and unknown semantic observation", () => {
+  const view = projectLocalNasaStatus(
+    {
+      ...node,
+      probes: {
+        ...node.probes,
+        items: [
+          {
+            probe_kind: "guide_semantic",
+            target: "loopback",
+            ok: null,
+            skipped: true,
+            result: { semantic_retrieval: "unknown" },
+          },
+          {
+            probe_kind: "guide_effectiveness",
+            target: "loopback",
+            ok: null,
+            skipped: true,
+            result: {
+              state: "expected_test_only",
+              history_state: "degraded_observed",
+              completed: 1,
+              synthesis_candidates: 0,
+              documentary_leads: 1,
+              matched_expected_tests: 1,
+              unqualified: 0,
+              latest_at: "2026-12-28T15:05:27.294Z",
+              latest_reason: "guide_resident_not_enabled",
+            },
+          },
+        ],
+      },
+    },
+    fleet,
+    null,
+    null,
+    at
+  );
+  const [semantic, effect] = view.node.probes.items;
+  assert.equal(semantic.semantic_retrieval, "unknown");
+  assert.equal(semantic.skipped, true);
+  assert.equal(effect.effectiveness.state, "expected_test_only");
+  assert.equal(effect.effectiveness.history_state, "degraded_observed");
+  assert.equal(effect.effectiveness.matched_expected_tests, 1);
+  assert.equal(effect.effectiveness.synthesis_candidates, 0);
+  assert.equal(effect.effectiveness.latest_at, "2026-12-28T15:05:27.294Z");
+  assert.equal(effect.effectiveness.measured_native_neurons, null);
+});
