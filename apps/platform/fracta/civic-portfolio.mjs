@@ -1,9 +1,10 @@
 // #207. Read-only projection of existing Git and COP evidence. No new ledger,
 // identity registry, contribution or public listing. The host supplies the
 // authoritative instance binding, repository and COP store.
-import { readWikiAttribution } from "../../../packages/brique-wiki/src/lib/civicWikiContribution.js";
-import { hashPayload } from "../../../packages/cop-core/src/cop-event-envelope.js";
-import { CIVIC_ORIGINS } from "../../../packages/cop-host/src/lib/instanceResolver.js";
+import {
+  readWikiAttribution,
+  verifiedCivicWikiTrace,
+} from "../../../packages/brique-wiki/src/lib/civicWikiContribution.js";
 import { createHash } from "node:crypto";
 
 const sha = (s) => typeof s === "string" && /^[a-f0-9]{40}$/.test(s);
@@ -13,93 +14,6 @@ const own = (a, b) =>
   a?.membership_ref === b.membership_ref &&
   a?.subject_ref === b.subject_ref &&
   a?.attribution_basis === "authenticated_account_self_declaration";
-
-function matchingEvidence(store, page) {
-  const proposal = store.eventByIdempotency(page.proposalRef);
-  if (!proposal || proposal.event_type !== "WikiRevisionProposed") return null;
-  const p = proposal.payload?.proposal;
-  if (
-    !p ||
-    proposal.topic.id !== "wiki:" + page.proposalRef ||
-    p.proposalRef !== page.proposalRef ||
-    p.instanceId !== page.instanceId ||
-    p.slug !== page.slug ||
-    p.title !== page.title ||
-    p.content !== page.content ||
-    p.subjectRef !== page.subjectRef ||
-    p.authorName !== page.authorName ||
-    p.expectedRevision !== page.expectedRevision ||
-    !own(p.attribution, page.attribution)
-  )
-    return null;
-  const accepted = store.eventByIdempotency(page.proposalRef + ":accepted");
-  if (
-    !accepted ||
-    accepted.event_type !== "WikiRevisionAccepted" ||
-    accepted.topic.id !== proposal.topic.id ||
-    accepted.causation_id !== proposal.event_id ||
-    accepted.payload?.proposal_event_id !== proposal.event_id ||
-    accepted.payload?.proposal_hash !== hashPayload(proposal.payload) ||
-    accepted.payload?.act_id !== page.actRef ||
-    accepted.actor_ref !== page.actorRef ||
-    accepted.mandate_ref !== page.mandateRef
-  )
-    return null;
-  if (store.auditTopicCommitment(proposal.topic.id)?.ok !== true) {
-    throw new Error("Wiki COP evidence cannot be verified");
-  }
-  const prefix = "governed-act:" + page.actRef;
-  const inv = store.eventByIdempotency(prefix + ":invocation");
-  const act = store.eventByIdempotency(prefix + ":act");
-  const trace = store.eventByIdempotency(prefix + ":trace");
-  const imputation = store.eventByIdempotency(prefix + ":imputation");
-  const expectedPrincipal = Object.values(CIVIC_ORIGINS).find(
-    (v) => v.instanceId === page.instanceId
-  )?.subject;
-  const expectedCapability = p.expectedRevision === null ? "wiki.page.create" : "wiki.page.revise";
-  if (
-    !expectedPrincipal ||
-    !inv ||
-    !act ||
-    !trace ||
-    !imputation ||
-    inv.topic.id !== proposal.topic.id ||
-    imputation.topic.id !== proposal.topic.id ||
-    inv.payload?.kind !== "CapabilityInvocation" ||
-    inv.payload.act_id !== page.actRef ||
-    inv.payload.capability !== expectedCapability ||
-    inv.payload.principal_ref !== expectedPrincipal ||
-    inv.payload.mandate_ref !== page.mandateRef ||
-    inv.payload.logical_agent_ref !== page.actorRef ||
-    inv.payload.input?.proposal_event_id !== proposal.event_id ||
-    inv.payload.input?.proposal_hash !== proposal.payload_hash ||
-    inv.payload.input?.instance_id !== page.instanceId ||
-    act.causation_id !== inv.event_id ||
-    imputation.causation_id !== act.event_id ||
-    imputation.payload?.kind !== "Imputation" ||
-    imputation.payload.act_id !== page.actRef ||
-    imputation.payload.principal_ref !== expectedPrincipal ||
-    imputation.payload.logical_agent_ref !== page.actorRef ||
-    act.topic.id !== proposal.topic.id ||
-    trace.topic.id !== proposal.topic.id ||
-    act.payload?.kind !== "Act" ||
-    act.payload.act_id !== page.actRef ||
-    act.payload.outcome !== "ok" ||
-    act.payload.mandate_ref !== page.mandateRef ||
-    act.payload.logical_agent_ref !== page.actorRef ||
-    act.payload.principal_ref !== expectedPrincipal ||
-    act.payload.capability !== expectedCapability ||
-    trace.payload?.kind !== "Trace" ||
-    trace.payload.act_id !== page.actRef ||
-    trace.causation_id !== act.event_id ||
-    trace.payload.outcome !== "ok" ||
-    trace.payload.effect?.revision !== page.revision ||
-    trace.payload.effect?.proposal_ref !== page.proposalRef ||
-    trace.payload.effect?.instance_id !== page.instanceId
-  )
-    return null;
-  return trace;
-}
 
 export function projectCivicWikiPortfolio({ repository, store, attribution }) {
   if (
@@ -145,7 +59,7 @@ export function projectCivicWikiPortfolio({ repository, store, attribution }) {
       ) {
         throw new Error("Wiki evidence inconsistent");
       }
-      const trace = matchingEvidence(store, page);
+      const trace = verifiedCivicWikiTrace(store, page);
       if (!trace) {
         unconfirmed++;
         continue;

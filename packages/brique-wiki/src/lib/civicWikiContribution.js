@@ -298,6 +298,7 @@ export function verifiedCivicWikiTrace(store, page) {
     p.content !== page.content ||
     p.subjectRef !== page.subjectRef ||
     p.authorName !== page.authorName ||
+    p.expectedRevision !== page.expectedRevision ||
     hashPayload(p.attribution) !== hashPayload(page.attribution) ||
     p.attribution?.attribution_basis !== "authenticated_account_self_declaration" ||
     p.attribution?.instance_id !== page.instanceId ||
@@ -305,9 +306,33 @@ export function verifiedCivicWikiTrace(store, page) {
   )
     return null;
   const accepted = store.eventByIdempotency(page.proposalRef + ":accepted");
-  const act = store.eventByIdempotency("governed-act:" + page.actRef + ":act");
-  const trace = store.eventByIdempotency("governed-act:" + page.actRef + ":trace");
+  const prefix = "governed-act:" + page.actRef;
+  const inv = store.eventByIdempotency(prefix + ":invocation");
+  const act = store.eventByIdempotency(prefix + ":act");
+  const trace = store.eventByIdempotency(prefix + ":trace");
+  const imputation = store.eventByIdempotency(prefix + ":imputation");
+  const principal = Object.values(CIVIC_ORIGINS).find(
+    (v) => v.instanceId === page.instanceId
+  )?.subject;
   if (
+    !principal ||
+    inv?.topic?.id !== event.topic.id ||
+    inv.payload?.kind !== "CapabilityInvocation" ||
+    inv.payload.act_id !== page.actRef ||
+    inv.payload.principal_ref !== principal ||
+    inv.payload.mandate_ref !== page.mandateRef ||
+    inv.payload.logical_agent_ref !== page.actorRef ||
+    inv.payload.capability !== capabilityFor(p) ||
+    inv.payload.input?.proposal_event_id !== event.event_id ||
+    inv.payload.input?.proposal_hash !== event.payload_hash ||
+    inv.payload.input?.instance_id !== page.instanceId ||
+    act?.causation_id !== inv.event_id ||
+    imputation?.topic?.id !== event.topic.id ||
+    imputation.causation_id !== act.event_id ||
+    imputation.payload?.kind !== "Imputation" ||
+    imputation.payload.act_id !== page.actRef ||
+    imputation.payload.principal_ref !== principal ||
+    imputation.payload.logical_agent_ref !== page.actorRef ||
     accepted?.event_type !== "WikiRevisionAccepted" ||
     accepted.topic.id !== event.topic.id ||
     accepted.causation_id !== event.event_id ||
@@ -320,6 +345,7 @@ export function verifiedCivicWikiTrace(store, page) {
     act.payload?.kind !== "Act" ||
     act.payload?.act_id !== page.actRef ||
     act.payload?.outcome !== "ok" ||
+    act.payload?.principal_ref !== principal ||
     act.payload?.mandate_ref !== page.mandateRef ||
     act.payload?.logical_agent_ref !== page.actorRef ||
     act.payload?.capability !== capabilityFor(p) ||
