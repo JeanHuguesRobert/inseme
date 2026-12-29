@@ -77,7 +77,7 @@
     },
     {
       "id": "tasks",
-      "routes": ["/projects"],
+      "routes": ["/projects", "/projects/mission/:id", "/projects/kanban/:id", "/projects/kanban/:id/task/:taskId", "/missions", "/missions/:id", "/tasks", "/tasks/:id", "/tasks/:id/task/:taskId"],
       "functions": [],
       "edge_functions": []
     },

@@ -15,8 +15,8 @@ import { getTaskStatus, transitionTaskStatus } from "../../lib/taskHelpers.js";
 import TaskCard from "./TaskCard";
 
 function KanbanColumn({ status, tasks, projectId, onTaskClick, enableDrag }) {
-  const statusLabel = TASK_STATUS_LABELS[status];
-  const statusColors = TASK_STATUS_COLORS[status];
+  const statusLabel = TASK_STATUS_LABELS[status] || status;
+  const statusColors = TASK_STATUS_COLORS[status] || "bg-gray-100 border-gray-300";
   const { setNodeRef, isOver } = useDroppable({ id: status, data: { status } });
 
   return (
@@ -62,6 +62,12 @@ function DraggableTaskCard({ task, projectId, onTaskClick, enableDrag }) {
     disabled: !enableDrag,
   });
 
+  // Disabled dnd-kit attributes mark the entire card aria-disabled.
+  // In the public read-only board, keep the task link accessible.
+  if (!enableDrag) {
+    return <TaskCard task={task} projectId={projectId} onClick={onTaskClick} />;
+  }
+
   const style = {
     transform: transform ? CSS.Translate.toString(transform) : undefined,
     opacity: isDragging ? 0.6 : 1,
@@ -91,8 +97,15 @@ export default function KanbanBoard({
   const [tasksByStatus, setTasksByStatus] = useState({});
   const [activeTaskId, setActiveTaskId] = useState(null);
   const columnOrder = useMemo(
-    () => (workflowStates.length ? workflowStates : Object.values(TASK_STATUSES)),
-    [workflowStates]
+    () => [
+      ...new Set([
+        ...(Array.isArray(workflowStates) && workflowStates.length
+          ? workflowStates
+          : Object.values(TASK_STATUSES)),
+        ...tasks.map(getTaskStatus),
+      ]),
+    ],
+    [workflowStates, tasks]
   );
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -119,10 +132,6 @@ export default function KanbanBoard({
 
     setTasksByStatus(grouped);
   }, [tasks, columnOrder]);
-
-  const handleTaskClick = () => {
-    // Navigation handled by TaskCard links
-  };
 
   const activeTask = useMemo(
     () => tasks.find((task) => task.id === activeTaskId),
@@ -207,7 +216,6 @@ export default function KanbanBoard({
               status={status}
               tasks={tasksByStatus[status] || []}
               projectId={projectId}
-              onTaskClick={handleTaskClick}
               enableDrag={enableDrag}
             />
           ))}
@@ -225,7 +233,7 @@ export default function KanbanBoard({
       <div className="mt-4 text-sm text-gray-500 text-center">
         {enableDrag
           ? "💡 Faites glisser les cartes pour changer de colonne ou ouvrez la tâche pour plus d’actions."
-          : "💡 Ouvrez une tâche pour mettre à jour son statut et ses détails."}
+          : "Ouvrez une tâche pour consulter ses détails."}
       </div>
     </div>
   );

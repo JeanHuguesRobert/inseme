@@ -1,7 +1,7 @@
 ---
 title: ✅ @inseme/brique-tasks - Missions & Collaborative Kanban
 author: unknown
-date: '2026-01-09'
+date: "2026-01-09"
 document_role: source
 document_kind: documentation
 visibility: public
@@ -11,7 +11,7 @@ provenance:
   origin_type: repository
   origin_repository: JeanHuguesRobert/inseme
   origin_ref: abb374c
-  origin_date: '2026-01-09'
+  origin_date: "2026-01-09"
   derived_from: []
 review:
   status: unreviewed
@@ -21,7 +21,6 @@ affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Co
 language: en
 status: working-paper
 ---
-
 
 # ✅ @inseme/brique-tasks - Missions & Collaborative Kanban
 
@@ -84,38 +83,36 @@ packages/brique-tasks/
 
 ## Survey restoration and contributive campaigns
 
-Tracked by [#209](https://github.com/JeanHuguesRobert/inseme/issues/209),
-under [#59](https://github.com/JeanHuguesRobert/inseme/issues/59).
-Survey's durable representations are groups with metadata type `mission` or
-`task_project`, and posts with metadata type `task` and `group_id`.
-A project can link to a mission by `linked_mission_id`; the mission's
-`linked_task_project_ids` is a legacy inverse reference. Membership and
-task assignment are not evidence of contribution or accomplishment.
+Tracked by [#209](https://github.com/JeanHuguesRobert/inseme/issues/209), under
+[#59](https://github.com/JeanHuguesRobert/inseme/issues/59). Survey's durable representations are
+groups with metadata type `mission` or `task_project`, and posts with metadata type `task` and
+`group_id`. A project can link to a mission by `linked_mission_id`; the mission's
+`linked_task_project_ids` is a legacy inverse reference. Membership and task assignment are not
+evidence of contribution or accomplishment.
 
-| Survey page | Inseme reuse / remaining integration |
-| --- | --- |
-| MissionsPage | MissionCard; situated listing missing |
-| MissionCreate | MissionForm; route and situated write missing |
-| MissionDetail | Existing page incorrectly queries missions; restore linked projects and participation |
-| TaskProjectsPage | ProjectList / TaskProjectCard; situated listing missing |
-| TaskProjectCreate | Restore project creation using existing group representation |
-| TaskProjectDetail | KanbanBoardPage / KanbanBoard; provide project, tasks and workflow states |
-| TaskCreate / TaskEdit | TaskForm and taskHelpers; restore situated writes |
-| TaskDetail | TaskCard / TaskCommandPanel; restore detail and commands |
+| Survey page           | Inseme reuse / remaining integration                                                  |
+| --------------------- | ------------------------------------------------------------------------------------- |
+| MissionsPage          | MissionCard; situated public listing in ProjectList                                   |
+| MissionCreate         | MissionForm; route and situated write missing                                         |
+| MissionDetail         | Situated group lookup and linked projects restored; participation write pending       |
+| TaskProjectsPage      | ProjectList / TaskProjectCard; situated public listing restored                       |
+| TaskProjectCreate     | Restore project creation using existing group representation                          |
+| TaskProjectDetail     | KanbanBoardPage / KanbanBoard; situated tasks and workflow restored in read-only mode |
+| TaskCreate / TaskEdit | TaskForm and taskHelpers; restore situated writes                                     |
+| TaskDetail            | TaskCard and read-only detail restored; commands pending                              |
 
-The first source-level slice, `src/lib/missionContribution.js`, adapts an
-already resolved, instance-local project and linked mission to the existing
+The first source-level slice, `src/lib/missionContribution.js`, adapts an already resolved,
+instance-local project and linked mission to the existing
 [Contributive Service](https://github.com/JeanHuguesRobert/cogentia/tree/main/apps/contributive-service)
 ([generic contract #319](https://github.com/JeanHuguesRobert/cogentia/issues/319),
-[#320](https://github.com/JeanHuguesRobert/cogentia/issues/320)).
-The service's current HTTP implementation uses a copy reference to accept a
-contribution; this is an implementation constraint, not a requirement of the
-generic Campaign protocol. The caller must resolve the binding and both group
-records from the same authorized instance, using trusted configuration.
-The adapter verifies the campaign/mission/copy association and returns the
-registrar's pending receipt. It neither creates a store nor authenticates a
-contributor, records a commitment, changes task status, nor invents accounting.
-The caller must not retry a submission automatically after an ambiguous response.
+[#320](https://github.com/JeanHuguesRobert/cogentia/issues/320)). The service's current HTTP
+implementation uses a copy reference to accept a contribution; this is an implementation constraint,
+not a requirement of the generic Campaign protocol. The caller must resolve the binding and both
+group records from the same authorized instance, using trusted configuration. The adapter verifies
+the campaign/mission/copy association and returns the registrar's pending receipt. It neither
+creates a store nor authenticates a contributor, records a commitment, changes task status, nor
+invents accounting. The caller must not retry a submission automatically after an ambiguous
+response.
 
 Run the fixture tests from the Inseme root:
 
@@ -125,14 +122,45 @@ CONTRIBUTIVE_SERVICE_MODULE=/absolute/path/to/cogentia/apps/contributive-service
   node --test packages/brique-tasks/test/missionContribution.service.mjs
 ```
 
-The latter starts the actual service on loopback with a temporary SQLite
-database and two fictitious campaigns. No production campaign is used.
-The tests establish source-level association and receipt semantics, not live
-civic authorization or tenant isolation. The adapter is not yet exposed by a
-civic route. Restore the situated read model and bind the adapter to the
-qualified civic instance backend before enabling participation; do not
-substitute globally visible legacy group queries. Use #78 as a biodiversity
-application, not a separate mission engine.
+The latter starts the actual service on loopback with a temporary SQLite database and two fictitious
+campaigns. No production campaign is used. The tests establish source-level association and receipt
+semantics, not live civic authorization or tenant isolation. The adapter is not yet exposed by a
+civic route. Bind the adapter to the qualified civic instance backend before enabling participation;
+do not substitute globally visible legacy group queries. Use #78 as a biodiversity application, not
+a separate mission engine.
+
+### Situated public read slice
+
+The ordered migration `20261229225406_civic_scoped_groups_posts.sql` restores the original generic
+groups/posts representations with explicit instance references and a composite group foreign key. It
+is not a second social, campaign or task store; coordinate reuse with #207 (social/groups). Full
+metadata is retained. The public Tasks projection is explicit: a public row's content and metadata
+are published together; legacy private metadata must not be imported as public by default. Internal
+author IDs are not exposed as columns. Private and deleted rows are excluded, including public tasks
+under private or deleted projects. Other public collectives' published rows remain public;
+application reads are situated by instance. No automatic import, publication, authoring,
+participation or membership is implied.
+
+The existing /projects routes and the historical /missions and /tasks links are included in the
+Corte brique profile. The public read-only Kanban shows observed tasks, including actual statuses
+omitted from an old workflow definition. Directory counts and membership counts are not invented
+when unavailable. The adapter distinguishes an unavailable backend from an empty directory.
+
+```sh
+node --test packages/brique-tasks/test/taskDirectory.test.js
+PGLITE_MODULE=/path/to/pglite/dist/index.js \
+  node apps/platform/scripts/test-civic-scoped-groups-posts.mjs
+ESBUILD_MODULE=/path/to/esbuild/lib/main.js PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs \
+  node --test apps/platform/scripts/civic-tasks.browser.test.mjs
+```
+
+The SQL test uses temporary PostgreSQL (PGlite) with two fixture instances. The browser test uses
+Chromium, the actual React components and Supabase client with intercepted HTTP, not production
+credentials or data. It exercises the profile-selected routes and a missing-table response. The
+migration has not been applied to JHN by this slice; live qualification belongs to the coordinated
+#59/#93 integration. Next: use #30 situated attribution for creation, membership and task writes,
+and bind the existing contribution adapter to a trusted situated campaign reference. No new campaign
+engine is needed.
 
 ---
 

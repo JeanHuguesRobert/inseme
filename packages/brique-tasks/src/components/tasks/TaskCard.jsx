@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 import {
-  getTaskStatus,
   getTaskPriority,
   getTaskAssignees,
   getTaskLabels,
@@ -9,12 +8,7 @@ import {
   isTaskBlocked,
   getTaskTitleFromPost,
 } from "../../lib/taskHelpers.js";
-import {
-  TASK_STATUS_LABELS,
-  TASK_STATUS_COLORS,
-  TASK_PRIORITY_ICONS,
-  TASK_PRIORITY_COLORS,
-} from "../../lib/taskMetadata.js";
+import { TASK_PRIORITY_ICONS, TASK_PRIORITY_COLORS } from "../../lib/taskMetadata.js";
 
 /**
  * Task Card Component
@@ -22,7 +16,6 @@ import {
  * Compact card for displaying a task in Kanban board or list view
  */
 export default function TaskCard({ task, projectId, compact = false, onClick, draggable = false }) {
-  const status = getTaskStatus(task);
   const priority = getTaskPriority(task);
   const assignees = getTaskAssignees(task);
   const labels = getTaskLabels(task);
@@ -30,7 +23,7 @@ export default function TaskCard({ task, projectId, compact = false, onClick, dr
   const overdue = isTaskOverdue(task);
   const blocked = isTaskBlocked(task);
 
-  const taskUrl = `/tasks/${projectId}/task/${task.id}`;
+  const taskUrl = `/projects/kanban/${projectId}/task/${task.id}`;
 
   const title = getTaskTitleFromPost(task);
 

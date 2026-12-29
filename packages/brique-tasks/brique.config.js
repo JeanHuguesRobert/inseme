@@ -12,13 +12,23 @@ export default {
     {
       path: "/projects/kanban/:id",
       component: "./src/pages/KanbanBoardPage",
-      protected: true,
+      protected: false,
     },
     {
       path: "/projects/mission/:id",
       component: "./src/pages/MissionDetail",
       protected: false,
     },
+    {
+      path: "/projects/kanban/:id/task/:taskId",
+      component: "./src/pages/TaskDetail",
+      protected: false,
+    },
+    { path: "/missions", component: "./src/pages/ProjectList", protected: false },
+    { path: "/missions/:id", component: "./src/pages/MissionDetail", protected: false },
+    { path: "/tasks", component: "./src/pages/ProjectList", protected: false },
+    { path: "/tasks/:id", component: "./src/pages/KanbanBoardPage", protected: false },
+    { path: "/tasks/:id/task/:taskId", component: "./src/pages/TaskDetail", protected: false },
   ],
   menuItems: [
     {

@@ -1,19 +1,39 @@
-import React from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import KanbanBoard from "../components/tasks/KanbanBoard";
+import { useTaskDirectory } from "./useTaskDirectory.js";
 
 export default function KanbanBoardPage() {
   const { id } = useParams();
-  
-  // KanbanBoard expects a 'project' prop or id? 
-  // Let's assume it takes an id or fetches it. 
-  // Checking typical implementation, often it needs a project object.
-  // For now, let's pass the ID and let the component handle or wrapping fetch.
-  
-  // Actually, checking previous file view of KanbanBoard might be good, but let's assume standard prop pattern.
+  const { directory, project, error } = useTaskDirectory(id);
   return (
-    <div className="h-[calc(100vh-64px)] w-full overflow-hidden">
-       <KanbanBoard projectId={id} />
-    </div>
+    <main className="container mx-auto space-y-4 p-4">
+      <Link to="/projects" className="underline">
+        Projets &amp; Actions
+      </Link>
+      {error ? (
+        <p role="alert">{error}</p>
+      ) : !directory ? (
+        <p>Chargement…</p>
+      ) : !project ? (
+        <p>Projet introuvable.</p>
+      ) : (
+        <>
+          <h1 className="text-2xl font-bold">{project.project.name}</h1>
+          <p className="whitespace-pre-wrap">{project.project.description}</p>
+          {project.mission && (
+            <Link className="underline" to={"/projects/mission/" + project.mission.id}>
+              {project.mission.name}
+            </Link>
+          )}
+          <h2 className="text-xl font-bold">Tâches publiques ({project.tasks.length})</h2>
+          <KanbanBoard
+            tasks={project.tasks}
+            projectId={id}
+            workflowStates={project.project.metadata?.project_details?.workflow_states || []}
+            canEdit={false}
+          />
+        </>
+      )}
+    </main>
   );
 }

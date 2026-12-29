@@ -1,55 +1,54 @@
-import React, { useState, useEffect } from "react";
-import { getSupabase } from "@inseme/cop-host";
 import { Link } from "react-router-dom";
 import TaskProjectCard from "../components/tasks/TaskProjectCard";
+import MissionCard from "../components/missions/MissionCard";
+import { linkedMission } from "../lib/taskDirectory.js";
+import { useTaskDirectory } from "./useTaskDirectory.js";
 
 export default function ProjectList() {
-  const [projects, setProjects] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    async function load() {
-       const { data } = await getSupabase()
-         .from("missions") // Assuming missions table or tasks with type 'project'
-         .select("*")
-         .order("created_at", { ascending: false });
-       
-       setProjects(data || []);
-       setLoading(false);
-    }
-    load();
-  }, []);
-
+  const { directory, error } = useTaskDirectory();
   return (
-    <div className="container mx-auto p-4">
-      <div className="flex justify-between items-center mb-6">
-         <h1 className="text-2xl font-bold">Projets & Actions</h1>
-         <Link to="/propositions/new" className="hidden px-4 py-2 bg-black text-white rounded">
-            + Nouveau Projet
-         </Link>
-      </div>
-      {loading ? (
-        <div>Chargement...</div>
+    <main className="container mx-auto space-y-6 p-4">
+      <h1 className="text-2xl font-bold">Projets &amp; Actions</h1>
+      {error ? (
+        <p role="alert">{error}</p>
+      ) : !directory ? (
+        <p>Chargement…</p>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-           {projects.map(proj => (
-             <div key={proj.id}>
-                {/* Fallback to simple card or reuse TaskProjectCard if compatible */}
-                <div className="border rounded p-4 shadow-sm hover:shadow-md transition bg-white">
-                    <h3 className="text-xl font-bold mb-2">{proj.title}</h3>
-                    <p className="text-gray-600 line-clamp-2">{proj.description}</p>
-                    <div className="mt-4 flex justify-between items-center">
-                        <Link to={`/projects/kanban/${proj.id}`} className="text-blue-600 hover:underline">
-                            Voir le Kanban
-                        </Link>
-                        <span className="text-xs bg-gray-100 px-2 py-1 rounded">{proj.status}</span>
-                    </div>
-                </div>
-             </div>
-           ))}
-           {projects.length === 0 && <p>Aucun projet actif.</p>}
-        </div>
+        <>
+          <section>
+            <h2 className="text-xl font-bold mb-4">Missions publiques</h2>
+            {directory.missions.length ? (
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {directory.missions.map((mission) => (
+                  <MissionCard key={mission.id} mission={mission} />
+                ))}
+              </div>
+            ) : (
+              <p>Aucune mission publique.</p>
+            )}
+          </section>
+          <section>
+            <h2 className="text-xl font-bold mb-4">Projets publics</h2>
+            {directory.projects.length ? (
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {directory.projects.map((project) => (
+                  <TaskProjectCard
+                    key={project.id}
+                    project={project}
+                    linkedMission={linkedMission(directory, project)}
+                    taskStats={null}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p>Aucun projet public.</p>
+            )}
+          </section>
+        </>
       )}
-    </div>
+      <Link to="/" className="underline">
+        Retour à l’accueil
+      </Link>
+    </main>
   );
 }

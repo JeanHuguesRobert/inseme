@@ -8,13 +8,13 @@ export default function MissionCard({ mission }) {
   const location = getMetadata(mission, "location");
   const tags = getMetadata(mission, "tags", []);
   const missionDetails = getMetadata(mission, "mission_details", {});
-  const memberCount = mission.group_members?.[0]?.count || 0;
+  const memberCount = mission.group_members?.[0]?.count;
 
   const startDate = missionDetails.start_date ? new Date(missionDetails.start_date) : null;
 
   return (
     <Link
-      to={`/missions/${mission.id}`}
+      to={`/projects/mission/${mission.id}`}
       className="theme-card p-6 block hover:translate-y-[-4px] transition-transform border-l-4 border-l-primary-500"
     >
       {/* Header */}
@@ -99,7 +99,9 @@ export default function MissionCard({ mission }) {
       {/* Footer avec stats */}
       <div className="flex items-center justify-between text-sm text-gray-500 pt-3 border-t border-gray-200">
         <span className="font-bold">
-          {memberCount} bénévole{memberCount !== 1 ? "s" : ""}
+          {memberCount == null
+            ? "Participation non renseignée"
+            : `${memberCount} bénévole${memberCount !== 1 ? "s" : ""}`}
         </span>
         {missionDetails.max_volunteers && (
           <span className="text-xs">Max: {missionDetails.max_volunteers}</span>
