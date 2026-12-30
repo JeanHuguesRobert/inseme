@@ -211,10 +211,15 @@ Conséquences opérationnelles pour les paquets de #59 :
   principale et ses briques existantes ; les instances les consomment
   selon leur configuration. Ne pas développer de fork ou de parcours
   applicatif parallèle propre à LePP, U Pertitellu ou Corsica2038.
-- Le serveur `fracta/pertitellu-server.ts` est une surface d'intégration
-  de Platform : faire converger ses capacités vers le runtime générique
-  et les contrats communs, sans dupliquer les implémentations de
-  `src/App.jsx` et de ses briques. Réutiliser les acquis utiles.
+- L'adaptateur HTTP transitoire `fracta/civic-platform-server.mjs` est
+  écrit en JavaScript et commun aux instances de Platform. Faire converger
+  ses capacités vers le runtime générique et les contrats communs, sans
+  dupliquer les implémentations de `src/App.jsx` et de ses briques.
+  L'ancien nom `pertitellu-server.ts` ne subsiste provisoirement que comme
+  lanceur JavaScript de compatibilité de l'ExecStart protégé, à retirer
+  dès la bascule coordonnée du broker et de l'unité (#93, Cogentia #399).
+  Cet adaptateur n'est pas une nouvelle application ni une architecture
+  définitive. Réutiliser les acquis utiles.
 - Résoudre l'instance par le registre et sa configuration ; le nom de
   domaine est une adresse d'instance, non un sélecteur d'une application
   politique codée en dur. Les bindings nominatifs existants sont des

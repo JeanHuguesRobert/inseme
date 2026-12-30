@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { CIVIC_ORIGINS } from "../../../packages/cop-host/src/lib/instanceResolver.js";
-import { handlePertitelluRequest } from "../fracta/pertitellu-server.ts";
+import { handleCivicPlatformRequest } from "../fracta/civic-platform-server.mjs";
 import { createConsultationStore } from "../fracta/pertitellu-consultations.mjs";
 import { projectQuasquaraResults } from "../src/lib/quasquaraResults.js";
 import * as client from "../../../packages/brique-communes/src/lib/civicConsultationClient.js";
@@ -51,7 +51,7 @@ test("HTTP and browser client round-trip both historical schemas through real Po
   const originalFetch = globalThis.fetch;
   const originalStorage = Object.getOwnPropertyDescriptor(globalThis,"localStorage");
   const scalar = async (q,p=[]) => Object.values((await db.query(q,p)).rows[0])[0];
-  const request = (host,path="",body,fail=false,store) => handlePertitelluRequest(
+  const request = (host,path="",body,fail=false,store) => handleCivicPlatformRequest(
     new Request("https://" + host + endpoint + path, {
       method: body === undefined ? "GET" : "POST",
       ...(body === undefined ? {} : { headers: {"Content-Type":"application/json"}, body: JSON.stringify(body) }),
@@ -139,7 +139,7 @@ test("HTTP and browser client round-trip both historical schemas through real Po
     Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{
       getItem:(k)=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),
     }});
-    globalThis.fetch = async (path,options) => handlePertitelluRequest(
+    globalThis.fetch = async (path,options) => handleCivicPlatformRequest(
       new Request("https://"+corte+path,options),{ ...database, consultations: store },identityFetch(corte));
     const clientQ = await client.getConsultationBySlug(qSlug);
     assert.equal(clientQ.id,qa);

@@ -4,7 +4,7 @@ import {
   CIVIC_ORIGINS,
   resolveCivicOrigin,
 } from "../../../packages/cop-host/src/lib/instanceResolver.js";
-import { handlePertitelluRequest, validatePublicDatabase } from "../fracta/pertitellu-server.ts";
+import { handleCivicPlatformRequest, validatePublicDatabase } from "../fracta/civic-platform-server.mjs";
 
 const db = { supabaseUrl: "https://example.invalid", supabaseAnonKey: "sb_publishable_fixture" };
 function fixture(host, overrides = {}) {
@@ -45,11 +45,11 @@ function fixture(host, overrides = {}) {
 test("all three civic origin contracts round-trip through the same HTTP handler and client", async () => {
   for (const [host, e] of Object.entries(CIVIC_ORIGINS)) {
     const value = await resolveCivicOrigin(host, (path) =>
-      handlePertitelluRequest(new Request("https://" + host + path), db, fixture(host))
+      handleCivicPlatformRequest(new Request("https://" + host + path), db, fixture(host))
     );
     assert.equal(value.instanceId, e.instanceId);
     assert.equal(value.displayName, e.displayName);
-    const health = await handlePertitelluRequest(
+    const health = await handleCivicPlatformRequest(
       new Request("https://" + host + "/health"),
       db,
       fixture(host)
@@ -68,7 +68,7 @@ test("alias collision, missing identity, unrecognized host and write fail closed
   const request = new Request("https://" + host + "/api/instance");
   assert.equal(
     (
-      await handlePertitelluRequest(
+      await handleCivicPlatformRequest(
         request,
         db,
         fixture(host, {
@@ -81,12 +81,12 @@ test("alias collision, missing identity, unrecognized host and write fail closed
     503
   );
   assert.equal(
-    (await handlePertitelluRequest(request, db, fixture(host, { instances: [] }))).status,
+    (await handleCivicPlatformRequest(request, db, fixture(host, { instances: [] }))).status,
     503
   );
   assert.equal(
     (
-      await handlePertitelluRequest(
+      await handleCivicPlatformRequest(
         new Request("https://jhn.baronsmariani.org/api/instance"),
         db,
         fixture(host)
@@ -96,7 +96,7 @@ test("alias collision, missing identity, unrecognized host and write fail closed
   );
   assert.equal(
     (
-      await handlePertitelluRequest(
+      await handleCivicPlatformRequest(
         new Request("https://" + host + "/api/instance", { method: "POST" }),
         db,
         fixture(host)

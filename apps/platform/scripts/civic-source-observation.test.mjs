@@ -9,7 +9,7 @@ test("only ordinary modifications to exact independent migration entrypoints are
     dirty:false, execution_dirty:false, worktree_dirty:true, independent_work_count:3,
   });
   for (const row of [`?? ${migration}`, ` D ${migration}`, ` T ${migration}`, `UU ${migration}`, ` M ${migration}.js`,
-    " M apps/platform/fracta/pertitellu-server.ts", " M pnpm-lock.yaml", " M packages/cop-host/src/lib/instanceResolver.js"]) {
+    " M apps/platform/fracta/pertitellu-server.ts", " M apps/platform/fracta/civic-platform-server.mjs", " M pnpm-lock.yaml", " M packages/cop-host/src/lib/instanceResolver.js"]) {
     assert.equal(classifyCivicWorktree(row+"\0").dirty,true,row);
   }
   assert.equal(classifyCivicWorktree("").worktree_dirty,false);

@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { handlePertitelluRequest } from "../fracta/pertitellu-server.ts";
+import { handleCivicPlatformRequest } from "../fracta/civic-platform-server.mjs";
 import { renderMarkdownStatic } from "../../../packages/ui/src/components/renderMarkdownStatic.js";
 
 const corte = "https://pertitellu.baronsmariani.org";
 const national = "https://lepp.baronsmariani.org";
 const db = { supabaseUrl: "https://example.invalid", supabaseAnonKey: "sb_publishable_fixture" };
 const request = (url, method = "GET") =>
-  handlePertitelluRequest(new Request(url, { method }), db, () => {
+  handleCivicPlatformRequest(new Request(url, { method }), db, () => {
     throw new Error("Unexpected database request");
   });
 test("Corte reads real committed public documents, search and pinned source; no database required", async () => {

@@ -1,5 +1,5 @@
 import test from "node:test";
-import { handlePertitelluRequest } from "../fracta/pertitellu-server.ts";
+import { handleCivicPlatformRequest } from "../fracta/civic-platform-server.mjs";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -108,7 +108,7 @@ test("private portfolio reconstructs verified historical Git/COP effects after r
       resolveSources: async (id) => repos[id] && { repository: repos[id], store },
     });
   const request = (person, name = host, path = "/api/civic/portfolio", method = "GET") =>
-    handlePertitelluRequest(
+    handleCivicPlatformRequest(
       new Request("https://" + name + path, {
         method,
         headers: person ? { Authorization: "Bearer " + person } : {},
@@ -190,7 +190,7 @@ test("private portfolio reconstructs verified historical Git/COP effects after r
   assert(!JSON.stringify(result).includes("subject:"));
   assert.equal((await read("Alex"))._stats.wiki_revisions, 1);
   assert.equal((await read("Camille", nationalHost))._stats.wiki_revisions, 0);
-  const inactive = await handlePertitelluRequest(
+  const inactive = await handleCivicPlatformRequest(
     new Request("https://" + host + "/api/civic/portfolio"),
     { supabaseUrl: "https://fixture.invalid", supabaseAnonKey: "sb_publishable_fixture" }
   );
