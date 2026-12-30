@@ -131,3 +131,96 @@ test("historical Wiki import rejects collisions and incomplete reconciliation", 
     prepareWikiImport([b, a], [], separate)
   );
 });
+
+test("social import preserves graph, missing targets and original metadata without inferring authority", async () => {
+  const { prepareSocialImport } = await import("./migrate-survey-to-pertitellu.js");
+  const date = "2025-11-01T10:00:00Z";
+  const common = { created_at: date, updated_at: date };
+  const group = {
+    id: "g",
+    name: "Mission",
+    created_by: "u",
+    metadata: { groupType: "mission", custom: "unchanged" },
+    ...common,
+  };
+  const post = {
+    id: "p",
+    author_id: "u",
+    content: "Historic",
+    metadata: { groupId: "g", title: "Original" },
+    ...common,
+  };
+  const source = {
+    groups: [group],
+    posts: [post],
+    group_members: [{ group_id: "g", user_id: "u", metadata: { role: "admin" }, ...common }],
+    comments: [{ id: "c", post_id: "p", user_id: "v", content: "Comment", ...common }],
+    reactions: [
+      {
+        id: "r",
+        target_type: "comment",
+        target_id: "c",
+        user_id: "u",
+        emoji: "👍",
+        created_at: date,
+      },
+    ],
+    content_subscriptions: [
+      { id: "s", content_type: "post", content_id: "p", user_id: "v", created_at: date },
+      { id: "orphan", content_type: "post", content_id: "gone", user_id: "v", created_at: date },
+    ],
+  };
+  const destinations = new Map([["groups:g", PERTITELLU_INSTANCE_ID]]);
+  const actors = new Map([
+    ["u", "target-u"],
+    ["v", "target-v"],
+  ]);
+  const publication = new Map([
+    ["groups:g", "public"],
+    ["posts:p", "public"],
+  ]);
+  const result = prepareSocialImport(source, destinations, actors, publication);
+  const by = new Map(result.map((r) => [r.key, r]));
+  assert.equal(result.length, 7);
+  assert.deepEqual(by.get("groups:g").source, group);
+  assert.equal(by.get("groups:g").target.metadata.type, "mission");
+  assert.equal(by.get("posts:p").target.group_id, "g");
+  assert.equal(by.get("posts:p").target.author_id, "target-u");
+  assert.equal(by.get("reactions:r").instance_id, PERTITELLU_INSTANCE_ID);
+  assert.equal(by.get("group_members:g:u").source.metadata.role, "admin");
+  assert.equal(by.get("group_members:g:u").target.metadata.role, undefined);
+  assert.equal(by.get("group_members:g:u").target.metadata.status, undefined);
+  assert.equal(by.get("content_subscriptions:orphan").target, null);
+  assert(by.get("content_subscriptions:orphan").issues.includes("missing_historical_target"));
+  assert.equal(source.groups[0].metadata.type, undefined);
+  const unresolved = prepareSocialImport(source, destinations, new Map(), publication);
+  assert(unresolved.every((r) => r.target === null));
+  const cross = new Map(destinations).set("posts:p", "56cc64dd-56a9-452d-8bac-d0fdd8b179e7");
+  assert(
+    prepareSocialImport(source, cross, actors, publication)
+      .find((r) => r.key === "posts:p")
+      .issues.includes("conflicting_destination")
+  );
+  assert(
+    prepareSocialImport(
+      source,
+      destinations,
+      actors,
+      new Map([
+        ["groups:g", "private"],
+        ["posts:p", "public"],
+      ])
+    )
+      .find((r) => r.key === "posts:p")
+      .issues.includes("private_parent")
+  );
+  assert.deepEqual(
+    prepareSocialImport(
+      { ...source, content_subscriptions: [...source.content_subscriptions].reverse() },
+      destinations,
+      actors,
+      publication
+    ),
+    result
+  );
+});
