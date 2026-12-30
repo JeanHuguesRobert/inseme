@@ -19,19 +19,22 @@ import process from "node:process";
  * they work (per jhrobert's explicit instruction: "privilegier l'ACP
  * officiel quand il fonctionne").
  *
- * NOT wired into any live systemd unit as of inseme#107 -- manual/local
- * verification only until the umbrella's later sub-issues (streaming,
- * error transparency, capability surface, resolver routing) have landed
- * and a separate live-wiring decision has been made.
+ * Historical qualification: #107's later September 26–27 correction
+ * verified a real Guide response under temporary Fracta2 routing, then
+ * restored Codex. The December 30 resident service-info did not advertise
+ * this node. Current residual integration belongs to #112, #111 and
+ * cogentia#305; see their latest checkpoints, not the September plan.
  *
- * Verified constraint worth flagging for that later decision:
- * pilots/reference-js/src/acp-executor.js's own boundedTimeout() clamps
- * prompt_timeout_ms to a hard 240_000ms ceiling regardless of what this
- * map requests (900_000ms default below). Through Magistral as it stands
- * today, this node would frequently time out before a human/agent
- * resolver notices and answers. Resolving that gap is exactly what
- * inseme#108 (SSE/session-update progress) is for -- a synchronous
- * 240s wait is not the intended live shape.
+ * Current client constraint (source inspected 2026-12-30):
+ * pilots/reference-js/src/acp-executor.js boundedTimeout() clamps
+ * prompt_timeout_ms to 240_000ms even when this map requests 900_000ms.
+ * session/update progress does NOT reset the request timer. #108 added
+ * optional progress, not durable waiting across a closed request. Do not
+ * interpret the map's timeout as the effective end-to-end wait or claim
+ * that streaming alone resolves this mismatch. Reconcile deferred work
+ * with the existing CPS/PCM and governed return path (#112, cogentia#336)
+ * before qualifying longer waits; do not simply increase the ceiling.
+ * Documentary reconciliation: cogentia#400.
  */
 export function createLocalContinuationAcpMap(env = process.env, platform = process.platform) {
   const configuredCommand = String(env.CONTINUATION_ACP_COMMAND || "").trim();
