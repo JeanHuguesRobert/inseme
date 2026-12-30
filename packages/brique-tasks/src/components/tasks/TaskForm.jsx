@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { TASK_PRIORITIES, TASK_PRIORITY_LABELS, TASK_STATUS_LABELS } from "../../lib/taskMetadata.js";
+import {
+  TASK_PRIORITIES,
+  TASK_PRIORITY_LABELS,
+  TASK_STATUS_LABELS,
+} from "../../lib/taskMetadata.js";
 
 const PRIORITY_VALUES = Object.values(TASK_PRIORITIES);
 
@@ -91,6 +95,7 @@ export default function TaskForm({
   onSubmit,
   submitting,
   submitLabel,
+  showAssignments = true,
 }) {
   const [formValues, setFormValues] = useState(() =>
     buildInitialState(initialValues, workflowStates)
@@ -324,35 +329,37 @@ export default function TaskForm({
           )}
         </div>
 
-        <div>
-          <p className="block text-sm font-bold text-gray-700 mb-2">Assignations</p>
-          <p className="text-xs text-gray-500 mb-3">
-            Choisissez les membres qui suivront la tâche (facultatif).
-          </p>
-          {assigneeOptions.length === 0 ? (
-            <p className="text-sm text-gray-500">Aucun membre disponible pour ce projet.</p>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {assigneeOptions.map((member) => (
-                <label
-                  key={member.id}
-                  className="flex items-center gap-3 p-3 border border-gray-200  hover:border-primary-300 cursor-pointer"
-                >
-                  <input
-                    type="checkbox"
-                    checked={formValues.assignees.includes(member.id)}
-                    onChange={() => toggleAssignee(member.id)}
-                    className="w-4 h-4 text-primary-600 rounded focus:ring-primary-500"
-                  />
-                  <div>
-                    <p className="text-sm font-medium text-gray-900">{member.name}</p>
-                    {member.role && <p className="text-xs text-gray-500">{member.role}</p>}
-                  </div>
-                </label>
-              ))}
-            </div>
-          )}
-        </div>
+        {showAssignments && (
+          <div>
+            <p className="block text-sm font-bold text-gray-700 mb-2">Assignations</p>
+            <p className="text-xs text-gray-500 mb-3">
+              Choisissez les membres qui suivront la tâche (facultatif).
+            </p>
+            {assigneeOptions.length === 0 ? (
+              <p className="text-sm text-gray-500">Aucun membre disponible pour ce projet.</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {assigneeOptions.map((member) => (
+                  <label
+                    key={member.id}
+                    className="flex items-center gap-3 p-3 border border-gray-200  hover:border-primary-300 cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={formValues.assignees.includes(member.id)}
+                      onChange={() => toggleAssignee(member.id)}
+                      className="w-4 h-4 text-primary-600 rounded focus:ring-primary-500"
+                    />
+                    <div>
+                      <p className="text-sm font-medium text-gray-900">{member.name}</p>
+                      {member.role && <p className="text-xs text-gray-500">{member.role}</p>}
+                    </div>
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="pt-4 border-t border-gray-200 flex justify-end">
           <button

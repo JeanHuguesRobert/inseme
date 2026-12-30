@@ -93,12 +93,12 @@ evidence of contribution or accomplishment.
 | Survey page           | Inseme reuse / remaining integration                                                  |
 | --------------------- | ------------------------------------------------------------------------------------- |
 | MissionsPage          | MissionCard; situated public listing in ProjectList                                   |
-| MissionCreate         | MissionForm; route and situated write missing                                         |
+| MissionCreate         | MissionForm and situated creation route restored                                      |
 | MissionDetail         | Situated group lookup and linked projects restored; participation write pending       |
 | TaskProjectsPage      | ProjectList / TaskProjectCard; situated public listing restored                       |
-| TaskProjectCreate     | Restore project creation using existing group representation                          |
+| TaskProjectCreate     | Situated creation with optional mission link restored                                 |
 | TaskProjectDetail     | KanbanBoardPage / KanbanBoard; situated tasks and workflow restored in read-only mode |
-| TaskCreate / TaskEdit | TaskForm and taskHelpers; restore situated writes                                     |
+| TaskCreate / TaskEdit | TaskForm creation restored; edition/assignment pending                                |
 | TaskDetail            | TaskCard and read-only detail restored; commands pending                              |
 
 The first source-level slice, `src/lib/missionContribution.js`, adapts an already resolved,
@@ -161,6 +161,41 @@ migration has not been applied to JHN by this slice; live qualification belongs 
 #59/#93 integration. Next: use #30 situated attribution for creation, membership and task writes,
 and bind the existing contribution adapter to a trusted situated campaign reference. No new campaign
 engine is needed.
+
+---
+
+### Situated creation slice
+
+The ordered migration `20261230223102_civic_tasks_creation.sql` builds on the restored generic
+groups/posts contract and the situated membership of #30. It restores the historical generic
+`group_members` relation for #209/#207 reuse. Creating a mission or project atomically creates the
+original organizer/admin membership. A task is created by a member of its project. These are
+group-local roles, not civic offices or global application roles.
+
+The existing MissionForm and TaskForm are reused with a scoped creation operation; ProjectCreate
+restores a project with an optional existing mission reference. New creation is an explicit
+publication of the object and its attribution. The creator, instance and attribution are resolved
+from the existing session and membership, not arbitrary fields supplied by the form. The stable
+object UUID plus the creation fingerprint ensures exact replay without overwriting later edits. The
+returned receipt identifies the persisted object, not a COP Act, completed contribution or Kudos
+valuation.
+
+`group_members` is generic, not a second registry of Usagers or Campaigns. Voluntary mission
+applications, withdrawal, project member management, assignment, edition and workflow transitions
+remain to be reconnected. The historical data import must reconcile its own provenance and source
+identities; this creation path must not be used to impersonate historical authors.
+
+```sh
+node --test packages/brique-tasks/test/taskCreation.test.js
+PGLITE_MODULE=/path/to/pglite/dist/index.js \
+  node --test apps/platform/scripts/test-civic-tasks-creation.mjs
+```
+
+The existing Chromium route fixture now also exercises the three creation forms, the fixed Auth
+bearer and the returned object navigation, with intercepted HTTP. The PostgreSQL fixture
+independently exercises the real creation SQL, ownership, replay and cross-instance constraints.
+Neither fixture creates a production object; the two Tasks migrations are still pending on JHN at
+the source qualification checkpoint.
 
 ---
 

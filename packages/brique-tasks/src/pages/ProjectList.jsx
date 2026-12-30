@@ -9,6 +9,14 @@ export default function ProjectList() {
   return (
     <main className="container mx-auto space-y-6 p-4">
       <h1 className="text-2xl font-bold">Projets &amp; Actions</h1>
+      <nav className="flex gap-4">
+        <Link className="underline" to="/projects/mission/new">
+          Créer une mission
+        </Link>
+        <Link className="underline" to="/projects/new">
+          Créer un projet
+        </Link>
+      </nav>
       {error ? (
         <p role="alert">{error}</p>
       ) : !directory ? (

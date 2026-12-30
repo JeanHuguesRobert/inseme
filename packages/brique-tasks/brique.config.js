@@ -29,6 +29,16 @@ export default {
     { path: "/tasks", component: "./src/pages/ProjectList", protected: false },
     { path: "/tasks/:id", component: "./src/pages/KanbanBoardPage", protected: false },
     { path: "/tasks/:id/task/:taskId", component: "./src/pages/TaskDetail", protected: false },
+    { path: "/projects/mission/new", component: "./src/pages/MissionCreate", protected: false },
+    { path: "/projects/new", component: "./src/pages/ProjectCreate", protected: false },
+    {
+      path: "/projects/kanban/:id/task/new",
+      component: "./src/pages/TaskCreate",
+      protected: false,
+    },
+    { path: "/missions/new", component: "./src/pages/MissionCreate", protected: false },
+    { path: "/tasks/new", component: "./src/pages/ProjectCreate", protected: false },
+    { path: "/tasks/:id/new", component: "./src/pages/TaskCreate", protected: false },
   ],
   menuItems: [
     {

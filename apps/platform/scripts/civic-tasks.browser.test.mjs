@@ -21,7 +21,7 @@ const routeElements = selected
   .join("\n");
 
 test("historical links navigate to a scoped mission, project, Kanban and task", async () => {
-  assert.equal(selected.length, 9);
+  assert.equal(selected.length, 15);
   const a = "10000000-0000-4000-8000-000000000001";
   const b = "10000000-0000-4000-8000-000000000002";
   const m = "30000000-0000-4000-8000-000000000001";
@@ -60,10 +60,42 @@ test("historical links navigate to a scoped mission, project, Kanban and task", 
   });
   try {
     const page = await browser.newPage();
-    page.setDefaultTimeout(5000);
+    page.setDefaultTimeout(8000);
+    page.setDefaultNavigationTimeout(10000);
     const errors = [];
     const calls = [];
     let unavailable = false;
+    const createdGroups = [];
+    const createdTasks = [];
+    const writes = [];
+    // The existing client reads the same persisted Auth session as in the
+    // real application. The token is only a fixture, checked by the handler.
+    await page.addInitScript(() => {
+      const key = "sb-fixture-auth";
+      const part = btoa(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+      const body = btoa(
+        JSON.stringify({
+          sub: "20000000-0000-4000-8000-000000000001",
+          exp: 4102444800,
+          role: "authenticated",
+        })
+      );
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          access_token: part + "." + body + ".fixture",
+          refresh_token: "fixture-refresh",
+          expires_at: 4102444800,
+          expires_in: 3600,
+          token_type: "bearer",
+          user: {
+            id: "20000000-0000-4000-8000-000000000001",
+            email: "fixture@example.invalid",
+            aud: "authenticated",
+          },
+        })
+      );
+    });
     page.on("pageerror", (e) => errors.push(e.message));
     await page.route("**/*", async (route) => {
       const url = new URL(route.request().url());
@@ -75,6 +107,35 @@ test("historical links navigate to a scoped mission, project, Kanban and task", 
         });
       if (url.pathname.startsWith("/rest/v1/")) {
         const table = url.pathname.split("/").pop();
+        if (table === "civic_tasks_create") {
+          const body = route.request().postDataJSON();
+          if (
+            body.p_instance_id !== a ||
+            !/^Bearer .*\.fixture$/.test(route.request().headers().authorization || "")
+          )
+            return route.fulfill({ status: 403, json: { message: "fixture_invalid_actor" } });
+          writes.push(body);
+          const { p_id: id, p_kind: kind, p_parent_id: parent, p_data: data } = body;
+          if (kind === "task")
+            createdTasks.push({
+              id,
+              group_id: parent,
+              instance_id: a,
+              visibility: "public",
+              content: "# " + data.title + "\n\n" + data.description,
+              metadata: { type: "task", group_id: parent, task_details: { status: data.status } },
+            });
+          else
+            createdGroups.push({
+              id,
+              instance_id: a,
+              name: data.title,
+              description: data.description,
+              visibility: "public",
+              metadata: { type: kind, linked_mission_id: parent },
+            });
+          return route.fulfill({ json: { id, instance_id: a, kind, status: "created" } });
+        }
         calls.push({
           table,
           instance: url.searchParams.get("instance_id"),
@@ -114,6 +175,7 @@ test("historical links navigate to a scoped mission, project, Kanban and task", 
                 visibility: "public",
                 metadata: { type: "task_project" },
               },
+              ...createdGroups,
             ],
           });
         if (table === "posts")
@@ -127,6 +189,7 @@ test("historical links navigate to a scoped mission, project, Kanban and task", 
                 content: "# Tâche fictive\n\nDétail fictif",
                 metadata: { type: "task", group_id: p, task_details: { status: "review" } },
               },
+              ...createdTasks,
             ],
           });
         return route.abort();
@@ -162,6 +225,41 @@ test("historical links navigate to a scoped mission, project, Kanban and task", 
     await page.goto("https://fixture.invalid/tasks");
     await page.getByRole("heading", { name: "Projets & Actions" }).waitFor();
     assert.ok(page.url().endsWith("/tasks"));
+    console.log("read routes passed");
+    await page.getByRole("link", { name: "Créer une mission" }).click();
+    await page.getByLabel("Titre de la mission").fill("Nouvelle mission");
+    await page.getByRole("button", { name: "Publier la mission" }).click();
+    await page
+      .getByRole("heading", { name: "Nouvelle mission" })
+      .waitFor()
+      .catch(async (e) => {
+        console.error(
+          "creation diagnostic",
+          await page.locator("body").innerText(),
+          errors,
+          writes
+        );
+        throw e;
+      });
+    console.log("mission passed");
+    assert.equal(writes[0].p_kind, "mission");
+    await page.goto("https://fixture.invalid/tasks/new");
+    await page.getByLabel("Nom du projet").fill("Nouveau projet");
+    await page.getByLabel("Mission associée").selectOption(writes[0].p_id);
+    await page.getByRole("button", { name: "Publier le projet" }).click();
+    await page.getByRole("heading", { name: "Nouveau projet" }).waitFor();
+    console.log("project passed");
+    assert.equal(writes[1].p_parent_id, writes[0].p_id);
+    await page.getByRole("link", { name: "Créer une tâche" }).click();
+    await page.getByLabel("Titre de la tâche").fill("Nouvelle tâche");
+    await page.getByLabel("Description", { exact: true }).fill("Texte");
+    await page.getByRole("button", { name: "Publier la tâche" }).click();
+    await page.getByRole("heading", { name: "Nouvelle tâche" }).waitFor();
+    assert.equal(writes[2].p_parent_id, writes[1].p_id);
+    assert.deepEqual(
+      writes.map((w) => w.p_kind),
+      ["mission", "task_project", "task"]
+    );
     unavailable = true;
     await page.goto("https://fixture.invalid/projects");
     await page

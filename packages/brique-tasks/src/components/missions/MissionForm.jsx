@@ -1,16 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  getSupabase,
-  getDisplayName,
-  createGroupMetadata,
-  appendOrMergeLastModifiedBy,
-} from "@inseme/cop-host";
-
 /**
  * Formulaire de création/édition de mission (basé sur les groupes)
  */
-export default function MissionForm({ mission = null, currentUser }) {
+export default function MissionForm({ mission = null, onSave, submitting = false, error = null }) {
   const navigate = useNavigate();
   const isEditing = !!mission;
 
@@ -24,9 +17,6 @@ export default function MissionForm({ mission = null, currentUser }) {
     tags: mission?.metadata?.tags?.join(", ") || "",
   });
 
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-
   function handleChange(e) {
     const { name, value } = e.target;
     setFormData((prev) => ({
@@ -35,98 +25,20 @@ export default function MissionForm({ mission = null, currentUser }) {
     }));
   }
 
-  async function handleSubmit(e) {
+  function handleSubmit(e) {
     e.preventDefault();
-
-    if (!currentUser) {
-      setError("Vous devez être connecté");
-      return;
-    }
-
-    if (!formData.title.trim()) {
-      setError("Le titre est requis");
-      return;
-    }
-
-    try {
-      setLoading(true);
-      setError(null);
-
-      const tagsArray = formData.tags
+    onSave({
+      title: formData.title.trim(),
+      description: formData.description,
+      location: formData.location || null,
+      start_date: formData.startDate || null,
+      end_date: formData.endDate || null,
+      max_volunteers: formData.maxVolunteers ? Number(formData.maxVolunteers) : null,
+      tags: formData.tags
         .split(",")
-        .map((t) => t.trim())
-        .filter((t) => t.length > 0);
-
-      const missionDetails = {
-        location: formData.location,
-        start_date: formData.startDate,
-        end_date: formData.endDate,
-        max_volunteers: formData.maxVolunteers ? parseInt(formData.maxVolunteers) : null,
-        status: "open", // Default status
-      };
-
-      let metadata = createGroupMetadata("mission", {
-        location: formData.location,
-        tags: tagsArray,
-        mission_details: missionDetails,
-      });
-
-      // Stamp lastModifiedBy for audit trail
-      metadata = appendOrMergeLastModifiedBy(metadata, {
-        id: currentUser.id,
-        displayName: getDisplayName(currentUser),
-      });
-
-      if (isEditing) {
-        // Update existing mission (group)
-        const { error: updateError } = await getSupabase()
-          .from("groups")
-          .update({
-            name: formData.title,
-            description: formData.description,
-            metadata,
-          })
-          .eq("id", mission.id);
-
-        if (updateError) throw updateError;
-
-        navigate(`/missions/${mission.id}`);
-      } else {
-        // Create new mission (group)
-        const { data: newMission, error: insertError } = await getSupabase()
-          .from("groups")
-          .insert({
-            name: formData.title,
-            description: formData.description,
-            created_by: currentUser.id,
-            metadata,
-          })
-          .select()
-          .single();
-
-        if (insertError) throw insertError;
-
-        // Add creator as organizer (member)
-        await getSupabase()
-          .from("group_members")
-          .insert({
-            group_id: newMission.id,
-            user_id: currentUser.id,
-            metadata: {
-              role: "organizer",
-              status: "confirmed",
-              schemaVersion: 1,
-            },
-          });
-
-        navigate(`/missions/${newMission.id}`);
-      }
-    } catch (err) {
-      console.error("Error saving mission:", err);
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
+        .map((tag) => tag.trim())
+        .filter(Boolean),
+    });
   }
 
   return (
@@ -145,11 +57,12 @@ export default function MissionForm({ mission = null, currentUser }) {
       >
         {/* Titre */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
+          <label htmlFor="mission-title" className="block text-sm font-medium text-gray-700 mb-2">
             Titre de la mission *
           </label>
           <input
             type="text"
+            id="mission-title"
             name="title"
             value={formData.title}
             onChange={handleChange}
@@ -246,10 +159,10 @@ export default function MissionForm({ mission = null, currentUser }) {
         <div className="flex gap-3 pt-4">
           <button
             type="submit"
-            disabled={loading}
+            disabled={submitting}
             className="flex-1 px-4 py-2 bg-primary-600 text-white hover:bg-primary-700 disabled:bg-gray-400 font-bold"
           >
-            {loading ? "Enregistrement..." : isEditing ? "Mettre à jour" : "Créer la mission"}
+            {submitting ? "Enregistrement..." : isEditing ? "Mettre à jour" : "Publier la mission"}
           </button>
           <button
             type="button"

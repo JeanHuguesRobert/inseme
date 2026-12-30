@@ -26,6 +26,9 @@ export default function KanbanBoardPage() {
             </Link>
           )}
           <h2 className="text-xl font-bold">Tâches publiques ({project.tasks.length})</h2>
+          <Link className="underline" to={"/projects/kanban/" + id + "/task/new"}>
+            Créer une tâche
+          </Link>
           <KanbanBoard
             tasks={project.tasks}
             projectId={id}

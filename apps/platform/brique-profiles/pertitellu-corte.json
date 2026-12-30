@@ -77,7 +77,7 @@
     },
     {
       "id": "tasks",
-      "routes": ["/projects", "/projects/mission/:id", "/projects/kanban/:id", "/projects/kanban/:id/task/:taskId", "/missions", "/missions/:id", "/tasks", "/tasks/:id", "/tasks/:id/task/:taskId"],
+      "routes": ["/projects", "/projects/mission/:id", "/projects/kanban/:id", "/projects/kanban/:id/task/:taskId", "/missions", "/missions/:id", "/tasks", "/tasks/:id", "/tasks/:id/task/:taskId", "/projects/mission/new", "/projects/new", "/projects/kanban/:id/task/new", "/missions/new", "/tasks/new", "/tasks/:id/new"],
       "functions": [],
       "edge_functions": []
     },
