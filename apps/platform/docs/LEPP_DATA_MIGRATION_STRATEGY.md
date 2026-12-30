@@ -3,8 +3,8 @@ title: Stratégie de Migration des Données — LePP (lepp.fr / Pertitellu-Corte
 author: Jean Hugues Noël Robert, baron Mariani
 affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Corsica
 date: '2026-09-15'
-last_modified_at: '2026-09-15'
-version: '0.1'
+last_modified_at: '2026-12-30'
+version: '0.2'
 status: working-paper
 license: CC BY-SA 4.0
 language: fr
@@ -22,7 +22,106 @@ review:
   reviewed_by: []
 ---
 
-# Stratégie de Migration des Données — LePP (lepp.fr / Pertitellu-Corte)
+# Stratégie de Migration des Données — Survey → Inseme Platform
+
+## Orientation du Principal — 30 décembre 2026
+
+Le Petit Parti national ([lepp.baronsmariani.org](https://lepp.baronsmariani.org))
+est l'incarnation cible, avec au minimum la parité fonctionnelle de Survey
+et la reprise effective des données historiques disponibles. U Pertitellu
+reste l'incarnation de Corte ; Corsica2038 celle de la Corse. Voir la
+[matrice de parité](LEPP_SURVEY_TO_INSEME_PARITY.md) et les paquets
+[#59](https://github.com/JeanHuguesRobert/inseme/issues/59) et
+[#30](https://github.com/JeanHuguesRobert/inseme/issues/30).
+Les trois identités sont distinctes dans le même hébergement JHN.
+
+Cette orientation supplante l'affectation systématique à Corte et le
+basculement de lepp.fr du plan historique ci-dessous. Le rattachement
+de chaque objet dépend de sa provenance, de son objet et de son autorité ;
+la parité nationale n'implique pas que les actes cortenais deviennent
+nationaux. Partager par référence quand cela suffit.
+
+### Identité et transparence de la plateforme civique
+
+Périmètre : `apps/platform` dans son incarnation civique (actes, communes,
+fil, group, democracy, map, ophelia, tasks, wiki et fonctions transversales).
+Ne pas étendre cette règle à Agora temps réel, Cyrnea, Olé Olé ou aux
+façades personnelles de John.
+
+- **Visiteur** : non authentifié. **Usager** : personne inscrite dans
+  `users`, représentée telle qu'elle est vue depuis la plateforme (Jumeau
+  Documentaire situé). Aucun Jumeau Personnel, AgentInstance ni mandat
+  n'est créé implicitement. L'association facultative à un Jumeau Personnel
+  existant relève de #34.
+- Les informations volontairement communiquées par l'Usager à la plateforme,
+  adresse électronique authentifiée comprise, ont vocation à être publiques
+  dans le respect des lois. Sans choix éclairé de cette participation
+  publique, la personne reste visiteur. Les secrets instrumentaux, données
+  de tiers et données personnelles de John sont distincts.
+- Préserver les consentements historiques comme faits historiques. Un ancien
+  `public_profile=true` ou un consentement général ne prouve pas l'adhésion
+  à cette nouvelle règle, les anciens textes promettant la confidentialité
+  de l'adresse électronique. Les profils anciens gardent leurs références ;
+  recueillir le choix de participation publique avant publication nouvelle
+  des adresses. Ne pas traiter les anciens comptes anonymes ou l'acteur IA
+  comme des Usagers humains authentifiés.
+- La table technique `public.users` du projet JHN est mutualisée : la
+  représentation publique des Usagers civiques doit distinguer inscription
+  consentie et compte technique, sans exposer l'ensemble des comptes
+  de John. Préserver la correction des droits d'écriture du rôle ; un
+  rôle historique ne confère pas automatiquement une autorité nouvelle.
+
+### Récupération effective de la source — 30 décembre
+
+Projet historique Kudocracy `opnotbjrbphwcezaqgim` : restauration
+administrative depuis INACTIVE vers ACTIVE_HEALTHY ; accès SQL confirmé,
+Data API REST toujours indisponible (HTTP 503 avec les clés publiques
+anon et publishable). Ce n'est pas une réactivation du runtime Survey.
+Projet cible JHN `ndiysuhzmztatpxbkezn` inchangé.
+
+Inventaire SQL exact : 3 profils, 13 comptes Auth (11 anonymes, 2 comptes
+avec email confirmé liés aux profils ; le troisième profil est IA),
+2 consentements généraux version 1.0, 17 Wiki, 16 traces git_sync_log,
+2 consultations actives (une locale, une nationale) et zéro réponse,
+5 groupes, 4 appartenances, 9 posts, 1 commentaire, 1 réaction,
+9 abonnements, 1 proposition, 1 vote, 2 tags, 1 association
+proposition-tag et zéro délégation. 454 cortideri_items, 486 document_sources,
+519 knowledge_chunks, 617 retrieval_chunks ; 1 collectivité,
+1 municipal_transparency, 10 deadline_template, 15 legal_status_registry.
+Un bucket public-documents contient un objet. Les 69 messages d'assemblée
+et leur salle ne relèvent pas de la présente parité civique. La table
+public.users source n'a pas de colonne email ; le lien Auth est donc
+nécessaire. Ces comptes et lignes ne sont pas encore importés.
+
+### Reprise et réconciliation
+
+1. Préserver une source récupérable à accès approprié et une provenance
+   stable (projet, table, identifiant, version/dates et empreinte quand utile).
+   Distinguer les données déjà publiques, celles dont la visibilité doit
+   être réconciliée et les secrets instrumentaux. Aucun dump nominatif
+   dans Git public.
+2. Réconcilier identifiants historiques, comptes Auth existants et
+   représentations situées ; pas d'écrasement d'un UUID en conflit,
+   pas d'adhésion, mandat, qualification électorale ou Act COP inventé.
+   L'import est un événement nouveau ; le fait historique garde date
+   et attribution d'origine.
+3. Réutiliser les contrats actifs : #32 Wiki Git-first, #207
+   profil/portefeuille/social, #208 consultations, #201 Kudocracy,
+   #209 missions/projets, #11 Ophélia, #185 hébergement/isolation.
+   Les anciens schémas ne sont pas automatiquement les contrats cibles.
+   Pour chaque ensemble vérifier compte exact, intégrité des références,
+   conservation des valeurs, idempotence et restitution fonctionnelle.
+4. Mesurer séparément disponibilité, reprise qualifiée et accessibilité
+   dans la plateforme nationale. Les fixtures et une route HTTP seule
+   ne suffisent pas à établir la parité.
+
+Le script historique `scripts/migrate-survey-to-pertitellu.js` est une
+bibliothèque de transformations candidates, pas un exportateur/importateur
+opérationnel. Son CLI n'effectue aucune mutation. Les transformations
+exigent désormais un rattachement civique explicite et ne fabriquent ni
+date d'origine ni vote neutre pour une valeur inconnue.
+
+## Plan historique (septembre 2026, supplanté par l'orientation ci-dessus)
 
 > **Cadre** : Migration _one-shot_ de la production historique Survey (`opnotbjrbphwcezaqgim`) et
 > des actifs spécifiques `lepp.fr` vers la plateforme Inseme hébergée sur la base Supabase d''Agent

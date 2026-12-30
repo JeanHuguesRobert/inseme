@@ -1,52 +1,55 @@
 #!/usr/bin/env node
 
 /**
- * migrate-survey-to-pertitellu.js
- * Script de migration one-shot : Survey Legacy -> Inseme Platform (pertitellu-corte hosted on John DB)
- *
- * Usage :
- *   node migrate-survey-to-pertitellu.js --dry-run
- *   node migrate-survey-to-pertitellu.js --export-json <output_dir>
- *   node migrate-survey-to-pertitellu.js --import-json <input_dir>
+ * Historical Survey transformation candidates, not a live importer.
+ * #30/#59: the caller must explicitly reconcile the destination and provenance.
+ * Do not turn missing/unknown historical values into new civic facts.
  */
 
-import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const PERTITELLU_INSTANCE_ID = "00000000-0000-0000-0000-000000000010";
-const JHN_ROOT_INSTANCE_ID = "00000000-0000-0000-0000-000000000001";
+import { CIVIC_ORIGINS } from "@inseme/cop-host/src/lib/instanceResolver.js";
 
-export function transformWikiRow(row, instanceId = PERTITELLU_INSTANCE_ID) {
+const CIVIC_DESTINATIONS = new Set(Object.values(CIVIC_ORIGINS).map((origin) => origin.instanceId));
+
+function requireDestination(instanceId) {
+  if (!CIVIC_DESTINATIONS.has(instanceId)) {
+    throw new Error("Explicit reconciled civic destination required");
+  }
+  return instanceId;
+}
+
+export function transformWikiRow(row, instanceId) {
   return {
     id: row.id,
-    instance_id: instanceId,
-    slug: String(row.slug).trim().toLowerCase(),
+    instance_id: requireDestination(instanceId),
+    slug: row.slug,
     title: row.title,
     content: row.content,
-    summary: row.summary || null,
-    author_id: row.author_id || null,
-    metadata: row.metadata || { schemaVersion: 1 },
-    created_at: row.created_at || new Date().toISOString(),
-    updated_at: row.updated_at || new Date().toISOString(),
+    summary: row.summary ?? null,
+    author_id: row.author_id ?? null,
+    metadata: row.metadata ?? null,
+    created_at: row.created_at ?? null,
+    updated_at: row.updated_at ?? null,
   };
 }
 
-export function transformPropositionRow(row, instanceId = PERTITELLU_INSTANCE_ID) {
+export function transformPropositionRow(row, instanceId) {
   return {
     id: row.id,
-    instance_id: instanceId,
+    instance_id: requireDestination(instanceId),
     title: row.title,
     description: row.description,
-    author_id: row.author_id || null,
-    status: row.status || "active",
-    metadata: row.metadata || { schemaVersion: 1 },
-    created_at: row.created_at || new Date().toISOString(),
-    updated_at: row.updated_at || new Date().toISOString(),
+    author_id: row.author_id ?? null,
+    status: row.status ?? null,
+    metadata: row.metadata ?? null,
+    created_at: row.created_at ?? null,
+    updated_at: row.updated_at ?? null,
   };
 }
 
-export function transformVoteRow(row, instanceId = PERTITELLU_INSTANCE_ID) {
+export function transformVoteRow(row, instanceId) {
   let voteValue = row.vote_value;
   if (voteValue === true || voteValue === "true" || voteValue === "for" || voteValue === "pour") {
     voteValue = "approve";
@@ -57,51 +60,46 @@ export function transformVoteRow(row, instanceId = PERTITELLU_INSTANCE_ID) {
     voteValue === "contre"
   ) {
     voteValue = "disapprove";
-  } else if (!["approve", "disapprove", "neutral", "false_choice"].includes(voteValue)) {
-    voteValue = "neutral";
+  } else if (![null, "approve", "disapprove", "neutral", "false_choice"].includes(voteValue)) {
+    throw new Error("Unrecognized historical vote value");
   }
 
   return {
     id: row.id,
-    instance_id: instanceId,
+    instance_id: requireDestination(instanceId),
     user_id: row.user_id,
     proposition_id: row.proposition_id,
     vote_value: voteValue,
-    delegated_from_user_id: row.delegated_from_user_id || null,
-    metadata: row.metadata || {},
-    created_at: row.created_at || new Date().toISOString(),
-    updated_at: row.updated_at || new Date().toISOString(),
+    delegated_from_user_id: row.delegated_from_user_id ?? null,
+    metadata: row.metadata ?? null,
+    created_at: row.created_at ?? null,
+    updated_at: row.updated_at ?? null,
   };
 }
 
-export function transformDelegationRow(row, instanceId = PERTITELLU_INSTANCE_ID) {
+export function transformDelegationRow(row, instanceId) {
   return {
     id: row.id,
-    instance_id: instanceId,
+    instance_id: requireDestination(instanceId),
     delegator_id: row.delegator_id,
     delegate_id: row.delegate_id,
-    tag_id: row.tag_id || null,
-    status: row.status || "active",
-    metadata: row.metadata || { schemaVersion: 1 },
-    created_at: row.created_at || new Date().toISOString(),
-    updated_at: row.updated_at || new Date().toISOString(),
+    tag_id: row.tag_id ?? null,
+    status: row.status ?? null,
+    metadata: row.metadata ?? null,
+    created_at: row.created_at ?? null,
+    updated_at: row.updated_at ?? null,
   };
-}
-
-async function main() {
-  const args = process.argv.slice(2);
-  const isDryRun = args.includes("--dry-run");
-
-  console.log("=================================================");
-  console.log("📦 LEPP / SURVEY -> INSEME PLATFORM MIGRATOR");
-  console.log(`Target Instance ID : ${PERTITELLU_INSTANCE_ID} (pertitellu-corte)`);
-  console.log(`Host Twin Root     : ${JHN_ROOT_INSTANCE_ID} (jhn)`);
-  console.log(`Mode               : ${isDryRun ? "DRY-RUN (audit only)" : "STANDARD"}`);
-  console.log("=================================================");
-
-  console.log("✔ Transformation rules loaded for wiki_pages, propositions, votes, delegations.");
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main().catch(console.error);
+  if (process.argv.slice(2).join(" ") !== "--dry-run") {
+    console.error(
+      "Transformation candidates only; no export or import implemented. Use --dry-run."
+    );
+    process.exitCode = 2;
+  } else {
+    console.log(
+      "Historical Survey transformation candidates loaded; no source read or target write."
+    );
+  }
 }
