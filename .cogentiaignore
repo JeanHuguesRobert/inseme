@@ -1,5 +1,6 @@
 # Inseme — non-research markdown files.
-# Built-in defaults (README, LICENSE, TODO, CHANGELOG, …) are always applied.
+# Built-in exclusions (LICENSE, TODO, CHANGELOG, …) are applied by Cogentia;
+# README.md is no longer excluded by default.
 #
 # Inseme is the deployable platform; most of its markdown is engineering
 # documentation, not research. Only the platform-architecture documents
@@ -27,8 +28,8 @@ docs/biodiversite-guide-demarrage.md
 docs/atlas-biodiversite-contexte-sig.md
 
 # Brique- packages — engineering modules, not research deliverables.
-# (Their READMEs are covered by the default README.md rule. Their internal
-#  specs / roadmaps / changelogs are engineering documentation.)
+# (Their READMEs, internal specs, roadmaps and changelogs remain covered
+#  by this package-level rule.)
 packages/brique-*/**
 
 # Other engineering packages — same reasoning. The cop-core package stays
@@ -40,7 +41,13 @@ packages/cop-host/docs/**
 packages/cop-kernel/**
 packages/cop-prolog/**
 packages/kudocracy/**
-packages/magistral/**
+# Magistral's README.md and CAPABILITY_RESOLUTION.md are explicit public
+# architecture sources, not archived engineering material (cogentia#400).
+# Preserve the existing exclusion of the other current package documents.
+packages/magistral/COMPETITION_LEADERBOARD.md
+packages/magistral/STATUS.md
+packages/magistral/implementation_plan.md
+packages/magistral/docs/**
 packages/models/**
 packages/ophelia/**
 packages/room/**
