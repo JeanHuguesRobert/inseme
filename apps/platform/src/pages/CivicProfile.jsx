@@ -8,7 +8,9 @@ import {
   bindCivicProfileSession,
   declareCivicProfile,
   isPersonalCivicAccount,
+  PUBLIC_PARTICIPATION_TERMS_VERSION,
   readCivicProfile,
+  withdrawCivicProfile,
 } from "../lib/civicProfile.js";
 
 /** Private SPA slice; the public civic facade is activated separately by #93. */
@@ -22,6 +24,9 @@ export default function CivicProfile({ instance }) {
         Retour à l’accueil
       </Link>
       <h1 className="text-3xl font-bold">Votre profil citoyen</h1>
+      <Link to="/users" className="underline">
+        Annuaire public des usagers
+      </Link>
       <p className="text-lg">{instance?.displayName}</p>
       {loading ? (
         <p>Chargement de votre session…</p>
@@ -45,7 +50,7 @@ export default function CivicProfile({ instance }) {
         </section>
       ) : (
         <SituatedProfile
-          key={instance?.instanceId + ":" + accountId}
+          key={instance?.instanceId + ":" + accountId + ":" + (session.user.email || "")}
           instance={instance}
           supabase={supabase}
           session={session}
@@ -60,6 +65,9 @@ function SituatedProfile({ instance, supabase, session }) {
   const [result, setResult] = useState(null);
   const [declaration, setDeclaration] = useState({ busy: false });
   const [name, setName] = useState("");
+  const [acceptPublic, setAcceptPublic] = useState(false);
+  const email = session.user.email;
+  const canPublish = Boolean(email && session.user.email_confirmed_at);
   const profile = result?.profile;
   const error = result?.error;
   const busy = declaration.busy;
@@ -85,14 +93,37 @@ function SituatedProfile({ instance, supabase, session }) {
 
   async function declare(event) {
     event.preventDefault();
-    if (busy || profile?.status !== "unregistered") return;
+    if (
+      busy ||
+      !acceptPublic ||
+      !canPublish ||
+      !["unregistered", "consent_required"].includes(profile?.status)
+    )
+      return;
     setDeclaration({ busy: true });
     try {
       const bound = bindCivicProfileSession(supabase, instance, session);
-      const value = await declareCivicProfile(bound, instance, accountId, name);
+      const value = await declareCivicProfile(bound, instance, accountId, name, {
+        email,
+        termsVersion: PUBLIC_PARTICIPATION_TERMS_VERSION,
+      });
       setResult({ profile: value });
       setDeclaration({ busy: false });
       setName("");
+      setAcceptPublic(false);
+    } catch (err) {
+      setDeclaration({ busy: false, error: err.message });
+    }
+  }
+
+  async function withdraw() {
+    if (busy || !profile?.canWithdraw) return;
+    setDeclaration({ busy: true });
+    try {
+      const bound = bindCivicProfileSession(supabase, instance, session);
+      setResult({ profile: await withdrawCivicProfile(bound, instance, accountId) });
+      setAcceptPublic(false);
+      setDeclaration({ busy: false });
     } catch (err) {
       setDeclaration({ busy: false, error: err.message });
     }
@@ -107,11 +138,21 @@ function SituatedProfile({ instance, supabase, session }) {
       ) : profile.status === "registered" ? (
         <section className="space-y-2 rounded border p-4">
           <h2 className="text-xl font-semibold">{profile.declaredName}</h2>
-          <p>Participation déclarée sur cette instance.</p>
+          <p>Participation publique sur cette instance.</p>
+          <p>Adresse électronique publique : {profile.email}</p>
           <p>
             Votre nom est déclaré par vous ; votre identité civile n’est pas vérifiée par cette
             déclaration.
           </p>
+          <button
+            type="button"
+            className="rounded border px-4 py-2"
+            onClick={withdraw}
+            disabled={busy}
+          >
+            Retirer votre participation publique
+          </button>
+          {declaration.error && <p role="alert">{declaration.error}</p>}
         </section>
       ) : profile.status === "inactive" ? (
         <p>Votre participation n’est pas active.</p>
@@ -133,20 +174,62 @@ function SituatedProfile({ instance, supabase, session }) {
             required
             maxLength={160}
           />
-          <button type="submit" className="rounded border px-4 py-2 font-semibold" disabled={busy}>
-            {busy ? "Enregistrement…" : "Déclarer votre participation"}
+          <p>
+            Les données et contributions que vous communiquez à la plateforme en votre nom sont
+            publiques, y compris les opinions politiques que vous choisissez d'exprimer.
+          </p>
+          <p>
+            Adresse électronique destinée à la publication :{" "}
+            <strong>{email || "Non disponible"}</strong>.
+          </p>
+          {!canPublish && <p>Confirmez votre adresse électronique pour participer publiquement.</p>}
+          <label className="flex items-start gap-2">
+            <input
+              type="checkbox"
+              checked={acceptPublic}
+              onChange={(event) => setAcceptPublic(event.target.checked)}
+              required
+            />
+            <span>
+              J’accepte explicitement la{" "}
+              <Link to="/legal/terms" className="underline">
+                participation publique
+              </Link>
+              , y compris la publication de mon adresse électronique et de mes contributions. Sans
+              cet accord, je peux consulter la plateforme en tant que visiteur.
+            </span>
+          </label>
+          <button
+            type="submit"
+            className="rounded border px-4 py-2 font-semibold"
+            disabled={busy || !acceptPublic || !canPublish}
+          >
+            {busy ? "Enregistrement…" : "Participer publiquement"}
           </button>
           {declaration.error && <p role="alert">{declaration.error}</p>}
         </form>
       )}
-      {!error && (profile?.status === "registered" || profile?.status === "inactive") && (
-        <CivicTwinLink
-          instance={instance}
-          supabase={supabase}
-          session={session}
-          inactive={profile.status === "inactive"}
-        />
+      {!error && profile?.status !== "registered" && profile?.canWithdraw && (
+        <button
+          type="button"
+          className="rounded border px-4 py-2"
+          onClick={withdraw}
+          disabled={busy}
+        >
+          Retirer votre participation publique
+        </button>
       )}
+      {!error &&
+        (profile?.status === "registered" ||
+          profile?.status === "inactive" ||
+          profile?.status === "consent_required") && (
+          <CivicTwinLink
+            instance={instance}
+            supabase={supabase}
+            session={session}
+            inactive={profile.status !== "registered"}
+          />
+        )}
       {profile?.status === "registered" && !error && (
         <CivicPortfolio
           situatedInstanceId={instance.instanceId}

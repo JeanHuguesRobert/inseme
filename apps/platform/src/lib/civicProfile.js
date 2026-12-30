@@ -1,19 +1,34 @@
 import { createClient } from "@supabase/supabase-js";
-import { CIVIC_ORIGINS } from "@inseme/cop-host/src/lib/instanceResolver.js";
 import { ANONYMOUS_EMAIL } from "@inseme/cop-host/src/lib/permissions.js";
 
-// The instance is supplied by the existing origin-resolved bootstrap, not a
-// form field, an account's global profile, or the host's default instance.
+export const PUBLIC_PARTICIPATION_TERMS_VERSION = "platform-public-v1";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Consume the origin-resolved bootstrap contract, not another list of named
+// deployments. The SQL operation independently verifies the actual instance.
 function situatedInstance(instance) {
-  const match = Object.entries(CIVIC_ORIGINS).find(
-    ([host, binding]) =>
-      instance?.source === "civic-origin" &&
-      instance.instanceId === binding.instanceId &&
-      instance.subdomain === binding.slug &&
-      instance.metadata?.canonical_url === "https://" + host
-  );
-  if (!match) throw new Error("Instance citoyenne non résolue");
-  return match[1].instanceId;
+  const metadata = instance?.metadata;
+  const id = instance?.instanceId;
+  let canonical;
+  try {
+    canonical = new URL(metadata?.canonical_url);
+  } catch {
+    // Invalid bootstrap below.
+  }
+  if (
+    instance?.source !== "civic-origin" ||
+    !UUID.test(id || "") ||
+    metadata?.instance_id !== id ||
+    metadata?.deployment_kind !== "civic" ||
+    metadata?.application_profile !== "civic-platform" ||
+    canonical?.protocol !== "https:" ||
+    canonical.username ||
+    canonical.password ||
+    !instance.subdomain
+  )
+    throw new Error("Instance citoyenne non résolue");
+  return id;
 }
 
 // Use the existing human session, but bind each read/write to its exact JWT.
@@ -45,11 +60,12 @@ async function verifiedAccount(client, accountId) {
   if (error || !isPersonalCivicAccount(user) || user.id !== accountId) {
     throw new Error("Connectez-vous avec votre compte personnel.");
   }
+  return user;
 }
 
 export async function readCivicProfile(client, instance, accountId) {
   const instanceId = situatedInstance(instance);
-  await verifiedAccount(client, accountId);
+  const user = await verifiedAccount(client, accountId);
   const { data: attribution, error } = await client.rpc("civic_contribution_attribution", {
     p_instance_id: instanceId,
   });
@@ -73,6 +89,8 @@ export async function readCivicProfile(client, instance, accountId) {
       membershipRef: row.membership_ref,
       subjectRef: row.subject_ref,
       declaredName: row.declared_name,
+      email: user.email ?? null,
+      canWithdraw: true,
       attributionBasis: row.attribution_basis,
     };
   }
@@ -80,38 +98,114 @@ export async function readCivicProfile(client, instance, accountId) {
   // suspended, revoked or otherwise ineffective. Use the existing self RLS.
   const { data: membership, error: membershipError } = await client
     .from("civic_memberships")
-    .select("status")
+    .select("status,public_email")
     .eq("instance_id", instanceId)
     .maybeSingle();
   if (membershipError) throw new Error("Participation citoyenne indisponible");
-  return { status: membership ? "inactive" : "unregistered", instanceId };
+  return {
+    status: !membership
+      ? "unregistered"
+      : membership.status === "registered_member"
+        ? "consent_required"
+        : "inactive",
+    instanceId,
+    canWithdraw: Boolean(membership?.public_email),
+  };
 }
 
-export async function declareCivicProfile(client, instance, accountId, name) {
+export async function declareCivicProfile(client, instance, accountId, name, choice) {
   const instanceId = situatedInstance(instance);
   const declaredName = name.trim();
   if (!declaredName || [...declaredName].length > 160 || /[@\p{Cc}]/u.test(declaredName)) {
     throw new Error("Indiquez un nom de participation valide (160 caractères maximum).");
   }
+  const user = await verifiedAccount(client, accountId);
+  if (
+    !choice ||
+    choice.termsVersion !== PUBLIC_PARTICIPATION_TERMS_VERSION ||
+    !choice.email ||
+    choice.email !== user.email ||
+    !user.email_confirmed_at
+  ) {
+    throw new Error(
+      "Choisissez explicitement la participation publique avec votre adresse email confirmée."
+    );
+  }
   const before = await readCivicProfile(client, instance, accountId);
-  if (before.status === "registered") return before;
-  if (before.status !== "unregistered") throw new Error("Participation non active.");
-  await verifiedAccount(client, accountId);
+  if (
+    before.status === "registered" &&
+    before.declaredName === declaredName &&
+    before.email === choice.email
+  )
+    return before;
+  if (before.status === "inactive") throw new Error("Participation non active.");
   let error;
   try {
-    ({ error } = await client.from("civic_memberships").insert({
-      instance_id: instanceId,
-      declared_name: declaredName,
+    ({ error } = await client.rpc("civic_set_public_participation", {
+      p_instance_id: instanceId,
+      p_action: "publish",
+      p_declared_name: declaredName,
+      p_email: choice.email,
+      p_terms_version: choice.termsVersion,
     }));
   } catch (failure) {
     error = failure;
   }
-  // A concurrent declaration or ambiguous response is resolved by reading
-  // back the authoritative attribution, never by assuming the insert worked.
   const after = await readCivicProfile(client, instance, accountId);
-  if (after.status === "registered") return after;
-  if (error) throw new Error("La déclaration n’a pas été enregistrée.");
+  if (
+    after.status === "registered" &&
+    after.declaredName === declaredName &&
+    after.email === choice.email
+  )
+    return after;
+  if (error) throw new Error("La participation publique n’a pas été enregistrée.");
   throw new Error("Déclaration non confirmée.");
+}
+
+export async function withdrawCivicProfile(client, instance, accountId) {
+  const instanceId = situatedInstance(instance);
+  await verifiedAccount(client, accountId);
+  let error;
+  try {
+    ({ error } = await client.rpc("civic_set_public_participation", {
+      p_instance_id: instanceId,
+      p_action: "withdraw",
+    }));
+  } catch (failure) {
+    error = failure;
+  }
+  const after = await readCivicProfile(client, instance, accountId);
+  if (after.status !== "registered" && !after.canWithdraw) return after;
+  if (error) throw new Error("Le retrait de la participation publique n’a pas été enregistré.");
+  throw new Error("Retrait non confirmé.");
+}
+
+// Public civic User directory. No need for a personal session or direct
+// reads of the shared host users table.
+export async function readCivicPublicUsers(client, instance) {
+  const instanceId = situatedInstance(instance);
+  const { data, error } = await client.rpc("civic_public_users", { p_instance_id: instanceId });
+  if (error || !Array.isArray(data)) throw new Error("Annuaire citoyen indisponible");
+  return data.map((row) => {
+    if (
+      row.instance_id !== instanceId ||
+      !UUID.test(row.user_id || "") ||
+      !row.membership_ref ||
+      !row.subject_ref ||
+      !row.declared_name ||
+      !row.email
+    ) {
+      throw new Error("Annuaire citoyen incohérent");
+    }
+    return {
+      instanceId,
+      userId: row.user_id,
+      membershipRef: row.membership_ref,
+      subjectRef: row.subject_ref,
+      declaredName: row.declared_name,
+      email: row.email,
+    };
+  });
 }
 
 const TWIN_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

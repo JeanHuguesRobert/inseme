@@ -52,10 +52,14 @@ export default function LegalLinks() {
 }
 
 // Ou pour affichage intégré Markdown :
-export function LegalPage({ type }) {
+export function LegalPage({ type, civic = false }) {
   const isPrivacy = type === "privacy";
   const title = isPrivacy ? "Politique de confidentialité" : "Conditions d'utilisation";
-  const url = isPrivacy ? LEGAL_PATHS.PRIVACY_POLICY : LEGAL_PATHS.TERMS_OF_USE;
+  const url = civic
+    ? "/docs/civic-public-participation-v1.md"
+    : isPrivacy
+      ? LEGAL_PATHS.PRIVACY_POLICY
+      : LEGAL_PATHS.TERMS_OF_USE;
 
   return (
     <div className="min-h-screen bg-slate-50 py-12">

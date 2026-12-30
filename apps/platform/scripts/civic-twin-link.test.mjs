@@ -27,7 +27,12 @@ const origins = Object.entries(CIVIC_ORIGINS).map(([host, binding]) => ({
   source: "civic-origin",
   instanceId: binding.instanceId,
   subdomain: binding.slug,
-  metadata: { canonical_url: "https://" + host },
+  metadata: {
+    canonical_url: "https://" + host,
+    instance_id: binding.instanceId,
+    deployment_kind: "civic",
+    application_profile: "civic-platform",
+  },
   supabaseUrl: "https://example.invalid",
   supabaseAnonKey: "fixture",
 }));

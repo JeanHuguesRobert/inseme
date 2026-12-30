@@ -12,7 +12,12 @@ const origins = Object.entries(CIVIC_ORIGINS).map(([host, binding]) => ({
   source: "civic-origin",
   instanceId: binding.instanceId,
   subdomain: binding.slug,
-  metadata: { canonical_url: "https://" + host },
+  metadata: {
+    canonical_url: "https://" + host,
+    instance_id: binding.instanceId,
+    deployment_kind: "civic",
+    application_profile: "civic-platform",
+  },
   supabaseUrl: "https://fixture.invalid",
   supabaseAnonKey: "fixture-publishable-key",
 }));
@@ -23,17 +28,28 @@ test("the citizen can explicitly associate, revoke and switch situated profiles 
       contents: `
         import React from "react";
         import { createRoot } from "react-dom/client";
-        import { MemoryRouter } from "react-router-dom";
+        import { MemoryRouter, Routes, Route } from "react-router-dom";
         import CivicProfile from "./src/pages/CivicProfile.jsx";
+        import CivicUsers from "./src/pages/CivicUsers.jsx";
         const origins = ${JSON.stringify(origins)};
         const root = createRoot(document.getElementById("root"));
-        const supabase = { auth: { getUser: async token => ({data:{user:{id:token}}}) } };
-        window.show = (index, account = "account-a", email = undefined, is_anonymous = false) => {
+        import { createClient } from "@supabase/supabase-js";
+        const publicClient = createClient("https://fixture.invalid", "fixture-publishable-key", {accessToken: async () => window.fixtureSession?.session?.access_token || null});
+        const supabase = {
+          auth:{getUser:async token => ({data:{user:{...window.fixtureSession.session?.user,id:token}}})},
+          rpc:(...args)=>publicClient.rpc(...args)
+        };
+        window.show = (index, account = "account-a", email = account + "@example.invalid", is_anonymous = false) => {
           window.fixtureIndex = index;
           window.fixtureSession = { supabase, loading: false,
-            session: account ? { access_token: account, user: { id: account, email, is_anonymous } } : null };
+            session: account ? { access_token: account, user: { id: account, email, is_anonymous, email_confirmed_at: "2026-12-30T00:00:00Z" } } : null };
           root.render(React.createElement(MemoryRouter, null,
-            React.createElement(CivicProfile, {instance: origins[index]})));
+            React.createElement(Routes,null,
+              React.createElement(Route,{path:"/",element:React.createElement(CivicProfile,{instance:origins[index]})}),
+              React.createElement(Route,{path:"/profile",element:React.createElement(CivicProfile,{instance:origins[index]})}),
+              React.createElement(Route,{path:"/users",element:React.createElement(CivicUsers,{instance:origins[index]})}),
+              React.createElement(Route,{path:"/users/:id",element:React.createElement(CivicUsers,{instance:origins[index]})})
+            )));
         };
         window.fixtureAuth = {
           auth: {
@@ -113,6 +129,7 @@ test("the citizen can explicitly associate, revoke and switch situated profiles 
     twin_root_ref: "twin:fixture-jhn",
   };
   const links = new Map();
+  const publications = new Map();
   const calls = [];
   let unavailable = false;
   try {
@@ -136,12 +153,42 @@ test("the citizen can explicitly associate, revoke and switch situated profiles 
         });
       }
       const account = request.headers().authorization?.replace(/^Bearer /, "");
+      if (url.pathname === "/rest/v1/rpc/civic_set_public_participation") {
+        const args = request.postDataJSON();
+        const key = account + ":" + args.p_instance_id;
+        if (args.p_action === "publish") {
+          assert.equal(args.p_terms_version, "platform-public-v1");
+          assert.equal(args.p_email, "account-c@example.invalid");
+          publications.set(key, {
+            instance_id: args.p_instance_id,
+            user_id: a,
+            membership_ref: "membership:" + key,
+            subject_ref: "subject:declared:" + key,
+            declared_name: args.p_declared_name,
+            email: args.p_email,
+          });
+        } else publications.delete(key);
+        return route.fulfill({ json: null });
+      }
+      if (url.pathname === "/rest/v1/rpc/civic_public_users") {
+        const { p_instance_id } = request.postDataJSON();
+        return route.fulfill({
+          json: [...publications.values()].filter((p) => p.instance_id === p_instance_id),
+        });
+      }
       if (url.pathname === "/rest/v1/rpc/civic_contribution_attribution") {
         const { p_instance_id: instance } = request.postDataJSON();
         return route.fulfill({
           json:
             account === "account-c"
-              ? []
+              ? publications.has(account + ":" + instance)
+                ? [
+                    {
+                      ...publications.get(account + ":" + instance),
+                      attribution_basis: "authenticated_account_self_declaration",
+                    },
+                  ]
+                : []
               : [
                   {
                     instance_id: instance,
@@ -222,12 +269,29 @@ test("the citizen can explicitly associate, revoke and switch situated profiles 
     await page.evaluate(() => window.show(0, "account-c"));
     await page.getByRole("heading", { name: "Déclarez votre participation" }).waitFor();
     assert.equal(await page.getByRole("heading", { name: "Votre Jumeau Numérique" }).count(), 0);
+    await page.getByLabel("Nom de participation").fill("Camille publique");
+    assert.equal(
+      await page.getByRole("button", { name: "Participer publiquement" }).isDisabled(),
+      true
+    );
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: "Participer publiquement" }).click();
+    await page.getByText("Adresse électronique publique : account-c@example.invalid").waitFor();
+    await page.getByRole("link", { name: "Annuaire public des usagers" }).click();
+    await page.getByText("account-c@example.invalid", { exact: true }).waitFor();
+    await page.evaluate(() => window.show(0, null));
+    await page.getByText("account-c@example.invalid", { exact: true }).waitFor();
+    await page.getByRole("link", { name: "Votre participation" }).click();
+    await page.evaluate(() => window.show(0, "account-c"));
+    await page.getByRole("button", { name: "Retirer votre participation publique" }).click();
+    await page.getByRole("heading", { name: "Déclarez votre participation" }).waitFor();
+    assert.equal(publications.size, 0);
     await page.evaluate(() => window.show(0, null));
     await page.getByRole("heading", { name: "Déclarez votre participation" }).waitFor({
       state: "detached",
     });
     assert.equal(await page.getByRole("heading", { name: "Votre Jumeau Numérique" }).count(), 0);
-    assert.equal(calls.length, before);
+    assert.ok(calls.slice(before).every((c) => c.account === "account-c"));
     await page.getByRole("button", { name: "Se connecter avec son compte personnel" }).click();
     await page.getByRole("heading", { name: "Bienvenue" }).waitFor();
     assert.equal(await page.getByText("Continuer en tant qu'invité").count(), 0);

@@ -24,6 +24,7 @@ import PostEdit from "./pages/PostEdit";
 import PostLocationPicker from "./pages/PostLocationPicker";
 import UserProfile from "./pages/UserProfile";
 import CivicProfile from "./pages/CivicProfile";
+import CivicUsers from "./pages/CivicUsers";
 import { useSupabase } from "./contexts/SupabaseContext.jsx";
 import UserPage from "./pages/UserPage";
 import VotingDashboard from "../../../packages/brique-kudocracy/src/components/kudocracy/VotingDashboard";
@@ -115,8 +116,8 @@ function ConsultationQuestionnaireRoute({ historicalSlug }) {
 }
 
 export function App({ instance } = {}) {
-  const profilePage =
-    instance?.source === "civic-origin" ? <CivicProfile instance={instance} /> : <UserProfile />;
+  const civic = instance?.source === "civic-origin";
+  const profilePage = civic ? <CivicProfile instance={instance} /> : <UserProfile />;
   // Olé Olé façade: hide civic chrome; John remains the service agent.
   const oleoleFacade = typeof window !== "undefined" && isOleoleFacade();
 
@@ -147,7 +148,7 @@ export function App({ instance } = {}) {
                 <OleoleLegal />
               </LazyRoute>
             ) : (
-              <LegalPage type="terms" />
+              <LegalPage type="terms" civic={civic} />
             )
           }
         />
@@ -159,7 +160,7 @@ export function App({ instance } = {}) {
                 <OleoleLegal />
               </LazyRoute>
             ) : (
-              <LegalPage type="privacy" />
+              <LegalPage type="privacy" civic={civic} />
             )
           }
         />
@@ -247,8 +248,8 @@ export function App({ instance } = {}) {
           ))
         )}
 
-        <Route path="/privacy" element={<LegalPage type="privacy" />} />
-        <Route path="/terms" element={<LegalPage type="terms" />} />
+        <Route path="/privacy" element={<LegalPage type="privacy" civic={civic} />} />
+        <Route path="/terms" element={<LegalPage type="terms" civic={civic} />} />
         <Route path="/survey" element={<Survey />} />
         <Route path="/markdown-viewer" element={<MarkdownViewer />} />
         <Route path="/docs/*" element={<PublicFileHandler />} />
@@ -272,7 +273,11 @@ export function App({ instance } = {}) {
             </FeatureRoute>
           }
         />
-        <Route path="/users/:id" element={<UserPage />} />
+        {civic && <Route path="/users" element={<CivicUsers instance={instance} />} />}
+        <Route
+          path="/users/:id"
+          element={civic ? <CivicUsers instance={instance} /> : <UserPage />}
+        />
         <Route path="/dashboard" element={<HomeDashboard />} />
         <Route path="/user-dashboard" element={<UserDashboard />} />
         <Route path="/global-dashboard" element={<GlobalDashboard />} />
