@@ -28,11 +28,21 @@ test("the citizen can explicitly associate, revoke and switch situated profiles 
         const origins = ${JSON.stringify(origins)};
         const root = createRoot(document.getElementById("root"));
         const supabase = { auth: { getUser: async token => ({data:{user:{id:token}}}) } };
-        window.show = (index, account = "account-a") => {
+        window.show = (index, account = "account-a", email = undefined, is_anonymous = false) => {
+          window.fixtureIndex = index;
           window.fixtureSession = { supabase, loading: false,
-            session: account ? { access_token: account, user: { id: account } } : null };
+            session: account ? { access_token: account, user: { id: account, email, is_anonymous } } : null };
           root.render(React.createElement(MemoryRouter, null,
             React.createElement(CivicProfile, {instance: origins[index]})));
+        };
+        window.fixtureAuth = {
+          auth: {
+            signInWithPassword: async credentials => {
+              window.fixtureCredentials = credentials;
+              window.show(window.fixtureIndex, "account-a", credentials.email);
+              return { data: { user: { id: "account-a" } } };
+            }
+          }
         };
         window.show(0);
       `,
@@ -55,6 +65,33 @@ test("the citizen can explicitly associate, revoke and switch situated profiles 
           build.onResolve({ filter: /SupabaseContext\.jsx$/ }, () => ({
             path: "fixture-auth-context",
             namespace: "fixture",
+          }));
+          // Exercise the real AuthModal and shared Login; only replace its
+          // Auth service/context/config dependencies, never send a real login.
+          const authDependencies = {
+            "../../lib/supabase.js": "export const getSupabase = () => window.fixtureAuth;",
+            "@inseme/cop-host":
+              'export const ANONYMOUS_EMAIL = "anonymous@lepp.com"; export const useCurrentUser = () => ({});',
+            "../../common/config/instanceConfig.client.js":
+              "export const loadInstanceConfig = async () => {};",
+          };
+          build.onResolve({ filter: /.*/ }, (args) => {
+            if (!args.importer.endsWith("/common/AuthModal.jsx")) return;
+            if (Object.hasOwn(authDependencies, args.path)) {
+              return { path: args.path, namespace: "fixture-auth-dependency" };
+            }
+            if (args.path === "@inseme/ui") {
+              return { path: "fixture-ui-barrel", namespace: "fixture-ui" };
+            }
+          });
+          build.onLoad({ filter: /.*/, namespace: "fixture-ui" }, () => ({
+            contents: 'export { default as AuthModal } from "./components/UiAuthModal.jsx";',
+            resolveDir: fileURLToPath(new URL("../../../packages/ui/src", import.meta.url)),
+            loader: "js",
+          }));
+          build.onLoad({ filter: /.*/, namespace: "fixture-auth-dependency" }, (args) => ({
+            contents: authDependencies[args.path],
+            loader: "js",
           }));
           build.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({
             contents: "export function useSupabase() { return window.fixtureSession; }",
@@ -191,6 +228,25 @@ test("the citizen can explicitly associate, revoke and switch situated profiles 
     });
     assert.equal(await page.getByRole("heading", { name: "Votre Jumeau Numérique" }).count(), 0);
     assert.equal(calls.length, before);
+    await page.getByRole("button", { name: "Se connecter avec son compte personnel" }).click();
+    await page.getByRole("heading", { name: "Bienvenue" }).waitFor();
+    assert.equal(await page.getByText("Continuer en tant qu'invité").count(), 0);
+    await page.getByPlaceholder("votre@email.com").fill("fixture@example.invalid");
+    await page.locator('input[type="password"]').fill("fixture-not-a-real-password");
+    await page.getByRole("button", { name: "Se connecter", exact: true }).click();
+    await page.getByRole("button", { name: "Associer fixture-jhn" }).waitFor();
+    assert.deepEqual(await page.evaluate(() => window.fixtureCredentials), {
+      email: "fixture@example.invalid",
+      password: "fixture-not-a-real-password",
+    });
+    const afterLogin = calls.length;
+    await page.evaluate(() => window.show(0, "guest", "anonymous@lepp.com"));
+    await page.getByRole("button", { name: "Se connecter avec son compte personnel" }).waitFor();
+    assert.equal(await page.getByRole("heading", { name: "Votre Jumeau Numérique" }).count(), 0);
+    assert.equal(calls.length, afterLogin);
+    await page.evaluate(() => window.show(0, "anonymous", undefined, true));
+    await page.getByRole("button", { name: "Se connecter avec son compte personnel" }).waitFor();
+    assert.equal(calls.length, afterLogin);
     assert.equal(calls.filter((c) => c.action === "associate").length, 2);
     assert.equal(calls.filter((c) => c.action === "revoke").length, 1);
   } finally {

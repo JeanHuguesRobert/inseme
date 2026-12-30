@@ -1,18 +1,21 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import AuthModal from "../components/common/AuthModal.jsx";
 import CivicPortfolio from "../components/user/CivicPortfolio.jsx";
 import CivicTwinLink from "../components/user/CivicTwinLink.jsx";
 import { useSupabase } from "../contexts/SupabaseContext.jsx";
 import {
   bindCivicProfileSession,
   declareCivicProfile,
+  isPersonalCivicAccount,
   readCivicProfile,
 } from "../lib/civicProfile.js";
 
 /** Private SPA slice; the public civic facade is activated separately by #93. */
 export default function CivicProfile({ instance }) {
   const { supabase, session, loading } = useSupabase();
-  const accountId = session?.user?.id;
+  const accountId = isPersonalCivicAccount(session?.user) ? session.user.id : null;
+  const [showAuth, setShowAuth] = useState(false);
   return (
     <main className="mx-auto max-w-2xl space-y-6 p-6">
       <Link to="/" className="underline">
@@ -23,7 +26,23 @@ export default function CivicProfile({ instance }) {
       {loading ? (
         <p>Chargement de votre session…</p>
       ) : !accountId ? (
-        <p>Connectez-vous avec votre compte pour consulter votre participation.</p>
+        <section className="space-y-3">
+          <p>Connectez-vous avec votre compte pour consulter votre participation.</p>
+          <button
+            type="button"
+            className="rounded border px-4 py-2 font-semibold"
+            onClick={() => setShowAuth(true)}
+          >
+            Se connecter avec son compte personnel
+          </button>
+          {showAuth && (
+            <AuthModal
+              showAnonymous={false}
+              onClose={() => setShowAuth(false)}
+              onSuccess={() => setShowAuth(false)}
+            />
+          )}
+        </section>
       ) : (
         <SituatedProfile
           key={instance?.instanceId + ":" + accountId}

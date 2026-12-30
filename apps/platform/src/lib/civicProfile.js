@@ -33,16 +33,16 @@ export function bindCivicProfileSession(client, instance, session, factory = cre
   };
 }
 
+// Also used for presentation; verifiedAccount checks the current Auth service
+// response again before any civic RPC.
+export function isPersonalCivicAccount(user) {
+  return Boolean(user?.id && !user.is_anonymous && user.email?.toLowerCase() !== ANONYMOUS_EMAIL);
+}
+
 async function verifiedAccount(client, accountId) {
   const { data, error } = await client.auth.getUser();
   const user = data?.user;
-  if (
-    error ||
-    !user ||
-    user.id !== accountId ||
-    user.is_anonymous ||
-    user.email?.toLowerCase() === ANONYMOUS_EMAIL
-  ) {
+  if (error || !isPersonalCivicAccount(user) || user.id !== accountId) {
     throw new Error("Connectez-vous avec votre compte personnel.");
   }
 }
