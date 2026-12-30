@@ -11,11 +11,11 @@ BEGIN
     RAISE EXCEPTION 'fixture collision';
   END IF;
 END $$;
-INSERT INTO auth.users(id,email,raw_user_meta_data)
+INSERT INTO auth.users(id,email,raw_user_meta_data,email_confirmed_at,is_anonymous)
 VALUES
- ('18500000-0000-4000-8000-000000000001','fixture185-a@example.invalid','{"display_name":"Fixture A"}'),
- ('18500000-0000-4000-8000-000000000002','fixture185-b@example.invalid','{"display_name":"Fixture B"}'),
- ('18500000-0000-4000-8000-000000000003','fixture185-c@example.invalid','{"display_name":"Fixture C"}');
+ ('18500000-0000-4000-8000-000000000001','fixture185-a@example.invalid','{"display_name":"Fixture A"}',now(),false),
+ ('18500000-0000-4000-8000-000000000002','fixture185-b@example.invalid','{"display_name":"Fixture B"}',now(),false),
+ ('18500000-0000-4000-8000-000000000003','fixture185-c@example.invalid','{"display_name":"Fixture C"}',now(),false);
 INSERT INTO public.instances(id,canonical_slug,display_name,subject_ref,subject_root_ref,
  principal_id,status,deployment_kind,subject_kind,is_claimable)
 VALUES
@@ -58,21 +58,18 @@ BEGIN
     IF n<>0 THEN RAISE EXCEPTION 'host acquired collective authority'; END IF;
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
-  INSERT INTO public.civic_memberships(instance_id,declared_name)
-    VALUES('18500000-0000-4000-8000-000000000021','Fixture A');
+  PERFORM public.civic_set_public_participation('18500000-0000-4000-8000-000000000021','publish','Fixture A','fixture185-a@example.invalid','platform-public-v1');
 END $$;
 -- B declares separately in two collectives; identities cannot cross scopes.
 SELECT set_config('request.jwt.claims','{"sub":"18500000-0000-4000-8000-000000000002","role":"authenticated","user_metadata":{"role":"admin"}}',true);
 DO $$
 DECLARE a jsonb; b jsonb; n integer;
 BEGIN
-  INSERT INTO public.civic_memberships(instance_id,declared_name)
-    VALUES('18500000-0000-4000-8000-000000000021','Fixture B');
+  PERFORM public.civic_set_public_participation('18500000-0000-4000-8000-000000000021','publish','Fixture B','fixture185-b@example.invalid','platform-public-v1');
   IF EXISTS(SELECT 1 FROM public.civic_contribution_attribution('18500000-0000-4000-8000-000000000022')) THEN
     RAISE EXCEPTION 'attribution crossed scope';
   END IF;
-  INSERT INTO public.civic_memberships(instance_id,declared_name)
-    VALUES('18500000-0000-4000-8000-000000000022','Fixture B');
+  PERFORM public.civic_set_public_participation('18500000-0000-4000-8000-000000000022','publish','Fixture B','fixture185-b@example.invalid','platform-public-v1');
   SELECT to_jsonb(x) INTO a FROM public.civic_contribution_attribution('18500000-0000-4000-8000-000000000021') x;
   SELECT to_jsonb(x) INTO b FROM public.civic_contribution_attribution('18500000-0000-4000-8000-000000000022') x;
   IF a IS NULL OR b IS NULL OR a->>'subject_ref'=b->>'subject_ref' OR a->>'membership_ref'=b->>'membership_ref'
@@ -89,8 +86,7 @@ END $$;
 SELECT set_config('request.jwt.claims','{"sub":"18500000-0000-4000-8000-000000000003","role":"authenticated"}',true);
 DO $$
 BEGIN
-  INSERT INTO public.civic_memberships(instance_id,declared_name)
-    VALUES('18500000-0000-4000-8000-000000000022','Fixture C');
+  PERFORM public.civic_set_public_participation('18500000-0000-4000-8000-000000000022','publish','Fixture C','fixture185-c@example.invalid','platform-public-v1');
   IF EXISTS(SELECT 1 FROM public.civic_contribution_attribution('18500000-0000-4000-8000-000000000021')) THEN
     RAISE EXCEPTION 'nonparticipant received attribution';
   END IF;
