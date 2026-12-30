@@ -1,12 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-// Standalone historical transformation and its dedicated test are not inputs
+// Standalone historical transformation, its dedicated test and strategy note are not inputs
 // of the civic HTTP server or its runtime dependency qualification. This is
 // deliberately an exact exception, not a suffix or directory exclusion.
 const independentEntrypoints = new Set([
   "apps/platform/scripts/migrate-survey-to-pertitellu.js",
   "apps/platform/scripts/test-migrate-survey.test.js",
+  "apps/platform/docs/LEPP_DATA_MIGRATION_STRATEGY.md",
 ]);
 export function classifyCivicWorktree(status) {
   const rows = status.split("\0").filter(Boolean);
