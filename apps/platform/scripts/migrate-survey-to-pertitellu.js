@@ -8,8 +8,10 @@
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
 
 import { CIVIC_ORIGINS } from "@inseme/cop-host/src/lib/instanceResolver.js";
+import { normalizeSlug } from "../../../packages/brique-wiki/src/lib/wikiLinks.js";
 
 const CIVIC_DESTINATIONS = new Set(Object.values(CIVIC_ORIGINS).map((origin) => origin.instanceId));
 
@@ -33,6 +35,57 @@ export function transformWikiRow(row, instanceId) {
     created_at: row.created_at ?? null,
     updated_at: row.updated_at ?? null,
   };
+}
+
+// Prepare historical pages without asserting a historical COP Act.
+// Destination is explicitly reconciled per source page, never a default.
+export function prepareWikiImport(rows, syncRows, destinations) {
+  if (!Array.isArray(rows) || !Array.isArray(syncRows) || !(destinations instanceof Map))
+    throw new TypeError("Wiki rows, sync history and explicit destinations required");
+  const pages = new Map();
+  const slugs = new Set();
+  for (const row of rows) {
+    if (typeof row.id !== "string" || !row.id || pages.has(row.id))
+      throw new Error("Missing or duplicate historical Wiki identity");
+    if (
+      typeof row.slug !== "string" ||
+      !row.slug ||
+      typeof row.content !== "string" ||
+      typeof row.title !== "string" ||
+      !row.title.trim()
+    )
+      throw new Error("Invalid historical Wiki page");
+    const page = transformWikiRow(row, destinations.get(row.id));
+    const canonicalSlug = normalizeSlug(page.slug).toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(canonicalSlug))
+      throw new Error("Invalid normalized Wiki slug");
+    const key = page.instance_id + ":" + canonicalSlug;
+    if (slugs.has(key)) throw new Error("Historical Wiki slug collision: " + key);
+    slugs.add(key);
+    pages.set(row.id, {
+      ...page,
+      canonical_slug: canonicalSlug,
+      content_sha256: createHash("sha256").update(page.content, "utf8").digest("hex"),
+      sync_history: [],
+    });
+  }
+  for (const sync of syncRows) {
+    const page = pages.get(sync.page_id);
+    if (!page) throw new Error("Orphan historical Wiki sync reference");
+    if (typeof sync.commit_sha !== "string" || !/^[a-f0-9]{40}$/.test(sync.commit_sha))
+      throw new Error("Invalid historical Wiki sync SHA");
+    page.sync_history.push({
+      page_id: sync.page_id,
+      commit_sha: sync.commit_sha,
+      last_sync_date: sync.last_sync_date ?? null,
+      created_at: sync.created_at ?? null,
+    });
+  }
+  const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  for (const page of pages.values()) {
+    page.sync_history.sort((a, b) => compare(JSON.stringify(a), JSON.stringify(b)));
+  }
+  return [...pages.values()].sort((a, b) => compare(a.id, b.id));
 }
 
 export function transformPropositionRow(row, instanceId) {
