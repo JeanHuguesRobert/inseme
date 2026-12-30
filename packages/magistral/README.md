@@ -2,7 +2,7 @@
 title: 🌀 MAGISTRAL Protocol
 author: unknown
 date: '2026-06-12'
-last_modified_at: '2026-12-04'
+last_modified_at: '2026-12-30'
 document_role: source
 document_kind: documentation
 visibility: public
@@ -26,9 +26,12 @@ status: working-paper
 
 # 🌀 MAGISTRAL Protocol
 
-> **Agnostic Arbitration Layer for Large Language Models.**
+> **Agnostic capability arbitration across Judgment and Compute.**
+>
+> Originally an arbitration layer for LLMs; direct model access is one
+> execution surface, alongside agents, programs and human resolvers.
 
-## Judgment Fabric and Compute Fabric (architecture direction)
+## Judgment Fabric and Compute Fabric (architecture and qualification)
 
 Magistral mobilizes capabilities across Fractanet, with COP governance and CPS continuity. The two Fabrics describe roles: Judgment supplies cognitive assessment and program creation or revision; Compute executes programs and deterministic operations. The same provider may supply both. Prefer a single Judgment producing a reusable program over repeated cognitive calls for each deterministic operation.
 
@@ -56,6 +59,16 @@ has been implemented or authorized. See [#197](https://github.com/JeanHuguesRobe
 for qualification of the native path and [#330](https://github.com/JeanHuguesRobert/cogentia/issues/330)
 for conversational delivery and return.
 
+For the distinction between the resident Guide router and the separately
+qualified in-process Judgment path, consult the current evidence in
+[Operium's Guide routing runbook](https://github.com/JeanHuguesRobert/operium/blob/main/docs/magistral-coding-agent-routing.md)
+and [Inseme #197](https://github.com/JeanHuguesRobert/inseme/issues/197#issuecomment-8163009686).
+The continuation-backed ACP route has its own current integration state in
+[#112](https://github.com/JeanHuguesRobert/inseme/issues/112) and
+[#111](https://github.com/JeanHuguesRobert/inseme/issues/111).
+A model name, a harness or an execution surface alone does not establish an
+activated or qualified capability. Documentary reconciliation: [Cogentia #400](https://github.com/JeanHuguesRobert/cogentia/issues/400).
+
 ## Object Memory (experimental, local and zero-billing)
 
 Alongside inference, Magistral can now supply provider-neutral byte custody
@@ -78,8 +91,10 @@ Peers may be offline; Cogentia owns later CPS reconciliation.
 
 
 **MAGISTRAL** is an open technological initiative designed to restore user sovereignty by breaking
-provider silos. It defines a strict standard for separating model capabilities, network access, and
-decision logic.
+provider silos. It separates capability descriptions, access to execution resources and
+arbitration logic. The original model-oriented blueprint/map/pilot contract below
+remains a useful specialization, not an exhaustive description of the current
+capability catalog.
 
 ---
 
