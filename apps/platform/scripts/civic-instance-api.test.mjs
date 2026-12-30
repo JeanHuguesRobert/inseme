@@ -106,3 +106,35 @@ test("alias collision, missing identity, unrecognized host and write fail closed
   );
   assert.throws(() => validatePublicDatabase({ ...db, supabaseAnonKey: "sb_secret_fixture" }));
 });
+
+test("Ophélia's civic bridge projects only the situated question and does not inherit other profiles or history", async () => {
+  const host = "pertitellu.baronsmariani.org";
+  const {createCivicOpheliaClient} = await import("../fracta/civic-ophelia.mjs");
+  let calls = 0;
+  const dbWithOphelia = {...db, ophelia: createCivicOpheliaClient({fetchImpl: async (url, opts) => {
+    calls++;
+    assert.equal(url, "http://127.0.0.1:8791/guide/chat");
+    assert.deepEqual(JSON.parse(opts.body), {question:"Convocations ?",profile:"pertitellu-corte",locale:"fr"});
+    assert.equal(opts.headers.Authorization, undefined);
+    return Response.json({ok:true,service:"ophelia",mode:"documentary_fallback",synthesis_available:false,
+      epistemic_status:"documentary_orientation",answer:"Pistes documentaires [S1]",sources:[{source_id:"S1"}]});
+  }})};
+  const request = (name, path, input) => new Request("https://"+name+path, {method:"POST",
+    headers:{"Content-Type":"application/json",Authorization:"Bearer fixture"},
+    body:JSON.stringify(input)});
+  const input = {question:"Convocations ?",profile:"fractavolta",user_id:"someone",conversation_history:[{content:"private"}],modelMode:"paid"};
+  const json = await handleCivicPlatformRequest(request(host,"/api/ophelia",input),dbWithOphelia,fixture(host));
+  assert.equal(json.status,200);assert.deepEqual(await json.json(),{success:true,answer:"Pistes documentaires [S1]",sources:[{source_id:"S1"}],mode:"documentary_fallback",synthesis_available:false,epistemic_status:"documentary_orientation",metadata:{provider:"documentary",model:null}});
+  const stream=await handleCivicPlatformRequest(request(host,"/api/chat-stream",input),dbWithOphelia,fixture(host));
+  assert.equal(await stream.text(),"Pistes documentaires [S1]");
+  assert.equal(stream.headers.get("Content-Type"),"text/plain; charset=utf-8");
+  for(const name of Object.keys(CIVIC_ORIGINS).filter(h=>h!==host)){
+    const res=await handleCivicPlatformRequest(request(name,"/api/ophelia",input),dbWithOphelia,fixture(name));
+    assert.equal(res.status,503);assert.equal((await res.json()).error,"ophelia_profile_unavailable");
+  }
+  assert.equal((await handleCivicPlatformRequest(request(host,"/api/ophelia",{question:""}),dbWithOphelia,fixture(host))).status,400);
+  assert.equal((await handleCivicPlatformRequest(request(host,"/api/ophelia",{question:"x".repeat(1201)}),dbWithOphelia,fixture(host))).status,413);
+  assert.equal((await handleCivicPlatformRequest(request(host,"/api/ophelia",{question:"Convocations ?",history:"x".repeat(70000)}),dbWithOphelia,fixture(host))).status,413);
+  assert.equal((await handleCivicPlatformRequest(request(host,"/api/ophelia",input),dbWithOphelia,fixture(host,{instances:[]}))).status,503);
+  assert.equal(calls,2);
+});

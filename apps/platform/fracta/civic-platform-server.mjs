@@ -12,6 +12,7 @@ import {
 import { observeCivicStartup } from "./civic-source-observation.mjs";
 export { observeCivicStartup } from "./civic-source-observation.mjs";
 import { handlePublicCorteWiki } from "./pertitellu-wiki.mjs";
+import { createCivicOpheliaClient, handleCivicOphelia, isOpheliaPath } from "./civic-ophelia.mjs";
 import { readFile } from "node:fs/promises";
 import { CIVIC_ORIGINS } from "../../../packages/cop-host/src/lib/instanceResolver.js";
 
@@ -130,6 +131,17 @@ export async function handleCivicPlatformRequest(
           { status: 503, headers: { "Cache-Control": "private, no-store" } }
         );
   }
+  if (isOpheliaPath(url.pathname)) {
+    if (request.method !== "POST") return Response.json({ error: "method_not_allowed" }, { status: 405 });
+    try {
+      const binding = await readCivicBinding(host, database, fetcher);
+      if (!binding) throw new Error("unknown_civic_host");
+      return handleCivicOphelia(request, binding, database.ophelia);
+    } catch {
+      return Response.json({ success: false, error: "civic_binding_unavailable" },
+        { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+  }
   if (isConsultationPath(url.pathname)) {
     try {
       const binding = await readCivicBinding(host, database, fetcher);
@@ -187,6 +199,8 @@ export const civicPlatformHttpService = {
     "/api/civic/portfolio",
     "/wiki",
     "/api/consultations",
+    "/api/ophelia",
+    "/api/chat-stream",
   ],
   handle: handleCivicPlatformRequest,
 };
@@ -208,6 +222,7 @@ export async function publicCivicDatabase() {
 export async function startCivicPlatformServer() {
   const startup = observeCivicStartup();
   const database = await publicCivicDatabase();
+  database.ophelia = createCivicOpheliaClient();
   try {
     database.consultations = createConsultationStore(
       database,
