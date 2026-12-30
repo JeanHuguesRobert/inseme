@@ -7,8 +7,7 @@ import {
 import { handleCivicPlatformRequest, validatePublicDatabase } from "../fracta/civic-platform-server.mjs";
 
 const db = { supabaseUrl: "https://example.invalid", supabaseAnonKey: "sb_publishable_fixture" };
-function fixture(host, overrides = {}) {
-  const e = CIVIC_ORIGINS[host];
+function fixture(host, overrides = {}, e = CIVIC_ORIGINS[host]) {
   const canonical = "https://" + host;
   const config = {
     community_name: e.displayName,
@@ -21,6 +20,9 @@ function fixture(host, overrides = {}) {
   return async (url, options) => {
     assert.equal(options.headers.apikey, db.supabaseAnonKey);
     const table = url.pathname.split("/").pop();
+    if (table === "instance_aliases") assert.equal(url.searchParams.get("alias"), "eq." + host);
+    else assert.equal(url.searchParams.get(table === "instances" ? "id" : "instance_id"),
+      "eq." + (overrides.instance_aliases?.[0]?.instance_id ?? e.instanceId));
     const data =
       table === "instances"
         ? [
@@ -33,6 +35,7 @@ function fixture(host, overrides = {}) {
               subject_root_ref: "twin:" + e.slug,
               subject_kind: "collective",
               deployment_kind: "civic",
+              status: "provisional",
               metadata: { canonical_url: canonical },
             },
           ]
@@ -89,7 +92,7 @@ test("alias collision, missing identity, unrecognized host and write fail closed
       await handleCivicPlatformRequest(
         new Request("https://jhn.baronsmariani.org/api/instance"),
         db,
-        fixture(host)
+        fixture("jhn.baronsmariani.org", { instance_aliases: [] }, CIVIC_ORIGINS[host])
       )
     ).status,
     404
@@ -137,4 +140,30 @@ test("Ophélia's civic bridge projects only the situated question and does not i
   assert.equal((await handleCivicPlatformRequest(request(host,"/api/ophelia",{question:"Convocations ?",history:"x".repeat(70000)}),dbWithOphelia,fixture(host))).status,413);
   assert.equal((await handleCivicPlatformRequest(request(host,"/api/ophelia",input),dbWithOphelia,fixture(host,{instances:[]}))).status,503);
   assert.equal(calls,2);
+});
+
+test("a fourth canonical civic instance uses the registry without a compiled domain or UUID", async () => {
+  const host = "new-collective.example.invalid";
+  const e = {slug:"new-collective", displayName:"Fourth collective", subject:"collective:fourth",
+    instanceId:"18500000-0000-4000-8000-000000000044"};
+  assert.equal(CIVIC_ORIGINS[host], undefined);
+  const call = (path, overrides={}) => handleCivicPlatformRequest(
+    new Request("https://" + host + path), db, fixture(host,overrides,e));
+  const result = await call("/api/instance");
+  assert.equal(result.status,200);
+  assert.equal((await result.json()).instanceId,e.instanceId);
+  assert.equal((await (await call("/health")).json()).service,e.slug);
+  assert.equal((await call("/api/instance",{instance_aliases:[]})).status,404);
+  assert.equal((await call("/api/instance",{instance_aliases:[{instance_id:e.instanceId},{instance_id:e.instanceId}]})).status,503);
+  const row = {id:e.instanceId,canonical_slug:e.slug,display_name:e.displayName,
+    subject_ref:e.subject,subject_root_ref:"twin:fourth",subject_kind:"collective",
+    deployment_kind:"civic",status:"provisional",metadata:{canonical_url:"https://"+host}};
+  for (const bad of [{...row,status:"archived"},{...row,subject_kind:"living_person"},
+    {...row,metadata:{...row.metadata,documentary_only:true}},
+    {...row,metadata:{canonical_url:"https://other.example.invalid"}}]) {
+    assert.equal((await call("/api/instance",{instances:[bad]})).status,404);
+  }
+  assert.equal((await call("/api/instance",{instance_config:[]})).status,503);
+  // Identity does not claim that a public ingress or a legacy feature is ready.
+  assert.equal((await call("/wiki")).status,404);
 });

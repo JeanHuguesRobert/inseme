@@ -28,8 +28,9 @@ export function validatePublicDatabase(database) {
 }
 
 export async function readCivicBinding(host, database, fetcher = fetch) {
-  const expected = Object.hasOwn(CIVIC_ORIGINS, host) ? CIVIC_ORIGINS[host] : null;
-  if (!expected) return null;
+  // The exact canonical FQDN is a registry alias, not a compiled tenant ID.
+  // Caddy still controls which domains reach the public service.
+  if (typeof host !== "string" || !/^[a-z0-9][a-z0-9.-]*\.[a-z0-9]+$/.test(host)) return null;
   validatePublicDatabase(database);
   const headers = {
     apikey: database.supabaseAnonKey,
@@ -47,16 +48,20 @@ export async function readCivicBinding(host, database, fetcher = fetch) {
     if (!Array.isArray(result)) throw new Error("registry_unavailable");
     return result;
   }
-  const [instances, aliases, config] = await Promise.all([
+  const aliases = await rows("instance_aliases", { select: "instance_id", alias: "eq." + host });
+  if (aliases.length === 0) return null;
+  const id = aliases[0]?.instance_id;
+  if (aliases.length !== 1 || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id || ""))
+    throw new Error("civic_binding_mismatch");
+  const [instances, config] = await Promise.all([
     rows("instances", {
       select:
-        "id,canonical_slug,display_name,bot_name,subject_ref,subject_root_ref,subject_kind,deployment_kind,metadata",
-      id: "eq." + expected.instanceId,
+        "id,canonical_slug,display_name,bot_name,subject_ref,subject_root_ref,subject_kind,deployment_kind,status,metadata",
+      id: "eq." + id,
     }),
-    rows("instance_aliases", { select: "instance_id", alias: "eq." + host }),
     rows("instance_config", {
       select: "key,value",
-      instance_id: "eq." + expected.instanceId,
+      instance_id: "eq." + id,
       key: "in.(community_name,app_url,canonical_url,subdomain,deployment_kind,application_profile)",
       is_public: "eq.true",
       is_secret: "eq.false",
@@ -64,30 +69,30 @@ export async function readCivicBinding(host, database, fetcher = fetch) {
   ]);
   const row = instances[0];
   const canonicalUrl = "https://" + host;
+  if (instances.length !== 1 || row.id !== id) throw new Error("civic_binding_mismatch");
+  // A personal/documentary/archived row or a historical alias cannot mount a
+  // civic application. A canonical URL is also verified against instance_config.
+  if (
+    row.subject_kind !== "collective" || row.deployment_kind !== "civic" ||
+    row.metadata?.documentary_only === true || row.status === "archived" ||
+    row.metadata?.canonical_url !== canonicalUrl
+  ) return null;
   const wanted = {
-    community_name: expected.displayName,
+    community_name: row.display_name,
     app_url: canonicalUrl,
     canonical_url: canonicalUrl,
-    subdomain: expected.slug,
+    subdomain: row.canonical_slug,
     deployment_kind: "civic",
     application_profile: "civic-platform",
   };
   const observed = Object.fromEntries(config.map((item) => [item.key, item.value]));
+  const nonempty = value => typeof value === "string" && value.trim().length > 0;
   if (
-    instances.length !== 1 ||
-    aliases.length !== 1 ||
-    row.id !== expected.instanceId ||
-    aliases[0].instance_id !== row.id ||
-    row.canonical_slug !== expected.slug ||
-    row.display_name !== expected.displayName ||
-    row.subject_ref !== expected.subject ||
-    row.subject_kind !== "collective" ||
-    row.deployment_kind !== "civic" ||
-    row.metadata?.canonical_url !== canonicalUrl ||
-    row.metadata?.documentary_only === true ||
+    ![row.canonical_slug,row.display_name,row.subject_ref,row.subject_root_ref].every(nonempty) ||
+    !["provisional","claimed","autonomous","active"].includes(row.status) ||
+    config.length !== Object.keys(wanted).length ||
     Object.entries(wanted).some(([key, value]) => observed[key] !== value)
-  )
-    throw new Error("civic_binding_mismatch");
+  ) throw new Error("civic_binding_mismatch");
   return {
     isConfigured: true,
     isDefault: false,
@@ -118,7 +123,11 @@ export async function handleCivicPlatformRequest(
   const url = new URL(request.url);
   const host = url.hostname;
   const expected = Object.hasOwn(CIVIC_ORIGINS, host) ? CIVIC_ORIGINS[host] : null;
-  if (!expected) return Response.json({ error: "unknown_civic_host" }, { status: 404 });
+  const health = ["/health", "/api/health", "/api/pertitellu/health"].includes(url.pathname);
+  // Only legacy feature routing still depends on the currently enrolled
+  // public sites. Identity and health are already generic registry lookups.
+  if (!expected && !health && url.pathname !== "/api/instance")
+    return Response.json({ error: "unknown_civic_host" }, { status: 404 });
   if (url.pathname === "/api/civic/portfolio") {
     // No implicit storage or credentials from the host. #32/#207 supply
     // the same situated COP/Git sources when the actual host binds them.
@@ -146,7 +155,7 @@ export async function handleCivicPlatformRequest(
     try {
       const binding = await readCivicBinding(host, database, fetcher);
       if (!binding) throw new Error("unknown_civic_host");
-      return handleCivicConsultations(request, binding, database.consultations);
+      return handleCivicConsultations(request, binding, database.consultations, fetcher);
     } catch {
       return Response.json(
         { error: "civic_binding_unavailable" },
@@ -161,17 +170,19 @@ export async function handleCivicPlatformRequest(
       return Response.json({ error: "not_found" }, { status: 404 });
     return handlePublicCorteWiki(url);
   }
-  const health = ["/health", "/api/health", "/api/pertitellu/health"].includes(url.pathname);
   if (!health && url.pathname !== "/api/instance") {
     return Response.json({ error: "not_found" }, { status: 404 });
   }
   try {
     const binding = await readCivicBinding(host, database, fetcher);
-    if (!binding) throw new Error("unknown_civic_host");
+    if (!binding) {
+      if (!expected) return Response.json({ error: "unknown_civic_host" }, { status: 404 });
+      throw new Error("civic_binding_unavailable");
+    }
     if (health)
       return Response.json({
         ok: true,
-        service: expected.slug,
+        service: binding.subdomain,
         mode: "identity-preview",
         identity_ready: true,
         backend_ready: false,
@@ -238,7 +249,7 @@ export async function startCivicPlatformServer() {
       const method = req.method || "GET";
       const headers = new Headers();
       if (req.headers["content-type"]) headers.set("Content-Type", req.headers["content-type"]);
-      if (req.url?.split("?")[0] === "/api/civic/portfolio" && req.headers.authorization)
+      if ((req.url?.split("?")[0] === "/api/civic/portfolio" || isConsultationPath(req.url?.split("?")[0] || "")) && req.headers.authorization)
         headers.set("Authorization", req.headers.authorization);
       const request = new Request("http://" + req.headers.host + req.url, {
         method,

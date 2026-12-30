@@ -37,7 +37,7 @@ function identityFetch(host, fail = false) {
     if (table === "instances") return Response.json(fail ? [] : [{
       id: e.instanceId, canonical_slug: e.slug, display_name: e.displayName, bot_name: "Ophélia",
       subject_ref: e.subject, subject_root_ref: "twin:" + e.slug, subject_kind: "collective",
-      deployment_kind: "civic", metadata: { canonical_url: canonical },
+      deployment_kind: "civic", status: "provisional", metadata: { canonical_url: canonical },
     }]);
     if (table === "instance_aliases") return Response.json([{ instance_id: e.instanceId }]);
     assert.equal(table, "instance_config");
