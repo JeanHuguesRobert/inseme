@@ -2,7 +2,7 @@
 title: Inseme
 author: unknown
 date: '2026-06-22'
-last_modified_at: '2026-12-23'
+last_modified_at: '2026-12-30'
 document_role: source
 document_kind: documentation
 visibility: public
@@ -67,7 +67,7 @@ rather than supporting a party, candidate, or electoral campaign.
 | Read the COP specification           | [`packages/cop-core/README.md`](packages/cop-core/README.md)                                                                                |
 | Inspect the COP runtime profile      | [`packages/cop-kernel/PROFILE.md`](packages/cop-kernel/PROFILE.md)                                                                          |
 | Exercise COP continuations           | [`sandbox/cop-continuation-bac-a-sable`](sandbox/cop-continuation-bac-a-sable)                                                              |
-| Inspect AI routing                   | [`packages/magistral/STATUS.md`](packages/magistral/STATUS.md)                                                                              |
+| Inspect AI routing                   | [`packages/magistral/README.md`](packages/magistral/README.md) and [`CAPABILITY_RESOLUTION.md`](packages/magistral/CAPABILITY_RESOLUTION.md)                                                                              |
 | Review current implementation status | [`research/COP_STATE_OF_PLAY.md`](research/COP_STATE_OF_PLAY.md) and [`research/CYRNEA_STATE_OF_PLAY.md`](research/CYRNEA_STATE_OF_PLAY.md) |
 | Navigate the corpus                  | [`research/corpus-status.md`](research/corpus-status.md) and [`research/concepts.md`](research/concepts.md)                                 |
 
@@ -131,9 +131,13 @@ claim.
 - **Ophélia** is the neutral AI mediator used by the applications and briques. It supports
   provider-neutral prompts, tools, RAG, local-model paths, and role-specific behavior.
 - **`packages/models`** manages local and remote model definitions and the Sovereign node.
-- **`packages/magistral`** provides model routing, fallback, metrics, probing, maps, logs, and a
-  shared operator UI. Its current operational status is documented in
-  [`packages/magistral/STATUS.md`](packages/magistral/STATUS.md).
+- **`packages/magistral`** resolves and presents heterogeneous capabilities across the
+  Judgment and Compute Fabrics; model routing and its operator UI remain a
+  specialization. See the [protocol README](packages/magistral/README.md)
+  and [capability-resolution boundary](packages/magistral/CAPABILITY_RESOLUTION.md)
+  for architecture, and [Operium's Guide routing runbook](https://github.com/JeanHuguesRobert/operium/blob/main/docs/magistral-coding-agent-routing.md)
+  for its scoped deployment evidence. The May 2026 [status report](packages/magistral/STATUS.md)
+  is historical.
 
 ## Current Functional Surface
 
