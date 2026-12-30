@@ -27,34 +27,39 @@ import {
 
 const CONSULTATION_SLUG = "democratie-locale-2024";
 
-export default function ConsultationDemocratieLocale() {
+export default function ConsultationQuestionnaire({ slug = CONSULTATION_SLUG, session = null }) {
   const config = getDynamicConfig();
   const { communityName } = config;
 
   // État du formulaire
-  const [formData, setFormData] = useState({
-    // Connaissance
-    connaissanceEnjeuxLocaux: "",
-    participationConseil: "",
-    suiviDeliberations: "",
-    // Transparence
-    satisfactionTransparence: 3,
-    accesInformation: "",
-    qualiteCommunication: "",
-    // Participation
-    satisfactionDemocratie: 3,
-    sentimentEcoute: "",
-    opportunitesParticipation: "",
-    favorableReferendum: "",
-    // Numérique
-    usageSiteWeb: "",
-    demarchesEnLigne: "",
-    ouvertureOpenData: "",
-    // Profil
-    tailleCommune: "",
-    age: "",
-    dureeHabitation: "",
-  });
+  const historical = slug === CONSULTATION_SLUG;
+  const [formData, setFormData] = useState(() =>
+    historical
+      ? {
+          // Connaissance
+          connaissanceEnjeuxLocaux: "",
+          participationConseil: "",
+          suiviDeliberations: "",
+          // Transparence
+          satisfactionTransparence: 3,
+          accesInformation: "",
+          qualiteCommunication: "",
+          // Participation
+          satisfactionDemocratie: 3,
+          sentimentEcoute: "",
+          opportunitesParticipation: "",
+          favorableReferendum: "",
+          // Numérique
+          usageSiteWeb: "",
+          demarchesEnLigne: "",
+          ouvertureOpenData: "",
+          // Profil
+          tailleCommune: "",
+          age: "",
+          dureeHabitation: "",
+        }
+      : {}
+  );
 
   const [consultation, setConsultation] = useState(null);
   const [localStats, setLocalStats] = useState(null);
@@ -66,11 +71,24 @@ export default function ConsultationDemocratieLocale() {
   const [draftInfo, setDraftInfo] = useState(null);
   const [draftRestored, setDraftRestored] = useState(false);
 
+  const qualified = consultation?.participation === "qualified";
+  const qualificationSupported =
+    consultation?.schema?.qualification === "active_situated_membership";
+  const bearer = session?.access_token;
+  const personal = !!(
+    bearer &&
+    session?.user?.id &&
+    !session.user.is_anonymous &&
+    session.user.email?.toLowerCase() !== "anonymous@lepp.com"
+  );
+  const canParticipate = !qualified || (qualificationSupported && personal);
+  const draftKey = qualified ? (personal ? slug + ":" + session.user.id : null) : slug;
+
   // Charger la consultation
   useEffect(() => {
     async function load() {
       try {
-        const data = await getConsultationBySlug(CONSULTATION_SLUG);
+        const data = await getConsultationBySlug(slug);
         setConsultation(data);
         if (!data) setError("Cette consultation n’est pas publiée dans cette instance.");
       } catch {
@@ -78,28 +96,29 @@ export default function ConsultationDemocratieLocale() {
       }
     }
     load();
-  }, []);
+  }, [slug]);
 
   // Charger le brouillon
   useEffect(() => {
-    const draft = loadDraft(CONSULTATION_SLUG);
+    if (!consultation?.id || !draftKey) return;
+    const draft = loadDraft(draftKey);
     if (draft && !alreadyResponded) {
       setFormData((prev) => ({ ...prev, ...draft.responses }));
       setDraftInfo(draft);
       setDraftRestored(true);
       setTimeout(() => setDraftRestored(false), 5000);
     }
-  }, [alreadyResponded]);
+  }, [consultation?.id, draftKey, alreadyResponded]);
 
   // Sauvegarde auto du brouillon
   const saveDraftDebounced = useCallback(() => {
-    if (consultation?.id && !alreadyResponded && !submitted) {
-      const saved = saveDraft(CONSULTATION_SLUG, formData);
+    if (consultation?.id && draftKey && !alreadyResponded && !submitted) {
+      const saved = saveDraft(draftKey, formData);
       if (saved) {
         setDraftInfo({ savedAt: new Date().toISOString() });
       }
     }
-  }, [formData, alreadyResponded, submitted, consultation?.id]);
+  }, [formData, alreadyResponded, submitted, consultation?.id, draftKey]);
 
   useEffect(() => {
     const timer = setTimeout(saveDraftDebounced, 2000);
@@ -111,7 +130,10 @@ export default function ConsultationDemocratieLocale() {
     async function check() {
       if (!consultation?.id) return;
       try {
-        const own = await getOwnConsultationResponse(consultation.id);
+        const own = await getOwnConsultationResponse(
+          consultation.id,
+          qualified && personal ? { bearer } : {}
+        );
         setAlreadyResponded(!!own);
         if (own) setFormData((prev) => ({ ...prev, ...own.responses }));
       } catch {
@@ -119,7 +141,7 @@ export default function ConsultationDemocratieLocale() {
       }
     }
     check();
-  }, [consultation?.id]);
+  }, [consultation?.id, qualified, personal, bearer]);
 
   // Charger les statistiques
   useEffect(() => {
@@ -137,14 +159,28 @@ export default function ConsultationDemocratieLocale() {
 
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: type === "checkbox" ? checked : value,
-    }));
+    const questions = consultation?.schema?.sections.flatMap((section) => section.questions) || [];
+    const q = questions.find((q) => q.id === name);
+    setFormData((prev) => {
+      const next = {
+        ...prev,
+        [name]:
+          type === "checkbox"
+            ? Array.isArray(q?.options)
+              ? checked
+                ? [...new Set([...(prev[name] || []), value])]
+                : (prev[name] || []).filter((v) => v !== value)
+              : checked
+            : value,
+      };
+      for (const field of questions)
+        if (field.conditionalOn === name && !next[name]) delete next[field.id];
+      return next;
+    });
   };
 
   const handleSubmit = async () => {
-    if (!isConsultationOpen(consultation) || consultation.participation !== "open") {
+    if (!isConsultationOpen(consultation) || !canParticipate) {
       setError("Cette consultation ne reçoit pas de réponses actuellement.");
       return;
     }
@@ -168,13 +204,24 @@ export default function ConsultationDemocratieLocale() {
     setValidationErrors([]);
 
     try {
-      const result = await submitConsultationResponse(consultation.id, formData);
+      const result = await submitConsultationResponse(
+        consultation.id,
+        formData,
+        qualified ? { bearer } : {}
+      );
 
       if (!result.success) {
         if (result.error === "duplicate") {
           setError("Vous avez déjà participé à cette consultation.");
           setAlreadyResponded(true);
         } else {
+          if (result.error === "situated_membership_required") {
+            setError(
+              "Une participation déclarée active sur cette instance est requise. Consultez votre profil citoyen."
+            );
+            setFormLoading(false);
+            return;
+          }
           throw new Error(result.error || "Erreur lors de l'envoi");
         }
         setFormLoading(false);
@@ -182,7 +229,7 @@ export default function ConsultationDemocratieLocale() {
       }
 
       // Succès
-      clearDraft(CONSULTATION_SLUG);
+      if (draftKey) clearDraft(draftKey);
       setDraftInfo(null);
       setSubmitted(true);
       setAlreadyResponded(true);
@@ -207,6 +254,7 @@ export default function ConsultationDemocratieLocale() {
 
   // Rendu des questions par section
   const renderQuestion = (q) => {
+    if (q.conditionalOn && !formData[q.conditionalOn]) return null;
     const value = formData[q.id];
     const fieldError = validationErrors.find((e) => e.field === q.id);
 
@@ -239,7 +287,10 @@ export default function ConsultationDemocratieLocale() {
         <div key={q.id} className={`question-group ${fieldError ? "field-invalid" : ""}`}>
           <label className="form-label">{q.label}</label>
           <div className="scale-group">
-            {[1, 2, 3, 4, 5].map((n) => (
+            {Array.from(
+              { length: (q.max ?? 5) - (q.min ?? 1) + 1 },
+              (_, i) => (q.min ?? 1) + i
+            ).map((n) => (
               <label key={n} className="scale-option">
                 <input
                   type="radio"
@@ -254,8 +305,8 @@ export default function ConsultationDemocratieLocale() {
             ))}
           </div>
           <div className="scale-labels">
-            <span>Très insatisfait</span>
-            <span>Très satisfait</span>
+            <span>{q.labels?.[0] || (historical ? "Très insatisfait" : (q.min ?? 1))}</span>
+            <span>{q.labels?.at(-1) || (historical ? "Très satisfait" : (q.max ?? 5))}</span>
           </div>
           {fieldError && <span className="field-error">{fieldError.message}</span>}
         </div>
@@ -268,7 +319,7 @@ export default function ConsultationDemocratieLocale() {
           <label className="form-label">{q.label}</label>
           <select
             name={q.id}
-            value={value}
+            value={value ?? ""}
             onChange={handleInputChange}
             disabled={alreadyResponded}
           >
@@ -284,6 +335,55 @@ export default function ConsultationDemocratieLocale() {
       );
     }
 
+    if (q.type === "checkbox")
+      return (
+        <div key={q.id} className="question-group">
+          <label className="form-label">{q.label}</label>
+          {(Array.isArray(q.options) ? q.options : [q.label]).map((option) => (
+            <label key={option} className="choice-label">
+              <input
+                type="checkbox"
+                name={q.id}
+                value={option}
+                checked={Array.isArray(q.options) ? (value || []).includes(option) : !!value}
+                onChange={handleInputChange}
+                disabled={alreadyResponded}
+              />
+              {option}
+            </label>
+          ))}
+          {fieldError && <span className="field-error">{fieldError.message}</span>}
+        </div>
+      );
+    if (["text", "textarea", "email"].includes(q.type))
+      return (
+        <div key={q.id} className="question-group">
+          <label className="form-label" htmlFor={q.id}>
+            {q.label}
+          </label>
+          {q.type === "textarea" ? (
+            <textarea
+              id={q.id}
+              name={q.id}
+              value={value ?? ""}
+              maxLength={q.maxLength}
+              onChange={handleInputChange}
+              disabled={alreadyResponded}
+            />
+          ) : (
+            <input
+              id={q.id}
+              type={q.type}
+              name={q.id}
+              value={value ?? ""}
+              maxLength={q.maxLength}
+              onChange={handleInputChange}
+              disabled={alreadyResponded}
+            />
+          )}
+          {fieldError && <span className="field-error">{fieldError.message}</span>}
+        </div>
+      );
     return null;
   };
 
@@ -291,21 +391,29 @@ export default function ConsultationDemocratieLocale() {
   const formContent = consultation?.schema ? (
     <>
       <div className="consultation-header">
-        <h1 className="page-title">Baromètre de la démocratie locale</h1>
+        <h1 className="page-title">{consultation.title}</h1>
         <ShareButton
-          consultation={{ slug: CONSULTATION_SLUG, title: "Baromètre de la démocratie locale" }}
+          consultation={consultation}
           scope={consultation?.scope || "local"}
           stats={localStats}
         />
       </div>
       <p className="section-description">
-        Consultation sur la démocratie locale. Les résultats présentés concernent {communityName}.
+        {historical ? "Consultation sur la démocratie locale." : consultation.description} Les
+        résultats présentés concernent {communityName}.
       </p>
       {!isConsultationOpen(consultation) && (
         <p>Cette consultation ne reçoit pas de réponses actuellement.</p>
       )}
-      {consultation.participation === "qualified" && (
-        <p>La participation qualifiée n’est pas encore disponible.</p>
+      {qualified && (
+        <p>
+          {!qualificationSupported
+            ? "Le mode de qualification n’est pas disponible."
+            : personal
+              ? "La participation requiert une appartenance déclarée active sur cette instance."
+              : "Connectez-vous avec votre compte personnel pour participer."}{" "}
+          <a href="/profile">Votre profil citoyen</a>
+        </p>
       )}
 
       {draftRestored && draftInfo && (
@@ -314,7 +422,7 @@ export default function ConsultationDemocratieLocale() {
           <button
             type="button"
             onClick={() => {
-              clearDraft(CONSULTATION_SLUG);
+              if (draftKey) clearDraft(draftKey);
               setDraftInfo(null);
               setDraftRestored(false);
               window.location.reload();
@@ -339,7 +447,7 @@ export default function ConsultationDemocratieLocale() {
             <p>Consultez les résultats de cette instance ci-dessous.</p>
           </div>
           <ShareCallToAction
-            consultation={{ slug: CONSULTATION_SLUG, title: "Baromètre de la démocratie locale" }}
+            consultation={consultation}
             scope={consultation?.scope || "local"}
             stats={localStats}
             message="Merci pour votre participation ! Partagez cette consultation pour amplifier la voix des citoyens."
@@ -359,10 +467,7 @@ export default function ConsultationDemocratieLocale() {
         <button
           onClick={handleSubmit}
           disabled={
-            formLoading ||
-            alreadyResponded ||
-            !isConsultationOpen(consultation) ||
-            consultation.participation !== "open"
+            formLoading || alreadyResponded || !isConsultationOpen(consultation) || !canParticipate
           }
           className="btn btn-primary submit-btn"
         >
@@ -390,14 +495,14 @@ export default function ConsultationDemocratieLocale() {
             {localStats.totalResponses > 1 ? "s" : ""}
           </p>
 
-          {localStats.byField?.satisfactionDemocratie?._average != null && (
+          {historical && localStats.byField?.satisfactionDemocratie?._average != null && (
             <ScoreSection
               title="Satisfaction démocratie locale"
               value={localStats.byField.satisfactionDemocratie._average}
               description="Note moyenne sur 5"
             />
           )}
-          {localStats.byField?.satisfactionTransparence?._average != null && (
+          {historical && localStats.byField?.satisfactionTransparence?._average != null && (
             <ScoreSection
               title="Satisfaction transparence"
               value={localStats.byField.satisfactionTransparence._average}
@@ -405,8 +510,32 @@ export default function ConsultationDemocratieLocale() {
             />
           )}
 
+          {!historical &&
+            consultation?.schema.sections
+              .flatMap((section) => section.questions)
+              .map((q) => {
+                const field = localStats.byField?.[q.id];
+                if (!field) return null;
+                return q.type === "scale" && field._average != null ? (
+                  <ScoreSection
+                    key={q.id}
+                    title={q.label}
+                    value={field._average}
+                    max={q.max ?? 5}
+                  />
+                ) : (
+                  <BarChartSection
+                    key={q.id}
+                    title={q.label}
+                    data={Object.entries(field.values || {}).map(([name, value]) => ({
+                      name,
+                      value,
+                    }))}
+                  />
+                );
+              })}
           {/* Participation conseil */}
-          {localStats.byField?.participationConseil && (
+          {historical && localStats.byField?.participationConseil && (
             <PieChartSection
               title="Participation au conseil municipal"
               data={Object.entries(localStats.byField.participationConseil.values).map(
@@ -416,7 +545,7 @@ export default function ConsultationDemocratieLocale() {
           )}
 
           {/* Sentiment d'écoute */}
-          {localStats.byField?.sentimentEcoute && (
+          {historical && localStats.byField?.sentimentEcoute && (
             <BarChartSection
               title="Sentiment d'être écouté par les élus"
               data={Object.entries(localStats.byField.sentimentEcoute.values).map(
@@ -431,12 +560,14 @@ export default function ConsultationDemocratieLocale() {
         </p>
       )}
 
-      <p>La comparaison fédérée entre instances n’est pas encore disponible.</p>
+      {consultation?.scope === "national" && (
+        <p>La comparaison fédérée entre instances n’est pas encore disponible.</p>
+      )}
 
       {/* Partage en fin de résultats */}
       {consultation && (
         <ShareCallToAction
-          consultation={{ slug: CONSULTATION_SLUG, title: "Baromètre de la démocratie locale" }}
+          consultation={consultation}
           scope={consultation?.scope || "local"}
           stats={localStats}
           message="Partagez cette consultation pour recueillir davantage de réponses."

@@ -1,7 +1,7 @@
 // src/App.jsx
 
 import { lazy, Suspense } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useParams } from "react-router-dom";
 import { registerSW } from "virtual:pwa-register";
 import Methodologie from "./pages/Methodologie";
 import GlobalStatusIndicator from "./components/common/GlobalStatusIndicator";
@@ -24,6 +24,7 @@ import PostEdit from "./pages/PostEdit";
 import PostLocationPicker from "./pages/PostLocationPicker";
 import UserProfile from "./pages/UserProfile";
 import CivicProfile from "./pages/CivicProfile";
+import { useSupabase } from "./contexts/SupabaseContext.jsx";
 import UserPage from "./pages/UserPage";
 import VotingDashboard from "../../../packages/brique-kudocracy/src/components/kudocracy/VotingDashboard";
 import UserDashboard from "./pages/UserDashboard";
@@ -97,6 +98,21 @@ const LazyRoute = ({ children }) => (
     {children}
   </Suspense>
 );
+
+function ConsultationQuestionnaireRoute({ historicalSlug }) {
+  const { slug } = useParams();
+  const { session } = useSupabase();
+  const selected = historicalSlug || slug;
+  return (
+    <LazyRoute>
+      <ConsultationDemocratieLocale
+        key={selected + ":" + (session?.user?.id || "visitor")}
+        slug={selected}
+        session={session}
+      />
+    </LazyRoute>
+  );
+}
 
 export function App({ instance } = {}) {
   const profilePage =
@@ -176,12 +192,9 @@ export function App({ instance } = {}) {
         <Route path="/consultation/quasquara" element={<ConsultationQuasquara />} />
         <Route
           path="/consultation/democratie-locale"
-          element={
-            <LazyRoute>
-              <ConsultationDemocratieLocale />
-            </LazyRoute>
-          }
+          element={<ConsultationQuestionnaireRoute historicalSlug="democratie-locale-2024" />}
         />
+        <Route path="/consultation/:slug" element={<ConsultationQuestionnaireRoute />} />
         <Route path="/transparence" element={<Transparence />} />
         <Route path="/transparence/engagement" element={<TransparenceLanding />} />
         <Route path="/transparence/communes" element={<TransparenceVitrine />} />

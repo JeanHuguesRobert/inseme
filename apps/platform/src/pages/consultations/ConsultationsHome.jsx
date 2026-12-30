@@ -44,15 +44,15 @@ export default function ConsultationsHome() {
   const { cityName, movementName, communityName, cityTagline, hashtag } = config;
 
   // État replié/déplié de la section consultation (persisté)
-  const [isConsultationOpen, setIsConsultationOpen] = useState(() => {
+  const [sectionOpen, setSectionOpen] = useState(() => {
     const saved = localStorage.getItem("consultationSectionOpen");
     return saved !== null ? JSON.parse(saved) : true;
   });
 
   // Persister l'état replié/déplié
   useEffect(() => {
-    localStorage.setItem("consultationSectionOpen", JSON.stringify(isConsultationOpen));
-  }, [isConsultationOpen]);
+    localStorage.setItem("consultationSectionOpen", JSON.stringify(sectionOpen));
+  }, [sectionOpen]);
 
   // État des consultations depuis la base de données
   const [dbConsultations, setDbConsultations] = useState([]);
@@ -120,17 +120,15 @@ export default function ConsultationsHome() {
 
   // Fusionner les données du catalogue avec celles de la DB
   const enrichedConsultations = useMemo(() => {
-    return dbConsultations
-      .filter((dbItem) => CONSULTATIONS.some((c) => c.slug === dbItem.slug))
-      .map((dbItem) => {
-        const catalogItem = CONSULTATIONS.find((c) => c.slug === dbItem.slug) || {};
-        return {
-          ...catalogItem,
-          ...dbItem,
-          hasResponded: participationStatus[dbItem.slug] || false,
-          stats: consultationStats[dbItem.slug] || null,
-        };
-      });
+    return dbConsultations.map((dbItem) => {
+      const catalogItem = CONSULTATIONS.find((c) => c.slug === dbItem.slug) || {};
+      return {
+        ...catalogItem,
+        ...dbItem,
+        hasResponded: participationStatus[dbItem.slug] || false,
+        stats: consultationStats[dbItem.slug] || null,
+      };
+    });
   }, [dbConsultations, participationStatus, consultationStats]);
 
   // Consultation à la une enrichie
@@ -144,7 +142,8 @@ export default function ConsultationsHome() {
   // Fonction pour obtenir l'URL d'une consultation
   const getConsultationUrl = (slug) => {
     if (slug === "quasquara-2024") return "/consultation";
-    return `/consultation/${slug.replace("-2024", "").replace("-2025", "")}`;
+    if (slug === "democratie-locale-2024") return "/consultation/democratie-locale";
+    return `/consultation/${encodeURIComponent(slug)}`;
   };
 
   // Fonction pour obtenir l'icône du scope
@@ -198,14 +197,14 @@ export default function ConsultationsHome() {
         <section className="consultation-section">
           <button
             type="button"
-            onClick={() => setIsConsultationOpen((open) => !open)}
+            onClick={() => setSectionOpen((open) => !open)}
             className="section-toggle"
-            aria-expanded={isConsultationOpen}
+            aria-expanded={sectionOpen}
           >
             <span>📊 Consultations citoyennes {movementName}</span>
             <svg
               xmlns="http://www.w3.org/2000/svg"
-              className={`toggle-icon ${isConsultationOpen ? "open" : ""}`}
+              className={`toggle-icon ${sectionOpen ? "open" : ""}`}
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -219,7 +218,7 @@ export default function ConsultationsHome() {
             </svg>
           </button>
 
-          {isConsultationOpen && (
+          {sectionOpen && (
             <div className="consultation-content">
               {/* Consultation à la une */}
               {enrichedFeatured && (
@@ -244,6 +243,9 @@ export default function ConsultationsHome() {
 
                       <h4 className="featured-title">{enrichedFeatured.title}</h4>
                       <p className="featured-description">{enrichedFeatured.description}</p>
+                      {enrichedFeatured.scope === "national" && (
+                        <p>Comparaison fédérée en développement.</p>
+                      )}
 
                       {enrichedFeatured.stats && (
                         <p className="featured-stats">

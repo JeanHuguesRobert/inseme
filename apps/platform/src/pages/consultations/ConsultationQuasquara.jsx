@@ -68,10 +68,6 @@ export default function ConsultationQuasquara() {
   // Charger la consultation depuis Supabase
   useEffect(() => {
     async function loadConsultation() {
-      if (!isCorte) {
-        setConsultation(null);
-        return;
-      }
       try {
         const data = await getConsultationBySlug(CONSULTATION_SLUG);
         setConsultation(data);
@@ -82,7 +78,7 @@ export default function ConsultationQuasquara() {
       }
     }
     loadConsultation();
-  }, [isCorte]);
+  }, []);
 
   // Charger le brouillon au démarrage
   useEffect(() => {
@@ -130,10 +126,10 @@ export default function ConsultationQuasquara() {
   // Charger uniquement les résultats agrégés réellement disponibles.
   useEffect(() => {
     loadResponses();
-  }, [consultation?.id, isCorte]);
+  }, [consultation?.id]);
 
   const loadResponses = async () => {
-    if (!isCorte || !consultation?.id) {
+    if (!consultation?.id) {
       setAggregateStats(null);
       return;
     }
@@ -165,7 +161,7 @@ export default function ConsultationQuasquara() {
   };
 
   const handleSubmit = async () => {
-    if (!isCorte || !isConsultationOpen(consultation) || consultation.participation !== "open") {
+    if (!isConsultationOpen(consultation) || consultation.participation !== "open") {
       setError("Cette consultation n'est pas disponible actuellement.");
       return;
     }
@@ -235,7 +231,7 @@ export default function ConsultationQuasquara() {
   const stats = projectQuasquaraResults(aggregateStats);
 
   // Contenu du formulaire
-  const formContent = isCorte ? (
+  const formContent = consultation ? (
     <>
       <FilNewsFeed limit={5} />
       <div className="consultation-header">
@@ -769,7 +765,7 @@ export default function ConsultationQuasquara() {
     </>
   ) : (
     <div className="text-center p-8">
-      <p className="hint-text">Cette consultation n'est pas disponible pour votre commune.</p>
+      <p className="hint-text">{error || "Chargement de la consultation…"}</p>
     </div>
   );
 
