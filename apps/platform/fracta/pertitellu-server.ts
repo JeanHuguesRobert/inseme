@@ -6,8 +6,8 @@ import {
   handleCivicConsultations,
   isConsultationPath,
 } from "./pertitellu-consultations.mjs";
-import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { observeCivicStartup } from "./civic-source-observation.mjs";
+export { observeCivicStartup } from "./civic-source-observation.mjs";
 import { handlePublicCorteWiki } from "./pertitellu-wiki.mjs";
 import { readFile } from "node:fs/promises";
 import { CIVIC_ORIGINS } from "../../../packages/cop-host/src/lib/instanceResolver.js";
@@ -109,29 +109,6 @@ export async function readCivicBinding(host: string, database: PublicDatabase, f
   };
 }
 
-// Observation only: do not advertise an unpublished or dirty source as loaded.
-export function observeCivicStartup(root = fileURLToPath(new URL("../../..", import.meta.url))) {
-  const git = (...args: string[]) =>
-    execFileSync("git", ["-C", root, ...args], {
-      encoding: "utf8",
-      timeout: 5000,
-    }).trim();
-  try {
-    const revision = git("rev-parse", "HEAD");
-    if (
-      !/^[a-f0-9]{40}$/.test(revision) ||
-      git("branch", "--show-current") !== "main" ||
-      git("rev-parse", "refs/remotes/origin/main") !== revision ||
-      git("status", "--porcelain=v1", "--untracked-files=all") ||
-      git("rev-parse", "HEAD") !== revision
-    )
-      return null;
-    return { inseme: { branch: "main", revision, dirty: false } };
-  } catch {
-    return null;
-  }
-}
-
 type CivicStartup = ReturnType<typeof observeCivicStartup>;
 
 export async function handlePertitelluRequest(
@@ -207,7 +184,14 @@ export async function handlePertitelluRequest(
 
 export const pertitelluHttpService = {
   id: "pertitellu-corte",
-  mounts: ["/api/pertitellu", "/api/health", "/api/instance", "/api/civic/portfolio", "/wiki", "/api/consultations"],
+  mounts: [
+    "/api/pertitellu",
+    "/api/health",
+    "/api/instance",
+    "/api/civic/portfolio",
+    "/wiki",
+    "/api/consultations",
+  ],
   handle: handlePertitelluRequest,
 };
 
@@ -243,7 +227,8 @@ if (import.meta.main) {
       const method = req.method || "GET";
       const headers = new Headers();
       if (req.headers["content-type"]) headers.set("Content-Type", req.headers["content-type"]);
-      if (req.url?.split("?")[0] === "/api/civic/portfolio" && req.headers.authorization) headers.set("Authorization", req.headers.authorization);
+      if (req.url?.split("?")[0] === "/api/civic/portfolio" && req.headers.authorization)
+        headers.set("Authorization", req.headers.authorization);
       const request = new Request("http://" + req.headers.host + req.url, {
         method,
         headers,
