@@ -1,7 +1,7 @@
 ---
 title: Matrice de Parité Survey → Inseme Platform — LePP / pertitellu-corte
 date: '2026-08-31'
-last_modified_at: '2026-12-29'
+last_modified_at: '2026-12-30'
 author: unknown
 document_role: source
 document_kind: software-doc
@@ -190,6 +190,46 @@ confondre configuration et isolation des données.
 État vérifié le 29 décembre : national et Corte enregistrés chez
 John ; l'incarnation civique corse reste à préparer, son Livre Vivant
 étant déjà actif. Cette clarification ne provisionne aucune instance.
+
+### Clarification du Principal — plateforme générique et instances hébergées (30 décembre 2026)
+
+La cible applicative de ce chantier est exclusivement **Inseme Platform
+(`apps/platform`)**, successeur de Kudocracy.Survey. Les autres applications
+du monorepo, notamment Cyrnea, ne sont pas la cible de cette migration.
+Les briques et bibliothèques communes restent réutilisables par Platform.
+
+**Le Petit Parti (`lepp.baronsmariani.org`) est une instance de cette
+plateforme générique, pas une application distincte.** Ses données sont
+initialement hébergées dans la base Supabase du Jumeau Numérique Agent John,
+comme celles des incarnations cortenaise et corse. Hébergement, identité,
+configuration et autorité restent des dimensions distinctes. La plateforme
+ne se confond ni avec Le Petit Parti ni avec l'hôte John.
+
+Conséquences opérationnelles pour les paquets de #59 :
+
+- Restaurer et faire évoluer les fonctionnalités dans l'application
+  principale et ses briques existantes ; les instances les consomment
+  selon leur configuration. Ne pas développer de fork ou de parcours
+  applicatif parallèle propre à LePP, U Pertitellu ou Corsica2038.
+- Le serveur `fracta/pertitellu-server.ts` est une surface d'intégration
+  de Platform : faire converger ses capacités vers le runtime générique
+  et les contrats communs, sans dupliquer les implémentations de
+  `src/App.jsx` et de ses briques. Réutiliser les acquis utiles.
+- Résoudre l'instance par le registre et sa configuration ; le nom de
+  domaine est une adresse d'instance, non un sélecteur d'une application
+  politique codée en dur. Les bindings nominatifs existants sont des
+  données de déploiement à faire converger, sans casser les sites actifs.
+- Utiliser le Supabase de John comme hébergement mutualisé initial, avec
+  `instances.host_instance_id`, `instance_config`, séparation des données
+  et autorité située. Ne pas faire du stockage de John une dépendance
+  structurelle définitive : l'émancipation demeure facultative (#185).
+- Qualifier les mêmes parcours génériques sur plusieurs instances,
+  notamment LePP national et Corte, sans confondre disponibilité d'une
+  façade ou d'une API spécialisée avec restauration de Platform.
+
+Cette décision précise le cadre de la parité, non un changement d'objectif
+de calendrier. #59 demeure le paquet directeur ; #185 porte l'hébergement
+et l'émancipation, Operium #93 la convergence du runtime public.
 
 La matrice de la section 2 exprime le périmètre et les choix de remplacement,
 non une mesure de fonctionnement. Pour chaque capacité, séparer les preuves
