@@ -34,6 +34,16 @@ depend on a specific runtime.
 An implementation profile describes one concrete way of realizing COP without silently redefining
 COP.
 
+**Specification notation versus implementation (Principal clarification, 2026-12-30).** TypeScript
+type and interface declarations describe COP contracts; they do not prescribe an implementation
+language or a static typing regime. Concrete JavaScript-family implementations and executable tests
+in the Corpus use JavaScript, respecting the declared value shapes, semantics and invariants through
+the existing conformance mechanisms. Implementations in other languages remain possible. Preserve
+specification declarations and separate executable definitions from them where mixed; make execution
+independent of TypeScript compilation, while specification tooling may remain useful.
+See the [canonical engineering policy](https://github.com/JeanHuguesRobert/cogentia/blob/25919eb8d26cf19469e80ea5ed1d833e025b928e/instructions/AGENTS.policy-engineering.md#javascript-not-typescript-principal-decision-2026-12-30)
+and [audit #399](https://github.com/JeanHuguesRobert/cogentia/issues/399).
+
 ```text
 COP Core = abstract protocol / invariant level
 COP Implementation Profile = concrete runtime, interface, adapter, or integration surface
