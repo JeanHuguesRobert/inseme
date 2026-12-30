@@ -25,7 +25,7 @@ const migrationDir = new URL("../supabase/migrations/", import.meta.url);
 
 function identityFetch(host, fail = false) {
   const e = CIVIC_ORIGINS[host];
-  if (!e) return async () => { throw new Error("unexpected_registry_read"); };
+  if (!e) return async (url) => { assert.equal(url.pathname,"/rest/v1/instance_aliases"); return Response.json([]); };
   const canonical = "https://" + host;
   const config = {
     community_name: e.displayName, app_url: canonical, canonical_url: canonical,

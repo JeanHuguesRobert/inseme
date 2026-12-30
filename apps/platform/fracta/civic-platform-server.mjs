@@ -126,7 +126,7 @@ export async function handleCivicPlatformRequest(
   const health = ["/health", "/api/health", "/api/pertitellu/health"].includes(url.pathname);
   // Only legacy feature routing still depends on the currently enrolled
   // public sites. Identity and health are already generic registry lookups.
-  if (!expected && !health && url.pathname !== "/api/instance")
+  if (!expected && !health && url.pathname !== "/api/instance" && !isConsultationPath(url.pathname))
     return Response.json({ error: "unknown_civic_host" }, { status: 404 });
   if (url.pathname === "/api/civic/portfolio") {
     // No implicit storage or credentials from the host. #32/#207 supply
@@ -154,7 +154,7 @@ export async function handleCivicPlatformRequest(
   if (isConsultationPath(url.pathname)) {
     try {
       const binding = await readCivicBinding(host, database, fetcher);
-      if (!binding) throw new Error("unknown_civic_host");
+      if (!binding) return Response.json({error:"unknown_civic_host"},{status:404});
       return handleCivicConsultations(request, binding, database.consultations, fetcher);
     } catch {
       return Response.json(

@@ -3,70 +3,23 @@
 import { hashPayload } from "../../../cop-core/src/cop-event-envelope.js";
 import { invokeGovernedCapability } from "../../../cop-core/src/governed-act.js";
 import { CIVIC_ORIGINS } from "../../../cop-host/src/lib/instanceResolver.js";
+import { readCivicAttribution } from "../../../cop-host/src/lib/civicAttribution.js";
+export async function readWikiAttribution(args) {
+  const expected = Object.hasOwn(CIVIC_ORIGINS, args.host) && CIVIC_ORIGINS[args.host];
+  if (
+    !expected ||
+    args.binding?.instanceId !== expected.instanceId ||
+    args.binding.metadata?.subject_ref !== expected.subject
+  )
+    throw new Error("Wiki instance binding unavailable");
+  return readCivicAttribution(args);
+}
 
 const key = (value) => hashPayload(value).slice(7);
 const validText = (value) => typeof value === "string" && value.trim().length > 0;
 const sha = (value) => typeof value === "string" && /^[a-f0-9]{40}$/.test(value);
 const capabilityFor = (proposal) =>
   proposal.expectedRevision === null ? "wiki.page.create" : "wiki.page.revise";
-
-function assertBinding(host, binding) {
-  const expected = Object.hasOwn(CIVIC_ORIGINS, host) && CIVIC_ORIGINS[host];
-  if (
-    !expected ||
-    binding?.instanceId !== expected.instanceId ||
-    binding.metadata?.canonical_url !== "https://" + host ||
-    binding.metadata?.subject_ref !== expected.subject ||
-    binding.metadata?.deployment_kind !== "civic" ||
-    binding.metadata?.application_profile !== "civic-platform"
-  ) {
-    throw new Error("Wiki instance binding unavailable");
-  }
-  return expected.instanceId;
-}
-
-// Use the original human bearer token, not a service-role identity.
-// The existing RPC enforces active membership, non-delegated non-anonymous
-// account, and the instance from the verified server-side origin.
-export async function readWikiAttribution({ host, binding, bearer, fetcher = fetch }) {
-  const instanceId = assertBinding(host, binding);
-  if (!validText(bearer)) throw new Error("Personal session required");
-  const response = await fetcher(
-    new URL("/rest/v1/rpc/civic_contribution_attribution", binding.supabaseUrl),
-    {
-      method: "POST",
-      headers: {
-        apikey: binding.supabaseAnonKey,
-        Authorization: "Bearer " + bearer,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ p_instance_id: instanceId }),
-      signal: AbortSignal.timeout(8000),
-    }
-  );
-  if (!response.ok) throw new Error("Wiki attribution unavailable");
-  const rows = await response.json();
-  const a = Array.isArray(rows) && rows.length === 1 && rows[0];
-  if (
-    !a ||
-    a.instance_id !== instanceId ||
-    !validText(a.membership_ref) ||
-    !validText(a.subject_ref) ||
-    !validText(a.declared_name) ||
-    a.attribution_basis !== "authenticated_account_self_declaration"
-  ) {
-    throw new Error("Active situated membership required");
-  }
-  // Snapshot only the published RPC contract, not account id, email or JWT.
-  return {
-    instance_id: instanceId,
-    membership_ref: a.membership_ref,
-    subject_ref: a.subject_ref,
-    declared_name: a.declared_name,
-    subject_kind: a.subject_kind,
-    attribution_basis: a.attribution_basis,
-  };
-}
 
 function appendExact(store, input) {
   const result = store.append(input);
