@@ -130,6 +130,13 @@ test("the citizen can explicitly associate, revoke and switch situated profiles 
   };
   const links = new Map();
   const publications = new Map();
+  const memberships = new Set();
+  const twinC = {
+    ...twin,
+    personal_instance_id: "c0000000-0000-0000-0000-000000000003",
+    canonical_slug: "fixture-c",
+    twin_root_ref: "twin:fixture-c",
+  };
   const calls = [];
   let unavailable = false;
   try {
@@ -159,6 +166,7 @@ test("the citizen can explicitly associate, revoke and switch situated profiles 
         if (args.p_action === "publish") {
           assert.equal(args.p_terms_version, "platform-public-v1");
           assert.equal(args.p_email, "account-c@example.invalid");
+          memberships.add(key);
           publications.set(key, {
             instance_id: args.p_instance_id,
             user_id: a,
@@ -201,7 +209,13 @@ test("the citizen can explicitly associate, revoke and switch situated profiles 
         });
       }
       if (url.pathname === "/rest/v1/civic_memberships") {
-        return route.fulfill({ json: [] });
+        const id = url.searchParams.get("instance_id")?.replace(/^eq\./, "");
+        const key = account + ":" + id;
+        return route.fulfill({
+          json: memberships.has(key)
+            ? [{ status: "registered_member", public_email: publications.get(key)?.email ?? null }]
+            : [],
+        });
       }
       if (url.pathname === "/api/civic/portfolio") {
         // This fixture does not test the independent portfolio backend.
@@ -218,12 +232,15 @@ test("the citizen can explicitly associate, revoke and switch situated profiles 
       calls.push({ account, instance, action, target });
       let data;
       if (unavailable) return route.fulfill({ status: 503, json: { message: "unavailable" } });
-      if (action === "get") data = links.get(key) || { status: "unlinked" };
+      const candidate = account === "account-a" ? twin : account === "account-c" ? twinC : null;
+      if (account === "account-c" && !publications.has(key) && action !== "revoke")
+        data = { status: "membership_required" };
+      else if (action === "get") data = links.get(key) || { status: "unlinked" };
       else if (action === "candidates")
-        data = { status: "candidates", instances: account === "account-a" ? [twin] : [] };
-      else if (action === "associate" && account === "account-a" && target === a) {
+        data = { status: "candidates", instances: candidate ? [candidate] : [] };
+      else if (action === "associate" && candidate && target === candidate.personal_instance_id) {
         data = {
-          ...twin,
+          ...candidate,
           status: "verified",
           verification_method: "same_confirmed_auth_account",
           link_id: "b0000000-0000-0000-0000-000000000001",
@@ -277,6 +294,22 @@ test("the citizen can explicitly associate, revoke and switch situated profiles 
     await page.getByRole("checkbox").check();
     await page.getByRole("button", { name: "Participer publiquement" }).click();
     await page.getByText("Adresse électronique publique : account-c@example.invalid").waitFor();
+    await page.getByRole("button", { name: "Associer fixture-c" }).click();
+    await page.getByText("Association vérifiée.", { exact: true }).waitFor();
+    // Public participation can be withdrawn independently of a private link.
+    const localC = "account-c:" + origins[0].instanceId;
+    await page.getByRole("button", { name: "Retirer votre participation publique" }).click();
+    await page.getByRole("button", { name: "Retirer une éventuelle association" }).waitFor();
+    assert.ok(links.has(localC));
+    await page.getByRole("button", { name: "Retirer une éventuelle association" }).click();
+    await page.getByText("Aucune association active.", { exact: true }).waitFor();
+    assert.ok(!links.has(localC));
+    await page.getByLabel("Nom de participation").fill("Camille publique");
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: "Participer publiquement" }).click();
+    await page.getByText("Adresse électronique publique : account-c@example.invalid").waitFor();
+    // Same account, session and instance; refreshed candidates must be visible.
+    await page.getByRole("button", { name: "Associer fixture-c" }).waitFor();
     await page.getByRole("link", { name: "Annuaire public des usagers" }).click();
     await page.getByText("account-c@example.invalid", { exact: true }).waitFor();
     await page.evaluate(() => window.show(0, null));
@@ -311,8 +344,8 @@ test("the citizen can explicitly associate, revoke and switch situated profiles 
     await page.evaluate(() => window.show(0, "anonymous", undefined, true));
     await page.getByRole("button", { name: "Se connecter avec son compte personnel" }).waitFor();
     assert.equal(calls.length, afterLogin);
-    assert.equal(calls.filter((c) => c.action === "associate").length, 2);
-    assert.equal(calls.filter((c) => c.action === "revoke").length, 1);
+    assert.equal(calls.filter((c) => c.action === "associate").length, 3);
+    assert.equal(calls.filter((c) => c.action === "revoke").length, 2);
   } finally {
     await browser.close();
   }

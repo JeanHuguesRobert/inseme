@@ -224,6 +224,7 @@ function SituatedProfile({ instance, supabase, session }) {
           profile?.status === "inactive" ||
           profile?.status === "consent_required") && (
           <CivicTwinLink
+            key={profile.status}
             instance={instance}
             supabase={supabase}
             session={session}
