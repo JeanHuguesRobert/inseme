@@ -20,7 +20,7 @@ import { useApiCaller } from "@inseme/cop-host";
  * react-router-dom instance than the host app).
  */
 export default function useOpheliaChat(initial = {}) {
-  const { user = null } = initial;
+  const { user = null, cloudflareDisclosureConfirmed = false } = initial;
   const [messages, setMessages] = useState(initial.messages || []);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -88,6 +88,7 @@ export default function useOpheliaChat(initial = {}) {
             },
             body: JSON.stringify({
               question: providers.directivePrefix ? `${providers.directivePrefix} ; ${text}` : text,
+              ...(cloudflareDisclosureConfirmed ? { cloudflare_disclosure_confirmed: true } : {}),
               user_id: user?.id ?? null,
               modelMode: providers.modalMode,
               role: providers.activeRole,
@@ -165,7 +166,7 @@ export default function useOpheliaChat(initial = {}) {
         if (timerRef.current) clearInterval(timerRef.current);
       }
     },
-    [input, user, providers, tools]
+    [input, user, providers, tools, cloudflareDisclosureConfirmed]
   );
 
   const abort = useCallback(() => {

@@ -8,7 +8,7 @@ import ModelSelectionModal from "./ModelSelectionModal";
 import ModelBadge from "./ModelBadge";
 import useOpheliaChat from "../../hooks/chat/useOpheliaChat.js";
 import { useGlobalStatus as useOpStatus } from "@inseme/cop-host";
-import { getSupabase } from "@inseme/cop-host";
+import { getSupabase, getInstance } from "@inseme/cop-host";
 import { AuthModal } from "../AuthModal";
 import QUESTION_POOL from "../../data/questionPool.js";
 
@@ -20,7 +20,13 @@ import QUESTION_POOL from "../../data/questionPool.js";
  */
 export default function OpheliaChat({ useV2 = true, ...props }) {
   // If enabled, render the v2 composed layout wired to the hook.
-  const logic = useOpheliaChat({ user: props.user, chatId: props.chatId });
+  const [disclosureConfirmed, setDisclosureConfirmed] = React.useState(false);
+  const civic = getInstance()?.subdomain === "pertitellu-corte";
+  const logic = useOpheliaChat({
+    user: props.user,
+    chatId: props.chatId,
+    cloudflareDisclosureConfirmed: civic && disclosureConfirmed,
+  });
   const messagesEndRef = useRef(null);
   const { operations } = useOpStatus();
 
@@ -99,6 +105,17 @@ export default function OpheliaChat({ useV2 = true, ...props }) {
         />
       </div>
 
+      {civic && (
+        <label className="ophelia-disclosure">
+          <input
+            type="checkbox"
+            checked={disclosureConfirmed}
+            onChange={(e) => setDisclosureConfirmed(e.target.checked)}
+          />
+          Autoriser la transmission de ma question à Cloudflare pour la synthèse IA. Sans cette
+          option, Ophélia fournit les pistes documentaires.
+        </label>
+      )}
       <Controls
         input={logic.input}
         setInput={logic.setInput}
