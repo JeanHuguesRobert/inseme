@@ -1,7 +1,7 @@
 ---
 title: Matrice de Parité Survey → Inseme Platform — LePP / pertitellu-corte
 date: '2026-08-31'
-last_modified_at: '2026-12-30'
+last_modified_at: '2026-12-31'
 author: unknown
 document_role: source
 document_kind: software-doc
@@ -291,6 +291,54 @@ Ordre de reprise dans #59, sans nouveau registre concurrent :
 5. Pour chaque tranche, vérifier les opérations représentatives sur la cible
    nationale, les effets durables et l'isolation inter-instance, en plus des
    tests locaux. Une page documentaire seule ne satisfait pas ce critère.
+
+### Jalon transversal — audit de l'hébergement, de l'intimité et du consentement (décision du Principal, 31 décembre 2026)
+
+- [ ] Lorsque les parcours de Platform V2 seront suffisamment restaurés pour
+  examiner les traitements effectifs, réaliser un audit juridique et technique
+  de l'hébergement et des relations avec les Usagers. Inscrire les constats,
+  preuves et corrections dans #59, en coordination avec #185 (hébergement,
+  séparation et émancipation) et #30 (identité civique).
+
+Périmètre : l'application principale `apps/platform`, ses instances civiques
+hébergées et leurs parcours réels ; les autres applications du monorepo
+ne sont pas incluses dans ce chantier. L'audit couvrira notamment :
+
+- qualifier les rôles et responsabilités effectives de l'hôte, des opérateurs
+  des instances, des responsables de traitement, des éventuels sous-traitants
+  et fournisseurs d'infrastructure ; examiner les obligations applicables
+  (RGPD, droit français de l'hébergement et des services numériques, selon
+  les services effectivement rendus) ;
+- vérifier l'information préalable des Visiteurs et Usagers, les conditions
+  d'utilisation, finalités et bases légales des traitements ; distinguer
+  consentement lorsqu'il est requis, choix éclairé de participation publique,
+  Mandat COP et acceptation contractuelle ; conserver les preuves historiques
+  sans assimiler un ancien accord à un nouveau consentement ;
+- cartographier les données publiques, privées et secrets instrumentaux,
+  notamment les données susceptibles de révéler des opinions politiques ;
+  vérifier les accès réels (RLS, API, rôles administratifs et service role,
+  Agents, journaux, sauvegardes, stockage et projections). La séparation
+  logique n'établit pas à elle seule une confidentialité vis-à-vis de l'hôte ;
+- vérifier l'effectivité des droits des personnes, notamment information,
+  accès, rectification, effacement et portabilité selon les traitements et
+  le droit applicable, ainsi que l'articulation avec les traces historiques ;
+- examiner la possibilité d'un Foyer Numérique propre au Principal : transfert
+  ou export utilisable de ses données autorisées, continuité de l'identité,
+  contrôle des ressources et possibilité de préserver son intimité à l'égard
+  de l'ancien hébergeur. La maturité cognitive et la majorité
+  infrastructurelle restent distinctes. Réutiliser
+  [Provisional Twins, §7](../../../docs/provisional-twins-multi-instance.md#7-majority-emancipation-and-hosting--9-december-2026).
+
+Le besoin d'intimité peut motiver une émancipation avant le besoin de calcul
+indépendant. Un Usager civique n'est pas implicitement titulaire d'un Jumeau
+Personnel hébergé. L'audit doit distinguer ces relations et leurs responsabilités.
+Réutiliser les surfaces légales, mécanismes RGPD et contrôles existants ;
+vérifier leur effectivité avant de proposer des compléments. Restituer les
+écarts, leur priorité et les corrections nécessaires sur des parcours
+reproductibles. Ce jalon n'est ni une déclaration de conformité actuelle ni
+un report des obligations déjà applicables aux services ouverts ; ne pas
+attendre l'audit différé pour traiter un défaut concret constaté pendant la
+migration. Aucun nouveau registre ni cérémonie de validation générale.
 
 ### Première tranche verticale proposée : contribution Wiki et portefeuille
 

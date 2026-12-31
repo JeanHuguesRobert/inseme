@@ -3,7 +3,7 @@ title: Stratégie de Migration des Données — LePP (lepp.fr / Pertitellu-Corte
 author: Jean Hugues Noël Robert, baron Mariani
 affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Corsica
 date: '2026-09-15'
-last_modified_at: '2026-12-30'
+last_modified_at: '2026-12-31'
 version: '0.2'
 status: working-paper
 license: CC BY-SA 4.0
@@ -70,6 +70,17 @@ façades personnelles de John.
   consentie et compte technique, sans exposer l'ensemble des comptes
   de John. Préserver la correction des droits d'écriture du rôle ; un
   rôle historique ne confère pas automatiquement une autorité nouvelle.
+
+### Audit transversal prévu — 31 décembre 2026
+
+Le Principal demande de qualifier juridiquement et techniquement l'hébergement,
+la confidentialité et le consentement des Usagers lorsque Platform V2 aura
+suffisamment migré. Le jalon, son périmètre et ses critères sont définis dans
+la [matrice de parité](LEPP_SURVEY_TO_INSEME_PARITY.md#jalon-transversal--audit-de-lhébergement-de-lintimité-et-du-consentement-décision-du-principal-31-décembre-2026)
+(#59, en coordination avec #185 et #30). Les obligations déjà applicables et
+les défauts constatés pendant la reprise des données restent à traiter sans
+attendre ce jalon. Aucune modification du schéma ou des consentements par
+cette inscription au plan.
 
 ### Récupération effective de la source — 30 décembre
 
