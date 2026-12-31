@@ -2,7 +2,7 @@
 
 /**
  * Historical Survey transformation candidates, not a live importer.
- * #30/#59: the caller must explicitly reconcile the destination and provenance.
+ * #30/#59: Survey history belongs to Corte; select one destination per batch.
  * Do not turn missing/unknown historical values into new civic facts.
  */
 
@@ -13,6 +13,7 @@ import { createHash } from "node:crypto";
 import { CIVIC_ORIGINS } from "@inseme/cop-host/src/lib/instanceResolver.js";
 import { normalizeSlug } from "../../../packages/brique-wiki/src/lib/wikiLinks.js";
 
+const SURVEY_DESTINATION = CIVIC_ORIGINS["pertitellu.baronsmariani.org"].instanceId;
 const CIVIC_DESTINATIONS = new Set(Object.values(CIVIC_ORIGINS).map((origin) => origin.instanceId));
 
 function requireDestination(instanceId) {
@@ -22,7 +23,7 @@ function requireDestination(instanceId) {
   return instanceId;
 }
 
-export function transformWikiRow(row, instanceId) {
+export function transformWikiRow(row, instanceId = SURVEY_DESTINATION) {
   return {
     id: row.id,
     instance_id: requireDestination(instanceId),
@@ -38,10 +39,11 @@ export function transformWikiRow(row, instanceId) {
 }
 
 // Prepare historical pages without asserting a historical COP Act.
-// Destination is explicitly reconciled per source page, never a default.
-export function prepareWikiImport(rows, syncRows, destinations) {
-  if (!Array.isArray(rows) || !Array.isArray(syncRows) || !(destinations instanceof Map))
-    throw new TypeError("Wiki rows, sync history and explicit destinations required");
+// One instance for the whole historical batch, independent of page content.
+export function prepareWikiImport(rows, syncRows, instanceId = SURVEY_DESTINATION) {
+  requireDestination(instanceId);
+  if (!Array.isArray(rows) || !Array.isArray(syncRows))
+    throw new TypeError("Wiki rows and sync history required");
   const pages = new Map();
   const slugs = new Set();
   for (const row of rows) {
@@ -55,7 +57,7 @@ export function prepareWikiImport(rows, syncRows, destinations) {
       !row.title.trim()
     )
       throw new Error("Invalid historical Wiki page");
-    const page = transformWikiRow(row, destinations.get(row.id));
+    const page = transformWikiRow(row, instanceId);
     const canonicalSlug = normalizeSlug(page.slug).toLowerCase();
     if (!/^[a-z0-9][a-z0-9-]*$/.test(canonicalSlug))
       throw new Error("Invalid normalized Wiki slug");
@@ -88,7 +90,7 @@ export function prepareWikiImport(rows, syncRows, destinations) {
   return [...pages.values()].sort((a, b) => compare(a.id, b.id));
 }
 
-export function transformPropositionRow(row, instanceId) {
+export function transformPropositionRow(row, instanceId = SURVEY_DESTINATION) {
   return {
     id: row.id,
     instance_id: requireDestination(instanceId),
@@ -102,7 +104,7 @@ export function transformPropositionRow(row, instanceId) {
   };
 }
 
-export function transformVoteRow(row, instanceId) {
+export function transformVoteRow(row, instanceId = SURVEY_DESTINATION) {
   let voteValue = row.vote_value;
   if (voteValue === true || voteValue === "true" || voteValue === "for" || voteValue === "pour") {
     voteValue = "approve";
@@ -130,7 +132,7 @@ export function transformVoteRow(row, instanceId) {
   };
 }
 
-export function transformDelegationRow(row, instanceId) {
+export function transformDelegationRow(row, instanceId = SURVEY_DESTINATION) {
   return {
     id: row.id,
     instance_id: requireDestination(instanceId),
@@ -145,9 +147,10 @@ export function transformDelegationRow(row, instanceId) {
 }
 
 // Social history is a graph, not six independent imports. Keep the original
-// row intact; resolve roots explicitly and inherit scope through references.
+// row intact; all records inherit the one destination of the source batch.
 // No account creation, public-profile consent, or historical authority inferred.
-export function prepareSocialImport(source, destinations, actors, visibility) {
+export function prepareSocialImport(source, instanceId = SURVEY_DESTINATION, actors, visibility) {
+  requireDestination(instanceId);
   const tables = [
     "groups",
     "posts",
@@ -156,8 +159,8 @@ export function prepareSocialImport(source, destinations, actors, visibility) {
     "reactions",
     "content_subscriptions",
   ];
-  if (![destinations, actors, visibility].every((map) => map instanceof Map))
-    throw new TypeError("Explicit destination, actor and publication mappings required");
+  if (![actors, visibility].every((map) => map instanceof Map))
+    throw new TypeError("Actor and publication mappings required");
   const records = new Map();
   const idOf = (table, row) =>
     table === "group_members" ? row.group_id + ":" + row.user_id : row.id;
@@ -174,7 +177,7 @@ export function prepareSocialImport(source, destinations, actors, visibility) {
         key,
         table,
         source: structuredClone(row),
-        instance_id: null,
+        instance_id: instanceId,
         target: null,
         issues: [],
       });
@@ -197,21 +200,13 @@ export function prepareSocialImport(source, destinations, actors, visibility) {
       if (parent) parentKey = keyOf(parent, row.content_id);
       else issues.push("unsupported_target_type");
     }
-    const explicit = destinations.get(key);
-    if (explicit !== undefined) requireDestination(explicit);
     const parent = parentKey && records.get(parentKey);
     if (parentKey) {
       if (!parent) issues.push("missing_historical_target");
       else {
-        record.instance_id = parent.instance_id;
         if (!parent.target) issues.push("unresolved_parent");
-        if (explicit !== undefined && explicit !== record.instance_id)
-          issues.push("conflicting_destination");
       }
-    } else if (table === "groups" || table === "posts") {
-      record.instance_id = explicit ?? null;
     }
-    if (!record.instance_id) issues.push("unresolved_destination");
     const column = actorColumn[table] || "user_id";
     const actor = actors.get(row[column]);
     if (!actors.has(row[column]) || (actor !== null && (typeof actor !== "string" || !actor)))

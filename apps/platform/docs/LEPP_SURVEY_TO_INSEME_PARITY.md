@@ -205,6 +205,14 @@ comme celles des incarnations cortenaise et corse. Hébergement, identité,
 configuration et autorité restent des dimensions distinctes. La plateforme
 ne se confond ni avec Le Petit Parti ni avec l'hôte John.
 
+**Clarification du Principal — 31 décembre :** la continuité des
+données historiques de Survey est U Pertitellu de Corte. Importer le lot
+dans cette instance, sans classer chaque objet par territoire.
+La portée thématique ou géographique d'un contenu reste une information
+du contenu, pas un critère de choix de l'instance. Les autres instances
+bénéficient de la parité fonctionnelle sans duplication automatique
+des données de Corte. Voir la [stratégie de migration](LEPP_DATA_MIGRATION_STRATEGY.md).
+
 Conséquences opérationnelles pour les paquets de #59 :
 
 - Restaurer et faire évoluer les fonctionnalités dans l'application

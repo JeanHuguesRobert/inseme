@@ -24,22 +24,28 @@ review:
 
 # Stratégie de Migration des Données — Survey → Inseme Platform
 
-## Orientation du Principal — 30 décembre 2026
+## Orientation du Principal — 31 décembre 2026
 
+**Survey était principalement U Pertitellu de Corte. Les données historiques
+migrent donc vers [U Pertitellu](https://pertitellu.baronsmariani.org).**
 Le Petit Parti national ([lepp.baronsmariani.org](https://lepp.baronsmariani.org))
-est l'incarnation cible, avec au minimum la parité fonctionnelle de Survey
-et la reprise effective des données historiques disponibles. U Pertitellu
-reste l'incarnation de Corte ; Corsica2038 celle de la Corse. Voir la
+et Corsica2038 utilisent la même plateforme générique, au minimum à parité
+fonctionnelle avec Survey, sans duplication des contenus historiques de Corte.
+
+Cette décision remplace notre précédente exigence de réconciliation
+territoriale objet par objet. Le lieu de publication d'une contribution
+n'est pas sa portée géographique ou thématique. Conserver les portées
+historiques (y compris scope=national pour un questionnaire) sans
+les utiliser comme règles de routage de l'import. Un seul rattachement
+pour le lot Survey : l'instance de Corte. Voir la
 [matrice de parité](LEPP_SURVEY_TO_INSEME_PARITY.md) et les paquets
 [#59](https://github.com/JeanHuguesRobert/inseme/issues/59) et
 [#30](https://github.com/JeanHuguesRobert/inseme/issues/30).
-Les trois identités sont distinctes dans le même hébergement JHN.
 
-Cette orientation supplante l'affectation systématique à Corte et le
-basculement de lepp.fr du plan historique ci-dessous. Le rattachement
-de chaque objet dépend de sa provenance, de son objet et de son autorité ;
-la parité nationale n'implique pas que les actes cortenais deviennent
-nationaux. Partager par référence quand cela suffit.
+Les identités et autorités des instances demeurent distinctes. Le code
+applicatif reste générique ; cette règle concerne le lot de migration Survey,
+pas les autres installations de Platform. Partager par référence quand
+cela suffit.
 
 ### Identité et transparence de la plateforme civique
 
@@ -102,7 +108,7 @@ proposition-tag et zéro délégation. 454 cortideri_items, 486 document_sources
 Un bucket public-documents contient un objet. Les 69 messages d'assemblée
 et leur salle ne relèvent pas de la présente parité civique. La table
 public.users source n'a pas de colonne email ; le lien Auth est donc
-nécessaire. Ces comptes et lignes ne sont pas encore importés.
+nécessaire. Cet inventaire décrit la source, non l'état actuel des imports.
 
 ### Reprise effective des comptes historiques — 31 décembre 2026
 
@@ -151,6 +157,17 @@ absence vérifiée. La connexion réelle reste à qualifier, sans demander
 ni manipuler les mots de passe des personnes. Les secrets et les données
 nominatives n'ont pas été écrits dans Git. La source n'a pas été modifiée.
 
+### Reprise sociale complétée — 31 décembre
+
+Réemploi de civic_social_import, sans migration de schéma : les six
+lignes retenues pour un motif territorial ont été importées dans Corte
+(A Meza Vuci, son appartenance, Première publication !, commentaire,
+réaction et abonnement). Relecture par empreinte des lignes source :
+28/29 identiques (5 groupes, 9 posts, 4 appartenances, 1 commentaire,
+1 réaction, 8 abonnements), toutes dans Corte. Le dernier abonnement
+référence un post absent de Survey ; il reste dans la source, sans
+fabrication de cible. Aucun changement de rôle ni nouveau compte.
+
 ### Reprise et réconciliation
 
 1. Préserver une source récupérable à accès approprié et une provenance
@@ -176,7 +193,7 @@ nominatives n'ont pas été écrits dans Git. La source n'a pas été modifiée.
 Le script historique `scripts/migrate-survey-to-pertitellu.js` est une
 bibliothèque de transformations candidates, pas un exportateur/importateur
 opérationnel. Son CLI n'effectue aucune mutation. Les transformations
-exigent désormais un rattachement civique explicite et ne fabriquent ni
+utilisent un rattachement unique pour le lot Survey et ne fabriquent ni
 date d'origine ni vote neutre pour une valeur inconnue.
 
 ## Plan historique (septembre 2026, supplanté par l'orientation ci-dessus)

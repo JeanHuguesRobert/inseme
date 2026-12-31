@@ -23,7 +23,7 @@ test("transformWikiRow scopes to pertitellu instance and preserves UUID", () => 
   assert.equal(transformed.instance_id, PERTITELLU_INSTANCE_ID);
   assert.equal(transformed.slug, legacy.slug);
   assert.equal(transformed.created_at, null);
-  assert.throws(() => transformWikiRow(legacy), /destination required/);
+  assert.equal(transformWikiRow(legacy).instance_id, PERTITELLU_INSTANCE_ID);
   assert.equal(transformed.title, legacy.title);
   assert.equal(transformed.author_id, legacy.author_id);
 });
@@ -94,8 +94,8 @@ test("prepare historical Wiki import preserves source slug, unknown author and s
     created_at: "2025-11-01T10:00:00Z",
   };
   const sync = { page_id: source.id, commit_sha: "a".repeat(40), last_sync_date: "2025-11-02" };
-  const destinations = new Map([[source.id, PERTITELLU_INSTANCE_ID]]);
-  const [page] = prepareWikiImport([source], [sync], destinations);
+  const [page] = prepareWikiImport([source], [sync]);
+  assert.equal(page.instance_id, PERTITELLU_INSTANCE_ID);
   assert.equal(page.slug, source.slug);
   assert.equal(page.canonical_slug, "paul-felix");
   assert.equal(page.author_id, null);
@@ -113,23 +113,15 @@ test("prepare historical Wiki import preserves source slug, unknown author and s
 test("historical Wiki import rejects collisions and incomplete reconciliation", () => {
   const a = { id: "a", slug: "Accueil", title: "A", content: "A" };
   const b = { id: "b", slug: "accueil", title: "B", content: "B" };
-  const local = new Map([
-    [a.id, PERTITELLU_INSTANCE_ID],
-    [b.id, PERTITELLU_INSTANCE_ID],
-  ]);
+  const local = PERTITELLU_INSTANCE_ID;
   assert.throws(() => prepareWikiImport([a, b], [], local), /slug collision/);
   assert.throws(() => prepareWikiImport([a], [], new Map()), /destination required/);
   assert.throws(() => prepareWikiImport([a, a], [], local), /duplicate/);
   assert.throws(() => prepareWikiImport([a], [{ page_id: "missing" }], local), /Orphan/);
   assert.throws(() => prepareWikiImport([a], [{ page_id: a.id, commit_sha: "bad" }], local), /SHA/);
-  const separate = new Map([
-    [a.id, PERTITELLU_INSTANCE_ID],
-    [b.id, "56cc64dd-56a9-452d-8bac-d0fdd8b179e7"],
-  ]);
-  assert.deepEqual(
-    prepareWikiImport([a, b], [], separate),
-    prepareWikiImport([b, a], [], separate)
-  );
+  const distinct = { ...b, slug: "autre" };
+  assert.deepEqual(prepareWikiImport([a, distinct], []), prepareWikiImport([distinct, a], []));
+  assert(prepareWikiImport([a, distinct], []).every((page) => page.instance_id === local));
 });
 
 test("social import preserves graph, missing targets and original metadata without inferring authority", async () => {
@@ -170,7 +162,7 @@ test("social import preserves graph, missing targets and original metadata witho
       { id: "orphan", content_type: "post", content_id: "gone", user_id: "v", created_at: date },
     ],
   };
-  const destinations = new Map([["groups:g", PERTITELLU_INSTANCE_ID]]);
+  const destinations = PERTITELLU_INSTANCE_ID;
   const actors = new Map([
     ["u", "target-u"],
     ["v", "target-v"],
@@ -195,11 +187,20 @@ test("social import preserves graph, missing targets and original metadata witho
   assert.equal(source.groups[0].metadata.type, undefined);
   const unresolved = prepareSocialImport(source, destinations, new Map(), publication);
   assert(unresolved.every((r) => r.target === null));
-  const cross = new Map(destinations).set("posts:p", "56cc64dd-56a9-452d-8bac-d0fdd8b179e7");
-  assert(
-    prepareSocialImport(source, cross, actors, publication)
-      .find((r) => r.key === "posts:p")
-      .issues.includes("conflicting_destination")
+  assert.throws(
+    () => prepareSocialImport(source, new Map(), actors, publication),
+    /destination required/
+  );
+  const root = { ...post, id: "root", metadata: { schemaVersion: 1 }, content: "Sans territoire" };
+  const rootResult = prepareSocialImport(
+    { ...source, posts: [post, root] },
+    undefined,
+    actors,
+    new Map(publication).set("posts:root", "public")
+  );
+  assert.equal(
+    rootResult.find((r) => r.key === "posts:root").target.instance_id,
+    PERTITELLU_INSTANCE_ID
   );
   assert(
     prepareSocialImport(
