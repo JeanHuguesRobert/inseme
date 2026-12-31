@@ -2,8 +2,8 @@
 title: User ↔ Personal Twin link on collective instances
 author: unknown
 date: '2026-08-08'
-version: '0.3'
-last_modified_at: 2026-12-29
+version: '0.4'
+last_modified_at: 2026-12-31
 license: CC BY-SA 4.0
 document_role: operational
 document_kind: design-note
@@ -244,6 +244,37 @@ Playwright/esbuild installations (or their module paths via
 The authenticated public route and real voluntary JHN pilot remain to be
 observed under #93. Cross-project email matching and email-follow remain
 separate, deferred work.
+
+### 8.2 Public participation and regression qualification (2026-12-31)
+
+The existing personal sign-in dialogue is now available from the situated
+profile (67d4d5f). A guest cannot use this association flow. The subsequent
+[#30 public participation migration](../apps/platform/supabase/migrations/20261230224537_civic_public_participation.sql)
+makes the existing effective civic attribution contract the prerequisite for
+reading, discovering and associating a personal Twin. A historical
+declaration alone does not establish acceptance of public participation.
+The public directory exposes the explicitly published situated User, not
+the private Twin association.
+
+Withdrawing public participation or changing the confirmed account email
+makes that instance's association unavailable until participation is
+explicitly established again. This does not itself revoke the separately
+chosen Twin association; its explicit revocation remains available, even
+while participation is inactive. Re-enrollment restores visibility of a
+still-valid, non-revoked link; it does not create one. Publication and
+revocation are independent per instance. These are observed semantics of
+the existing implementation, not a new identity or email-follow protocol.
+
+The #34 PGlite regression now applies the actual public participation
+migration after the original link migration and tests legacy links, explicit
+public participation, withdrawal, re-enrollment, independent revocation,
+and confirmed email change across two instances, in addition to the prior
+proof and confidentiality cases. The #30 SQL fixture, 14 client tests
+and integrated Chromium fixture also pass. On the live JHN project the
+RPC uses civic attribution, authenticated execution remains enabled,
+anonymous execution and direct table reads are denied, and zero real
+associations were observed. No new SQL migration or account is required
+for this increment. The public route still depends on #93.
 
 ## 9. See also
 
