@@ -60,9 +60,7 @@ test("all three civic origin contracts round-trip through the same HTTP handler 
     assert.deepEqual(await health.json(), {
       ok: true,
       service: e.slug,
-      mode: "identity-preview",
       identity_ready: true,
-      backend_ready: false,
     });
   }
 });

@@ -193,9 +193,7 @@ export async function handleCivicPlatformRequest(
       return Response.json({
         ok: true,
         service: binding.subdomain,
-        mode: "identity-preview",
         identity_ready: true,
-        backend_ready: false,
         ...(startup !== undefined ? { source_at_startup: startup } : {}),
       });
     return Response.json(binding, { headers: { "Cache-Control": "no-store" } });
@@ -204,7 +202,6 @@ export async function handleCivicPlatformRequest(
       {
         error: "civic_binding_unavailable",
         identity_ready: false,
-        backend_ready: false,
       },
       { status: 503, headers: { "Cache-Control": "no-store" } }
     );

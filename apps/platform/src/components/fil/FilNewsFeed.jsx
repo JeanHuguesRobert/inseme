@@ -1,21 +1,28 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { getSupabase } from "../../lib/supabase.js";
+import { getSupabase, getInstance } from "../../lib/supabase.js";
 
 /**
  * Compact news feed component showing recent Fil items.
  * Designed for embedding on the main page.
  */
 export default function FilNewsFeed({ limit = 5 }) {
+  const instance = getInstance();
+  const civic = instance?.source === "civic-origin";
+  const instanceId = civic ? instance.instanceId : null;
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function fetchItems() {
       const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-      const { data, error } = await getSupabase()
-        .from("posts")
-        .select("id, metadata, created_at")
+      if (civic && !instanceId) {
+        setLoading(false);
+        return;
+      }
+      let query = getSupabase().from("posts").select("id, metadata, created_at");
+      if (civic) query = query.eq("instance_id", instanceId);
+      const { data, error } = await query
         .ilike("metadata->>type", "fil_%")
         .gt("created_at", yesterday)
         .order("metadata->fil_score", { ascending: false, nullsFirst: false })
@@ -28,7 +35,7 @@ export default function FilNewsFeed({ limit = 5 }) {
     }
 
     fetchItems();
-  }, [limit]);
+  }, [limit, civic, instanceId]);
 
   // Extract domain from URL
   const getDomain = (url) => {

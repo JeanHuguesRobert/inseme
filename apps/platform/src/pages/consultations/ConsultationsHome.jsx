@@ -6,6 +6,7 @@ import { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { CONSULTATIONS } from "./index";
 import { getDynamicConfig, CONSULTATION_SCOPES } from "../../constants.js";
+import { getInstance } from "../../lib/supabase.js";
 import { extractPetitionsFromConsultation } from "@inseme/kudocracy";
 import { PetitionLinks } from "../../components/common/PetitionLink";
 import {
@@ -41,7 +42,13 @@ function QuickAccessCard({ to, icon, title, description }) {
  */
 export default function ConsultationsHome() {
   const config = getDynamicConfig();
-  const { cityName, movementName, communityName, cityTagline, hashtag } = config;
+  const instance = getInstance();
+  const civic = instance?.source === "civic-origin";
+  const cityName = civic ? instance.displayName : config.cityName;
+  const movementName = civic ? instance.displayName : config.movementName;
+  const communityName = civic ? instance.displayName : config.communityName;
+  const cityTagline = civic ? "" : config.cityTagline;
+  const hashtag = civic ? instance.displayName : config.hashtag;
 
   // État replié/déplié de la section consultation (persisté)
   const [sectionOpen, setSectionOpen] = useState(() => {
@@ -188,6 +195,25 @@ export default function ConsultationsHome() {
           </div>
         </header>
 
+        {civic && (
+          <section aria-label="État des fonctionnalités">
+            <p>
+              Les fonctionnalités de cette instance évoluent en continu. Certaines sont encore en
+              développement.
+            </p>
+            <p>
+              <Link to="/profile">Votre profil citoyen</Link> ·{" "}
+              <Link to="/users">Annuaire public des usagers</Link>
+              {instance.subdomain === "pertitellu-corte" && (
+                <>
+                  {" "}
+                  · <a href="/archives">Archives</a>
+                </>
+              )}
+            </p>
+          </section>
+        )}
+
         {/* Fil d'actualités */}
         <section className="news-section">
           <FilNewsFeed limit={5} />
@@ -320,7 +346,11 @@ export default function ConsultationsHome() {
               to="/kudocracy"
               icon="🗳️"
               title="Propositions"
-              description="Votez et proposez des idées"
+              description={
+                civic
+                  ? "Consulter les propositions ; nouvelles contributions en développement"
+                  : "Votez et proposez des idées"
+              }
             />
             <QuickAccessCard
               to="/wiki"
@@ -331,7 +361,7 @@ export default function ConsultationsHome() {
             <QuickAccessCard
               to="/social"
               icon="☕"
-              title="Café Pertitellu"
+              title={civic ? "Discussions" : "Café Pertitellu"}
               description="Discussions et échanges"
             />
             <QuickAccessCard
