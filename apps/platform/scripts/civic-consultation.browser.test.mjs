@@ -52,7 +52,7 @@ test("historical and generic forms submit, restore responses and display federat
       name: "unrelated-civic-surfaces",
       setup(build) {
         build.onResolve({filter:/SupabaseContext\.jsx$/},()=>({path:"session",namespace:"fixture"}));
-        build.onResolve({filter:/\.\.\/\.\.\/lib\/supabase\.js$/},args=>args.importer.includes("ConsultationsHome.jsx")?{path:"config",namespace:"fixture"}:null);
+        build.onResolve({filter:/\.\.\/\.\.\/lib\/supabase\.js$/},args=>/Consultation(?:Quasquara|sHome)\.jsx/.test(args.importer)?{path:"config",namespace:"fixture"}:null);
         build.onResolve({filter:/\.\.\/\.\.\/lib\/consultations\.js$/},()=>({path:pkg+"/brique-communes/src/lib/Communesconsultations.js"}));
         build.onResolve({filter:/^@inseme\/kudocracy$/},()=>({path:"petitions",namespace:"fixture"}));
         build.onResolve({filter:/PetitionLink$/},()=>({path:"petitions",namespace:"fixture"}));
@@ -74,7 +74,7 @@ test("historical and generic forms submit, restore responses and display federat
           export const COMMUNITY_NAME="Corte",REGION_NAME="Corse",HASHTAG="#PERTITELLU";
           export const COLORS=["#123456","#abcdef"];
           export const CONSULTATION_SCOPES={local:{color:"#123456",icon:"L",label:"Locale"},regional:{color:"#123456",icon:"R",label:"Régionale"},national:{color:"#123456",icon:"N",label:"Nationale"}};
-          export const getInstance=()=>({source:"civic-origin",displayName:"Fixture",subdomain:"fixture"});
+          export const getInstance=()=>({source:"civic-origin",displayName:location.hostname==="corse.fixture.invalid"?"Corsica2038":"Fixture",subdomain:"fixture"});
           export const getConfig=(key,defaultValue)=>{
             const book=new URLSearchParams(location.search).get("book");
             if(key==="living_book_url" && book) return book==="capable"?"https://capable.acorsica.org/":"https://2038.baronsmariani.org/index.html";
@@ -200,6 +200,10 @@ test("historical and generic forms submit, restore responses and display federat
       await page.getByRole("button",{name:"Participer à la consultation",exact:true}).click();
       const button=page.getByRole("button",{name:c.button,exact:true});
       await button.waitFor();
+      if(c.regional) {
+        await page.getByText("Une consultation sur Corte, publiée par Corsica2038.",{exact:true}).waitFor();
+        await page.getByText("Pensez-vous que Corte est en déclin ?",{exact:true}).waitFor();
+      }
       for(const q of c.schema.sections.filter(s=>!s.optional).flatMap(s=>s.questions)){
         if(q.type==="radio") await page.locator('input[type="radio"][name="'+q.id+'"]').first().check();
         if(q.type==="scale") {

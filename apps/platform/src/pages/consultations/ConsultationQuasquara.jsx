@@ -12,6 +12,7 @@ import ConsultationLayout, {
 import { ShareCallToAction, ShareButton } from "@inseme/brique-kudocracy";
 import FilNewsFeed from "../../components/fil/FilNewsFeed";
 import { getDynamicConfig } from "../../constants.js";
+import { getInstance } from "../../lib/supabase.js";
 import {
   getCommunityQuestionnaireModules,
   generateInitialFormState,
@@ -38,7 +39,9 @@ export default function ConsultationQuasquara() {
   const config = getDynamicConfig();
   // The subject of this historical questionnaire is Corte, even when it
   // is hosted by the regional instance. Keep the questions comparable.
-  const { movementName } = config;
+  const instance = getInstance();
+  const movementName =
+    instance?.source === "civic-origin" ? instance.displayName : config.movementName;
   const cityName = "Corte";
   const communityType = "municipality";
   const baseInitialState = generateInitialFormState(communityType);
