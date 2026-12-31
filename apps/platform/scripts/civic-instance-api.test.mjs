@@ -147,6 +147,9 @@ test("a fourth canonical civic instance uses the registry without a compiled dom
   assert.equal(CIVIC_ORIGINS[host], undefined);
   const call = (path, overrides={}) => handleCivicPlatformRequest(
     new Request("https://" + host + path), db, fixture(host,overrides,e));
+  const client = await resolveCivicOrigin(host, call, {required:true});
+  assert.equal(client.instanceId,e.instanceId);
+  assert.equal(client.metadata.subject_root_ref,"twin:"+e.slug);
   const result = await call("/api/instance");
   assert.equal(result.status,200);
   assert.equal((await result.json()).instanceId,e.instanceId);

@@ -156,10 +156,13 @@ export const CIVIC_ORIGINS = Object.freeze({
   },
 });
 
-export async function resolveCivicOrigin(hostname, fetcher = fetch) {
+export async function resolveCivicOrigin(hostname, fetcher = fetch, { required = false } = {}) {
   const host = String(hostname).toLowerCase();
-  const expected = Object.hasOwn(CIVIC_ORIGINS, host) ? CIVIC_ORIGINS[host] : null;
-  if (!expected) return null;
+  // The explicitly civic Platform artifact uses the same-origin registry
+  // contract, not a compiled list of political instances. Keep legacy host
+  // detection for callers outside that artifact during convergence.
+  const expected = !required && Object.hasOwn(CIVIC_ORIGINS, host) ? CIVIC_ORIGINS[host] : null;
+  if (!required && !expected) return null;
   const unavailable = () => new Error("Instance civique non configurée pour " + host);
   const response = await fetcher("/api/instance", {
     headers: { Accept: "application/json" },
@@ -171,14 +174,22 @@ export async function resolveCivicOrigin(hostname, fetcher = fetch) {
   if (
     !value?.isConfigured ||
     value.isDefault ||
-    value.subdomain !== expected.slug ||
+    typeof value.subdomain !== "string" ||
+    !value.subdomain.trim() ||
+    typeof value.displayName !== "string" ||
+    !value.displayName.trim() ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id || "") ||
-    id !== expected.instanceId ||
-    value.displayName !== expected.displayName ||
+    (expected &&
+      (id !== expected.instanceId ||
+        value.subdomain !== expected.slug ||
+        value.displayName !== expected.displayName ||
+        meta?.subject_ref !== expected.subject)) ||
     meta?.instance_id !== id ||
     meta?.deployment_kind !== "civic" ||
     meta?.application_profile !== "civic-platform" ||
-    meta?.subject_ref !== expected.subject ||
+    typeof meta?.subject_ref !== "string" ||
+    !meta.subject_ref.trim() ||
+    (required && (typeof meta.subject_root_ref !== "string" || !meta.subject_root_ref.trim())) ||
     meta?.canonical_url !== "https://" + host ||
     !value.supabaseUrl ||
     !value.supabaseAnonKey
@@ -275,21 +286,26 @@ export function getInstanceParam() {
  *
  * @returns {Promise<InstanceConfig>}
  */
-export async function resolveInstance() {
+export async function resolveInstance({ requireCivic = false } = {}) {
+  const checkProfile = (instance) => {
+    if (requireCivic && instance?.source !== "civic-origin")
+      throw new Error("Instance civique non résolue");
+    return instance;
+  };
   // Éviter les résolutions multiples simultanées
   if (resolvePromise) {
-    return resolvePromise;
+    return checkProfile(await resolvePromise);
   }
 
   // Si déjà résolu, retourner le cache
   if (currentInstance) {
-    return currentInstance;
+    return checkProfile(currentInstance);
   }
 
-  resolvePromise = doResolveInstance();
+  resolvePromise = doResolveInstance(requireCivic);
   try {
     currentInstance = await resolvePromise;
-    return currentInstance;
+    return checkProfile(currentInstance);
   } finally {
     resolvePromise = null;
   }
@@ -298,9 +314,11 @@ export async function resolveInstance() {
 /**
  * Logique de résolution interne
  */
-async function doResolveInstance() {
+async function doResolveInstance(requireCivic) {
   // Civic public origins resolve only their own binding, before dev overrides.
-  const civic = await resolveCivicOrigin(window.location.hostname);
+  const civic = await resolveCivicOrigin(window.location.hostname, fetch, {
+    required: requireCivic,
+  });
   if (civic) return civic;
 
   // 1. Priorité max : paramètre URL (dev/test)

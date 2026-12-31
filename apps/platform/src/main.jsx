@@ -198,7 +198,11 @@ async function bootstrap() {
 
   try {
     // Résoudre l'instance (sous-domaine ou paramètre)
-    const instance = await resolveInstance();
+    const instance = await resolveInstance({
+      requireCivic:
+        import.meta.env.INSEME_DEPLOYMENT_PROFILE === "civic-platform" ||
+        import.meta.env.INSEME_DEPLOYMENT_PROFILE === "pertitellu-corte",
+    });
     console.log(
       `🏛️ Instance résolue: ${instance.displayName || instance.subdomain} (${instance.source})`
     );

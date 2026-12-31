@@ -10,6 +10,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const isJhnProfileBuild = process.env.INSEME_DEPLOYMENT_PROFILE === "jhn";
 
 export default defineConfig(({ mode }) => ({
+  // Reuse the existing build profile. One civic artifact can mount any
+  // canonical civic instance; the profile contains no tenant identity.
+  define: {
+    "import.meta.env.INSEME_DEPLOYMENT_PROFILE": JSON.stringify(
+      process.env.INSEME_DEPLOYMENT_PROFILE || ""
+    ),
+  },
   plugins: [
     react(),
     tailwindcss(),

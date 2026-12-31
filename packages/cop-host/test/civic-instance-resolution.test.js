@@ -101,3 +101,41 @@ test("civic client checks that runtime config matches its resolved identity", ()
     /app_url/
   );
 });
+
+test("the generic civic profile resolves a fourth origin and never falls back to local configuration", async () => {
+  const hostname = "fourth.example.invalid";
+  const value = binding(hostname, "fourth", "18500000-0000-4000-8000-000000000044");
+  value.displayName = "Fourth collective";
+  value.metadata.subject_root_ref = "twin:fourth";
+  const opts = { required: true };
+  assert.equal(
+    (await resolveCivicOrigin(hostname, respond(value), opts)).instanceId,
+    value.instanceId
+  );
+  await assert.rejects(
+    resolveCivicOrigin(hostname, async () => ({ ok: false }), opts),
+    /non configurée/
+  );
+  for (const bad of [
+    { ...value, isDefault: true },
+    { ...value, metadata: { ...value.metadata, canonical_url: "https://another.example.invalid" } },
+    { ...value, metadata: { ...value.metadata, instance_id: corte } },
+    { ...value, metadata: { ...value.metadata, deployment_kind: "personal" } },
+    { ...value, metadata: { ...value.metadata, subject_root_ref: null } },
+  ])
+    await assert.rejects(resolveCivicOrigin(hostname, respond(bad), opts), /non configurée/);
+  const conf = {
+    community_name: value.displayName,
+    app_url: value.metadata.canonical_url,
+    canonical_url: value.metadata.canonical_url,
+    subdomain: value.subdomain,
+    deployment_kind: "civic",
+    application_profile: "civic-platform",
+  };
+  assert.doesNotThrow(() => assertCivicConfig(value, (key) => conf[key]));
+  assert.throws(() =>
+    assertCivicConfig(value, (key) =>
+      key === "canonical_url" ? "https://another.example.invalid" : conf[key]
+    )
+  );
+});
