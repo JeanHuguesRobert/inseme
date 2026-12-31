@@ -4,7 +4,7 @@ import {
   CIVIC_ORIGINS,
   resolveCivicOrigin,
 } from "../../../packages/cop-host/src/lib/instanceResolver.js";
-import { handleCivicPlatformRequest, validatePublicDatabase } from "../fracta/civic-platform-server.mjs";
+import { handleCivicPlatformRequest, validatePublicDatabase, readCivicServiceKey } from "../fracta/civic-platform-server.mjs";
 
 const db = { supabaseUrl: "https://example.invalid", supabaseAnonKey: "sb_publishable_fixture" };
 function fixture(host, overrides = {}, e = CIVIC_ORIGINS[host]) {
@@ -185,3 +185,15 @@ test("a fourth canonical civic instance uses the registry without a compiled dom
  assert.match(await (await send("/api/chat-stream",true)).text(),/Sources :[\s\S]*github.com/);
  receipt=false;assert.equal((await send("/api/ophelia",true)).status,503);
  });
+
+test("civic service consumes only the existing matching private authority, never the public binding", async () => {
+  const readAuthority = async () => 'SUPABASE_URL=https://example.invalid\nSUPABASE_SERVICE_ROLE_KEY=sb_secret_fixture\nOTHER_SECRET=unused';
+  assert.equal(await readCivicServiceKey(db,{env:{},readAuthority}),"sb_secret_fixture");
+  assert.equal(await readCivicServiceKey(db,{env:{SUPABASE_SERVICE_ROLE_KEY:"sb_secret_explicit"},readAuthority:async()=>{throw Error("unexpected read")}}),"sb_secret_explicit");
+  await assert.rejects(readCivicServiceKey(db,{env:{},readAuthority:async()=> 'SUPABASE_URL=https://other.invalid\nSUPABASE_SERVICE_ROLE_KEY=sb_secret_fixture'}),/project_mismatch/);
+  assert.equal(await readCivicServiceKey(db,{env:{},readAuthority:async()=> 'SUPABASE_URL=https://example.invalid'}),null);
+  const host="lepp.baronsmariani.org";
+  const response=await handleCivicPlatformRequest(new Request("https://"+host+"/api/instance"),db,fixture(host));
+  assert.equal(response.status,200);
+  assert.ok(!(await response.text()).includes("sb_secret_"));
+});

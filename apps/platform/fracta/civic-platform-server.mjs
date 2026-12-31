@@ -15,6 +15,7 @@ import { handlePublicCorteWiki } from "./pertitellu-wiki.mjs";
 import { createCivicOpheliaClient, handleCivicOphelia, isOpheliaPath } from "./civic-ophelia.mjs";
 import { createKudocracyStore, handleCivicKudocracy, isKudocracyPath } from "./civic-kudocracy.mjs";
 import { readFile } from "node:fs/promises";
+import { parseEnv } from "node:util";
 import { CIVIC_ORIGINS } from "../../../packages/cop-host/src/lib/instanceResolver.js";
 
 export function validatePublicDatabase(database) {
@@ -239,20 +240,48 @@ export async function publicCivicDatabase() {
   return database;
 }
 
+// The hosted runtime already has a private dotenv authority on Fracta2.
+// Read just the matched project's service credential at startup, without
+// sourcing the file, exporting its other entries, or changing the unit.
+export async function readCivicServiceKey(database, {
+  env = process.env,
+  readAuthority = () => readFile(new URL("../../../.env", import.meta.url), "utf8"),
+} = {}) {
+  const expected = new URL(database.supabaseUrl).origin;
+  if (env.SUPABASE_SERVICE_ROLE_KEY) {
+    if (env.SUPABASE_URL && new URL(env.SUPABASE_URL).origin !== expected)
+      throw new Error("civic_service_project_mismatch");
+    return env.SUPABASE_SERVICE_ROLE_KEY;
+  }
+  let source;
+  try { source = parseEnv(await readAuthority()); }
+  catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw new Error("civic_service_authority_unavailable");
+  }
+  if (!source.SUPABASE_SERVICE_ROLE_KEY) return null;
+  if (!source.SUPABASE_URL || new URL(source.SUPABASE_URL).origin !== expected)
+    throw new Error("civic_service_project_mismatch");
+  return source.SUPABASE_SERVICE_ROLE_KEY;
+}
+
 export async function startCivicPlatformServer() {
   const startup = observeCivicStartup();
   const database = await publicCivicDatabase();
   database.ophelia = createCivicOpheliaClient();
+  let serviceKey;
+  try { serviceKey = await readCivicServiceKey(database); }
+  catch { console.error("Civic database service authority unavailable"); }
   try {
     database.consultations = createConsultationStore(
       database,
-      process.env.SUPABASE_SERVICE_ROLE_KEY
+      serviceKey
     );
   } catch {
     console.error("Consultation store configuration unavailable");
   }
   try {
-    database.kudocracy = createKudocracyStore(database, process.env.SUPABASE_SERVICE_ROLE_KEY);
+    database.kudocracy = createKudocracyStore(database, serviceKey);
   } catch {
     console.error("Kudocracy store configuration unavailable");
   }
