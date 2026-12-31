@@ -4,7 +4,7 @@
     "atlas": "https://github.com/JeanHuguesRobert/barons-Mariani/blob/main/projects/corti/atlas/lieux.json",
     "manifest": "https://github.com/JeanHuguesRobert/barons-Mariani/blob/main/projects/corti/territory-manifest.yml"
   },
-  "source_sha256": "f98932be0919ffd2a85c24eba176b0c7e6056fb343485aa521bd39a3981a4768",
+  "source_sha256": "6a1870e259670bb2f7ac969cde91c272bde2cf377af72c0a6221fa1507a1b2a6",
   "policy": "Only explicit, verified identities become linked; no proximity inference.",
   "links": [
     {
@@ -440,6 +440,20 @@
       "state": "derived",
       "basis": "deterministic territorial ref derived from corti place id",
       "geometry_in_source": true
+    },
+    {
+      "corti_place_id": "corti:place:hotel-pochon",
+      "oleole_place_ref": null,
+      "state": "unmapped",
+      "basis": "no published point geometry",
+      "geometry_in_source": false
+    },
+    {
+      "corti_place_id": "corti:place:maison-baron-mariani-1823",
+      "oleole_place_ref": null,
+      "state": "unmapped",
+      "basis": "no published point geometry",
+      "geometry_in_source": false
     }
   ]
 }

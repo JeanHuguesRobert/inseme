@@ -13,7 +13,8 @@
     "test": "pnpm --filter @inseme/brique-oleole test",
     "compile:briques": "node ../../packages/cop-host/scripts/compile-briques.js --app oleole --profile brique-profiles/oleole.json",
     "sync:territory:corte": "node ../../scripts/sync-corte-territory.mjs",
-    "check:territory:corte": "node ../../scripts/sync-corte-territory.mjs --check"
+    "check:territory:corte": "node ../../scripts/sync-corte-territory.mjs --check",
+    "check:territory:places:corte": "node ../../scripts/check-corte-living-places.mjs"
   },
   "dependencies": {
     "@axiomhq/js": "^2.0.0",
