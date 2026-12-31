@@ -31,7 +31,7 @@ Principal clarification (2026-12-31): Fracta2 is our principal server in Super A
 
 Netlify is deliberately **not** removed from the project. Its configuration remains a reusable execution profile for auxiliary work: remote builds, disposable previews, experiments, compatibility checks, or other compute-intensive tasks where an external runner is useful.
 
-The Netlify configuration must therefore not be read as evidence that Netlify is the canonical JHN host.
+The architectural intent is distributed Compute, not Netlify itself. Serverless/FaaS is one possible placement model within the Compute Fabric. Preserve the existing [FractaFunction contract and host adapters](https://github.com/JeanHuguesRobert/operium/tree/main/runtimes/serverless) so portable functions can run on Fracta2 or another qualified substrate. Persistent workers and non-HTTP computation remain complementary. See the [Compute Fabric doctrine](https://github.com/JeanHuguesRobert/barons-Mariani/blob/main/research/the_network_is_the_learning_computer.md). The Netlify configuration must therefore not be read as evidence that Netlify is the canonical JHN host.
 
 In particular:
 
