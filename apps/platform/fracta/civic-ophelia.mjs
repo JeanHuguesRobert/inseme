@@ -28,17 +28,17 @@ async function readQuestion(request) {
   const question = typeof input?.question === "string" ? input.question.trim() : "";
   if (!question) throw Error("missing_question");
   if (question.length > 1200) throw Error("question_too_large");
-  return question;
+  return { question, disclosureConfirmed: input.cloudflare_disclosure_confirmed === true };
 }
 
 export function createCivicOpheliaClient({ fetchImpl = fetch } = {}) {
-  return async ({ question, profile }) => {
+  return async ({ question, profile, disclosureConfirmed }) => {
     const response = await fetchImpl("http://127.0.0.1:8791/guide/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ question, profile, locale: "fr" }),
+      body: JSON.stringify({ question, profile, locale: "fr", ...(disclosureConfirmed ? { cloudflare_disclosure_confirmed: true } : {}) }),
       redirect: "error",
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(disclosureConfirmed ? 100000 : 20000),
     });
     if (!response.ok) throw Error("ophelia_documentary_unavailable");
     return response.json();
@@ -52,25 +52,35 @@ export async function handleCivicOphelia(request, binding, client) {
   // hosts do not inherit its corpus, the old Survey SQL, or John’s identity.
   if (profile !== "pertitellu-corte" || typeof client !== "function")
     return error(503, "ophelia_profile_unavailable");
-  let question;
-  try { question = await readQuestion(request); }
+  let input;
+  try { input = await readQuestion(request); }
   catch (e) {
     const code = ["missing_question", "request_body_too_large", "question_too_large"].includes(e.message)
       ? e.message : "invalid_json";
     return error(code.endsWith("too_large") ? 413 : 400, code);
   }
   let result;
-  try { result = await client({ question, profile }); }
+  try { result = await client({ ...input, profile }); }
   catch { return error(503, "ophelia_documentary_unavailable"); }
-  // No assertion of synthesis based on an HTTP success. The initial route is
-  // documentary only; native inference will preserve its own receipt contract.
-  if (result?.ok !== true || result.service !== "ophelia" ||
-      result.mode !== "documentary_fallback" || result.synthesis_available !== false ||
+  // The trusted upstream checks the actual accounting receipt before projecting
+  // a candidate. Keep the receipt and epistemic status through both old APIs.
+  const synthesized = input.disclosureConfirmed && result?.mode === "cloudflare_resident" &&
+    result.synthesis_available === true && result.epistemic_status === "candidate" &&
+    /^cop:event:[a-f0-9-]{36}$/.test(result.inference?.receipt_ref || "") &&
+    result.inference?.provider === "cloudflare_workers_free" &&
+    typeof result.inference?.model === "string" &&
+    ["neurons","prompt_tokens","completion_tokens","total_tokens"].every(k=>
+      Number.isFinite(result.inference?.usage?.[k]) && result.inference.usage[k] >= 0);
+  const documentary = result?.mode === "documentary_fallback" && result.synthesis_available === false;
+  if (result?.ok !== true || result.service !== "ophelia" || (!documentary && !synthesized) ||
       typeof result.answer !== "string" || !Array.isArray(result.sources))
     return error(503, "ophelia_documentary_unavailable");
-  if (new URL(request.url).pathname === "/api/chat-stream")
-    return new Response(result.answer, { headers: { ...headers, "Content-Type": "text/plain; charset=utf-8" } });
+  if (new URL(request.url).pathname === "/api/chat-stream") {
+    const links = synthesized ? "\n\nSources :\n" + result.sources.map(s=>`- [${s.source_id}](${s.url})`).join("\n") : "";
+    return new Response(result.answer + links, { headers: { ...headers, "Content-Type": "text/plain; charset=utf-8" } });
+  }
   return Response.json({ success: true, answer: result.answer, sources: result.sources,
-    mode: result.mode, synthesis_available: false, epistemic_status: result.epistemic_status,
-    metadata: { provider: "documentary", model: null } }, { headers });
+    mode: result.mode, synthesis_available: synthesized, epistemic_status: result.epistemic_status,
+    metadata: synthesized ? {provider:result.inference.provider,model:result.inference.model} : { provider: "documentary", model: null },
+    ...(synthesized ? {inference:result.inference} : {}) }, { headers });
 }

@@ -167,3 +167,20 @@ test("a fourth canonical civic instance uses the registry without a compiled dom
   // Identity does not claim that a public ingress or a legacy feature is ready.
   assert.equal((await call("/wiki")).status,404);
 });
+
+ test("Ophélia preserves actual synthesis evidence and forwards only explicit visitor disclosure",async()=>{
+ const host="pertitellu.baronsmariani.org";
+ const {createCivicOpheliaClient}=await import("../fracta/civic-ophelia.mjs");
+ const source={source_id:"S1",url:"https://github.com/JeanHuguesRobert/inseme/blob/"+"a".repeat(40)+"/apps/platform/public/docs/guide-citoyen-actes.md#L1-L2"};
+ const inference={provider:"cloudflare_workers_free",model:"fixture",receipt_ref:"cop:event:01234567-89ab-4cde-8f01-234567890abc",usage:{neurons:1,prompt_tokens:5,completion_tokens:3,total_tokens:8}};
+ let receipt=true;
+ const local={...db,ophelia:createCivicOpheliaClient({fetchImpl:async(url,opts)=>{
+  const p=JSON.parse(opts.body);assert.equal(p.profile,"pertitellu-corte");assert.equal(p.question,"Convocations ?");assert.equal(p.history,undefined);
+  return Response.json({ok:true,service:"ophelia",mode:"cloudflare_resident",synthesis_available:true,epistemic_status:"candidate",answer:"Réponse [S1]",sources:[source],inference:receipt?inference:{}});
+ }})};
+ const send=(path,confirm)=>handleCivicPlatformRequest(new Request("https://"+host+path,{method:"POST",body:JSON.stringify({question:"Convocations ?",cloudflare_disclosure_confirmed:confirm,history:[{content:"PRIVATE"}]})}),local,fixture(host));
+ assert.equal((await send("/api/ophelia",false)).status,503);
+ const result=await send("/api/ophelia",true);assert.equal(result.status,200);assert.deepEqual((await result.json()).inference,inference);
+ assert.match(await (await send("/api/chat-stream",true)).text(),/Sources :[\s\S]*github.com/);
+ receipt=false;assert.equal((await send("/api/ophelia",true)).status,503);
+ });
