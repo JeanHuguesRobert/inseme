@@ -1,12 +1,9 @@
 // DevKit patch base 0a36fefeb913055c8c7a1a29b63d82b96b2e841a; apply with git apply --unidiff-zero, then build @siwc/local.
 // One admitted experimental Judgment, no coding harness or tool loop.
 import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { join } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
-import { vaultEncryption } from './catalog-probe.mjs';
-import { createSupabaseClient } from '../../../../apps/platform/scripts/lib/config.js';
-import { createJhnVaultSecretLease } from '../../../../apps/platform/scripts/lib/vault-secret-lease.js';
+import { openPersonalSiwcClient } from './catalog-probe.mjs';
 import { packetRelateJudgmentRequest } from '../../../../../cogentia/scripts/lib/packet-relate-judgment.js';
 const model='gpt-5.6-luna';
 const input='j\u2019aimerai qu\u2019on creuse la piste Pi qui semble particulièrement compatible avec notre Lean Mode';
@@ -19,9 +16,7 @@ const report=JSON.parse(await readFile(new URL('./packet-relation-fixture.json',
 const request=packetRelateJudgmentRequest(report,{input,source:'inline'});
 const prompt=JSON.stringify({question:request.question,context:request.context,expected_response:request.expected_response});
 if(prompt.length>12000)throw Error('fixture_too_large');
-const encryption=await vaultEncryption(createJhnVaultSecretLease({client:createSupabaseClient()}));
-const {createChatGPT}=await import(pathToFileURL(resolve(sdkDir,'packages/local/dist/index.js')).href);
-const client=createChatGPT({appName:'Cogentia',appId:'cogentia-siwc',redirectPort:1455,storageDir:join(stateDir,'connection'),credentialEncryption:encryption,sendHostId:true});
+const client=await openPersonalSiwcClient({sdkDir,stateDir});
 const session=await client.getSession();
 if(session.status!=='connected'||session.sharing!==true||session.error)throw Error('session_unavailable');
 const models=await client.listModels({signal:AbortSignal.timeout(30000)});

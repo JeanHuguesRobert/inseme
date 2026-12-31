@@ -43,18 +43,26 @@ function safeError(error) {
   const raw = typeof error?.code === 'string' ? error.code : undefined;
   return typeof raw === 'string' && /^[a-zA-Z0-9_.-]{1,100}$/.test(raw) ? raw : 'probe_failed';
 }
-export async function catalogProbe({ createChatGPT, encryption, stateDir, connect = false, log = console.log }) {
-  const client = createChatGPT({
-    appName: 'Cogentia', appId: 'cogentia-siwc', redirectPort: 1455,
-    storageDir: join(stateDir, 'connection'), credentialEncryption: encryption, sendHostId: true,
-    openBrowser(url) {
+export function createPersonalSiwcClient({createChatGPT,encryption,stateDir,openBrowser}) {
+  return createChatGPT({appName:'Cogentia',appId:'cogentia-siwc',redirectPort:1455,
+    storageDir:join(stateDir,'connection'),credentialEncryption:encryption,sendHostId:true,
+    ...(openBrowser?{openBrowser}:{})});
+}
+export async function openPersonalSiwcClient({sdkDir,stateDir,openBrowser}) {
+  await privateDir(stateDir);
+  const {createSupabaseClient}=await import('../../../../apps/platform/scripts/lib/config.js');
+  const {createJhnVaultSecretLease}=await import('../../../../apps/platform/scripts/lib/vault-secret-lease.js');
+  const encryption=await vaultEncryption(createJhnVaultSecretLease({client:createSupabaseClient()}));
+  const {createChatGPT}=await import(pathToFileURL(resolve(sdkDir,'packages/local/dist/index.js')).href);
+  return createPersonalSiwcClient({createChatGPT,encryption,stateDir,openBrowser});
+}
+export async function catalogProbe({ createChatGPT, encryption, stateDir, connect = false, log = console.log, client }) {
+  client ??= createPersonalSiwcClient({createChatGPT,encryption,stateDir,openBrowser(url) {
       const target = new URL(url);
       if (target.origin !== 'https://auth.openai.com' || target.pathname !== '/api/accounts/authorize') throw Error('unexpected_authorization_origin');
-      // Printed only in the user's interactive SSH terminal, not in observation.json.
       log('Ouvrez cette adresse dans votre navigateur, puis autorisez Cogentia :');
       log(target.href);
-    },
-  });
+    }});
   let phase = 'session';
   try {
     let session = await client.getSession();
