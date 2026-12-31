@@ -79,6 +79,14 @@ export async function submitConsultationResponse(id, responses, { bearer } = {})
     return { success: false, error: e.message === "response_conflict" ? "duplicate" : e.message };
   }
 }
+export function personalConsultationBearer(session) {
+  return session?.access_token &&
+    session.user?.id &&
+    !session.user.is_anonymous &&
+    session.user.email?.toLowerCase() !== "anonymous@lepp.com"
+    ? session.access_token
+    : null;
+}
 export async function getOwnConsultationResponse(id, { bearer } = {}) {
   const c = consultations.get(id);
   if (c?.participation === "qualified" && !bearer) return null;

@@ -19,6 +19,7 @@ import {
   getFederatedConsultationStats,
   validateResponses,
   getOwnConsultationResponse,
+  personalConsultationBearer,
   isConsultationOpen,
   saveDraft,
   loadDraft,
@@ -76,13 +77,8 @@ export default function ConsultationQuestionnaire({ slug = CONSULTATION_SLUG, se
   const qualified = consultation?.participation === "qualified";
   const qualificationSupported =
     consultation?.schema?.qualification === "active_situated_membership";
-  const bearer = session?.access_token;
-  const personal = !!(
-    bearer &&
-    session?.user?.id &&
-    !session.user.is_anonymous &&
-    session.user.email?.toLowerCase() !== "anonymous@lepp.com"
-  );
+  const bearer = personalConsultationBearer(session);
+  const personal = Boolean(bearer);
   const canParticipate = !qualified || (qualificationSupported && personal);
   const draftKey = qualified ? (personal ? slug + ":" + session.user.id : null) : slug;
 
@@ -321,8 +317,14 @@ export default function ConsultationQuestionnaire({ slug = CONSULTATION_SLUG, se
             ))}
           </div>
           <div className="scale-labels">
-            <span>{q.labels?.[0] || (historical ? "Très insatisfait" : (q.min ?? 1))}</span>
-            <span>{q.labels?.at(-1) || (historical ? "Très satisfait" : (q.max ?? 5))}</span>
+            <span>
+              {(Array.isArray(q.labels) && q.labels[0]) ||
+                (historical ? "Très insatisfait" : (q.min ?? 1))}
+            </span>
+            <span>
+              {(Array.isArray(q.labels) && q.labels.at(-1)) ||
+                (historical ? "Très satisfait" : (q.max ?? 5))}
+            </span>
           </div>
           {fieldError && <span className="field-error">{fieldError.message}</span>}
         </div>
@@ -426,7 +428,7 @@ export default function ConsultationQuestionnaire({ slug = CONSULTATION_SLUG, se
           {!qualificationSupported
             ? "Le mode de qualification n’est pas disponible."
             : personal
-              ? "La participation requiert une appartenance déclarée active sur cette instance."
+              ? "La participation requiert une déclaration de participation publique active sur cette instance."
               : "Connectez-vous avec votre compte personnel pour participer."}{" "}
           <a href="/profile">Votre profil citoyen</a>
         </p>

@@ -7,10 +7,12 @@ import { Link } from "react-router-dom";
 import { CONSULTATIONS } from "./index";
 import { getDynamicConfig, CONSULTATION_SCOPES } from "../../constants.js";
 import { getInstance } from "../../lib/supabase.js";
+import { useSupabase } from "../../contexts/SupabaseContext.jsx";
 import { extractPetitionsFromConsultation } from "@inseme/kudocracy";
 import { PetitionLinks } from "../../components/common/PetitionLink";
 import {
   getActiveConsultations,
+  personalConsultationBearer,
   hasAlreadyResponded,
   isConsultationOpen,
   getConsultationStats,
@@ -41,6 +43,8 @@ function QuickAccessCard({ to, icon, title, description }) {
  * - Accès rapides aux autres fonctionnalités
  */
 export default function ConsultationsHome() {
+  const { session } = useSupabase();
+  const bearer = personalConsultationBearer(session);
   const config = getDynamicConfig();
   const instance = getInstance();
   const civic = instance?.source === "civic-origin";
@@ -63,7 +67,7 @@ export default function ConsultationsHome() {
 
   // État des consultations depuis la base de données
   const [dbConsultations, setDbConsultations] = useState([]);
-  const [participationStatus, setParticipationStatus] = useState({});
+  const [participation, setParticipation] = useState(null);
   const [consultationStats, setConsultationStats] = useState({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -89,19 +93,6 @@ export default function ConsultationsHome() {
         const active = await getActiveConsultations();
         setDbConsultations(active);
 
-        // Vérifier le statut de participation pour chaque consultation
-        const statusPromises = active.map(async (consultation) => {
-          const hasResponded = await hasAlreadyResponded(consultation.id).catch(() => false);
-          return { id: consultation.id, slug: consultation.slug, hasResponded };
-        });
-
-        const statuses = await Promise.all(statusPromises);
-        const statusMap = {};
-        statuses.forEach(({ slug, hasResponded }) => {
-          statusMap[slug] = hasResponded;
-        });
-        setParticipationStatus(statusMap);
-
         // Récupérer les stats pour chaque consultation
         const statsPromises = active.map(async (consultation) => {
           const stats = await getConsultationStats(consultation.id).catch(() => null);
@@ -125,6 +116,26 @@ export default function ConsultationsHome() {
     loadData();
   }, []);
 
+  // Receipts are private to the current session (or browser token for
+  // open consultations). Never show an earlier account's delayed response.
+  useEffect(() => {
+    let current = true;
+    Promise.all(
+      dbConsultations.map(async (c) => [
+        c.slug,
+        await hasAlreadyResponded(c.id, c.participation === "qualified" ? { bearer } : {}).catch(
+          () => false
+        ),
+      ])
+    ).then((entries) => {
+      if (current) setParticipation({ bearer, status: Object.fromEntries(entries) });
+    });
+    return () => {
+      current = false;
+    };
+  }, [dbConsultations, bearer]);
+  const participationStatus = participation?.bearer === bearer ? participation.status : null;
+
   // Fusionner les données du catalogue avec celles de la DB
   const enrichedConsultations = useMemo(() => {
     return dbConsultations.map((dbItem) => {
@@ -132,7 +143,7 @@ export default function ConsultationsHome() {
       return {
         ...catalogItem,
         ...dbItem,
-        hasResponded: participationStatus[dbItem.slug] || false,
+        hasResponded: participationStatus?.[dbItem.slug] || false,
         stats: consultationStats[dbItem.slug] || null,
       };
     });
@@ -270,7 +281,7 @@ export default function ConsultationsHome() {
                       <h4 className="featured-title">{enrichedFeatured.title}</h4>
                       <p className="featured-description">{enrichedFeatured.description}</p>
                       {enrichedFeatured.scope === "national" && (
-                        <p>Comparaison fédérée en développement.</p>
+                        <p>Comparaison fédérée selon les questionnaires associés.</p>
                       )}
 
                       {enrichedFeatured.stats && (
