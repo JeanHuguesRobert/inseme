@@ -69,7 +69,7 @@ export default {
     },
   ],
 
-  // --- BACKEND (NETLIFY) ---
+  // --- BACKEND (PORTABLE FUNCTIONS / EXISTING ADAPTERS) ---
 
   // Functions Node.js classiques
   functions: {
@@ -102,6 +102,8 @@ export default {
 ```
 
 ## Fonctionnement du Compiler
+
+Le manifeste décrit des capacités applicatives, non leur hébergeur définitif. La génération des wrappers Netlify historiques ne signifie pas un déploiement externe. Le placement courant est Fracta2, notamment via [FractaFunction](https://github.com/JeanHuguesRobert/operium/tree/main/runtimes/serverless). Les autres substrats du Compute Fabric restent possibles selon leurs contrats et leur qualification.
 
 Le **Brique Compiler** (dans `cop-host`) utilisera ces manifestes pour :
 

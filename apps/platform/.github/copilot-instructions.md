@@ -3,7 +3,7 @@ title: copilot-instructions
 author: Jean Hugues Noël Robert, baron Mariani
 affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Corsica
 date: '2026-09-15'
-last_modified_at: '2026-09-15'
+last_modified_at: '2026-12-31'
 version: '0.1'
 status: working-paper
 license: CC BY-SA 4.0
@@ -24,8 +24,7 @@ review:
 
 ## GitHub Copilot / AI Agent Instructions
 
-This repository is a collaborative open-source civic platform that uses React + Vite, Netlify
-functions and Edge Functions (Deno), and Supabase (Postgres) for persistence.
+This repository is a collaborative open-source civic platform using React + Vite, Supabase (Postgres), and portable Node.js/Deno functions. Fracta2 is the current principal server under Super Agile and Lean Mode. Preserve distributed Compute; Netlify is an optional adapter, not the ordinary publication path. Follow [AGENTS.md](../../../AGENTS.md).
 
 If you are an AI agent assigned to implement features or fixes in this repo, follow these guidelines
 to ensure consistency, safety, and maintainability.
@@ -67,7 +66,7 @@ to ensure consistency, safety, and maintainability.
 5. Workflows & Local Development
 
 - Running the app locally:
-  - Ask user to run netlify dev in another window.
+  - Use the existing app-specific Vite/Fracta2 route autonomously within the effective mandate; `netlify dev` is optional for compatibility work.
 - Running tests and lint checks:
   - Linting rules: `stylelint.config.js`, Tailwind usage. Use `npm run lint`.
   - Pre-commit hooks: Husky is used in `.husky/pre-commit` — avoid modifications that reintroduce
@@ -87,7 +86,7 @@ to ensure consistency, safety, and maintainability.
 
 8. Security & Secrets
 
-- Use `.env` for credentials in local dev; store production secrets in Netlify environment vars.
+- Use the existing instance Vault and runtime-specific secret bootstrap; ordinary Fracta2 publication does not require Netlify environment variables.
 - When creating `host_secret` or other secrets, store them hashed or ephemeral in the DB; do not log
   the secret in plaintext in server logs.
 - Avoid embedding private keys or tokens in public PRs.

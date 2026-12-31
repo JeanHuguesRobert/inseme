@@ -3,7 +3,7 @@ title: 🏗️ Architecture Project Context (AI-Ready)
 author: Jean Hugues Noël Robert, baron Mariani
 affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Corsica
 date: '2026-09-15'
-last_modified_at: '2026-09-15'
+last_modified_at: '2026-12-31'
 version: '0.1'
 status: working-paper
 license: CC BY-SA 4.0
@@ -31,7 +31,8 @@ review:
 
 - React
 - Supabase
-- Netlify Edge Functions
+- Fracta2/Caddy (publication actuelle)
+- Fonctions portables Node.js/Deno (Compute Fabric ; adaptateurs Netlify facultatifs)
 - TailwindCSS
 - Monorepo
 
@@ -638,7 +639,7 @@ identités de l'IA.
 1. **Prompts** : Toujours vérifier `public/briques/[nom]/prompts/` avant de modifier le comportement
    d'un agent.
 2. **Génération** : Les dossiers `generated/` sont ignorés par Git, ne pas y placer de code manuel.
-3. **Edge Functions** : Prioriser les Netlify Edge Functions dans `netlify/edge-functions/`.
+3. **Calcul distribué** : privilégier les runtimes existants sur Fracta2 en Super Agile et Lean ; préserver les contrats portables (FractaFunction, Node.js/Deno). Les adaptateurs Netlify conservés ne sont pas un chemin de publication obligatoire. Voir `AGENTS.md` et le document de publication JHN.
 
 ---
 

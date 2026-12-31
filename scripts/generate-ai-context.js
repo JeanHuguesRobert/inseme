@@ -5,7 +5,14 @@ const OUTPUT_FILE = "ARCHITECTURE.md";
 
 const CONFIG = {
   project: "Inseme / Platform",
-  tech_stack: ["React", "Supabase", "Netlify Edge Functions", "TailwindCSS", "Monorepo"],
+  tech_stack: [
+    "React",
+    "Supabase",
+    "Fracta2/Caddy (publication actuelle)",
+    "Fonctions portables Node.js/Deno (Compute Fabric ; adaptateurs Netlify facultatifs)",
+    "TailwindCSS",
+    "Monorepo",
+  ],
   main_apps: ["apps/cyrnea", "apps/inseme", "apps/platform"],
   ignored: [/node_modules/, /\.git/, /test_file_storage_data_/, /generated/],
 };
@@ -51,7 +58,7 @@ ${getTree(process.cwd())}
 ## 📜 Règles de Contribution (Vibe Coding)
 1. **Prompts** : Toujours vérifier \`public/briques/[nom]/prompts/\` avant de modifier le comportement d'un agent.
 2. **Génération** : Les dossiers \`generated/\` sont ignorés par Git, ne pas y placer de code manuel.
-3. **Edge Functions** : Prioriser les Netlify Edge Functions dans \`netlify/edge-functions/\`.
+3. **Calcul distribué** : privilégier les runtimes existants sur Fracta2 en Super Agile et Lean ; préserver les contrats portables (FractaFunction, Node.js/Deno). Les adaptateurs Netlify conservés ne sont pas un chemin de publication obligatoire. Voir \`AGENTS.md\` et le document de publication JHN.
 
 ---
 *Dernière mise à jour : ${new Date().toLocaleString()}*

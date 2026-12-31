@@ -329,6 +329,8 @@ ne sont pas incluses dans ce chantier. L'audit couvrira notamment :
   infrastructurelle restent distinctes. Réutiliser
   [Provisional Twins, §7](../../../docs/provisional-twins-multi-instance.md#7-majority-emancipation-and-hosting--9-december-2026).
 
+**Écart concret relevé le 31 décembre :** les notices légales sources de `packages/brique-kudocracy/public/legal/` et leurs projections dans `apps/platform/public/briques/democracy/legal/` mentionnent encore Netlify/GitHub Pages ; la publication actuelle est sur Fracta2/Caddy. Qualifier les hébergeurs et responsables effectifs par incarnation, puis corriger la source et régénérer les projections via le mécanisme cop-host existant. Vérifier les notices réellement servies. Préserver les consentements historiques et distinguer les nouveaux choix de participation. Ce relevé ne vaut pas qualification juridique.
+
 Le besoin d'intimité peut motiver une émancipation avant le besoin de calcul
 indépendant. Un Usager civique n'est pas implicitement titulaire d'un Jumeau
 Personnel hébergé. L'audit doit distinguer ces relations et leurs responsabilités.

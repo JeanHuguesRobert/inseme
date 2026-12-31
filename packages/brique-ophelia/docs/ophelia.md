@@ -3,7 +3,7 @@ title: 'Ophélia v3.0 : Documentation de l''Agente Inseme'
 author: Jean Hugues Noël Robert, baron Mariani
 affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Corsica
 date: '2026-09-15'
-last_modified_at: '2026-09-15'
+last_modified_at: '2026-12-31'
 version: '0.1'
 status: working-paper
 license: CC BY-SA 4.0
@@ -29,8 +29,7 @@ Ophélia est une intelligence artificielle agentique intégrée à Inseme pour a
 
 ## 1. Architecture
 
-Ophélia repose sur une architecture **stateless et événementielle** utilisant les Netlify Edge
-Functions :
+Le profil historique d'Ophélia pour les assemblées repose sur une architecture **stateless et événementielle**, réalisée à l'origine avec des Netlify Edge Functions. Ce modèle n'impose pas Netlify : le serveur principal actuel est Fracta2 et les fonctions portables relèvent du Compute Fabric. Les parcours restent à qualifier sur leur incarnation effective :
 
 - **Déclenchement** : Elle est "réveillée" par le hook frontend `useInseme` lors d'événements clés
   (nouveaux messages, minuteurs).
