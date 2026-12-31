@@ -112,3 +112,55 @@ describe("Purpose/domain delegation, experimental projection only", () => {
     );
   });
 });
+
+describe("Express management powers without a list of technical means", () => {
+  const power = {
+    ...draft,
+    entrusted: [{ ...draft.entrusted[1], included_classes: ["effect:navigate", "effect:consult"] }],
+  };
+  it("express power covers a class of effects through alternative means without a commission", () => {
+    for (const capability of [ordinary.capability, "new.research.instrument"]) {
+      const result = project({ capability }, power);
+      expect(result.decision).toBe("express_candidate");
+      expect(result.grants_authority).toBe(false);
+      expect(result.executes).toBe(false);
+    }
+  });
+  it("an unlisted effect is outside that special power, not an ordinary initiative", () => {
+    expect(project({ effect_classes: ["effect:navigate", "effect:other"] }, power).decision).toBe(
+      "outside_power"
+    );
+    expect(project({ effect_classes: ["effect:commit-third-party"] }, power).decision).toBe(
+      "outside_power"
+    );
+    expect(project({ effect_classes: ["effect:disclose-private"] }, power).decision).toBe(
+      "prohibited"
+    );
+  });
+  it("a commission is necessary only when an otherwise covered effect is reserved", () => {
+    expect(project({}, { ...power, reserved: ["effect:navigate"] }).decision).toBe(
+      "commission_required"
+    );
+  });
+  it("an empty or malformed express list cannot turn into a general power", () => {
+    for (const included_classes of [[], ["*"], null, "effect:navigate"]) {
+      expect(
+        validPurposeDomainDelegation({
+          ...power,
+          entrusted: [{ ...power.entrusted[0], included_classes }],
+        })
+      ).toBe(false);
+    }
+  });
+  it("a child may narrow a general power or a specific power but not broaden a specific power", () => {
+    const child = {
+      ...power,
+      entrusted: [{ ...power.entrusted[0], included_classes: ["effect:navigate"] }],
+    };
+    const general = { ...power, entrusted: [draft.entrusted[1]] };
+    expect(comparePurposeDomainDelegations(general, power).decision).toBe("attenuated_candidate");
+    expect(comparePurposeDomainDelegations(power, child).decision).toBe("attenuated_candidate");
+    expect(comparePurposeDomainDelegations(power, general).decision).toBe("widened");
+    expect(comparePurposeDomainDelegations(child, power).decision).toBe("widened");
+  });
+});

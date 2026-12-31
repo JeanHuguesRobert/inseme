@@ -26,9 +26,11 @@ export function validPurposeDomainDelegation(draft) {
     draft.entrusted.every(
       (p) =>
         isRecord(p) &&
-        exactKeys(p, ["domain_ref", "purpose_ref"]) &&
+        exactKeys(p, ["domain_ref", "purpose_ref", "included_classes"]) &&
         ref(p.domain_ref) &&
-        ref(p.purpose_ref)
+        ref(p.purpose_ref) &&
+        (!Object.hasOwn(p, "included_classes") ||
+          (refs(p.included_classes) && p.included_classes.length > 0))
     ) &&
     new Set(draft.entrusted.map(pairKey)).size === draft.entrusted.length &&
     refs(draft.prohibited) &&
@@ -47,7 +49,8 @@ const projection = (decision, reason) => ({
 
 /**
  * No positive list of means. A new capability can pursue an already
- * entrusted purpose in an already entrusted domain. Semantic exceptions
+ * entrusted purpose in an already entrusted domain. A special power may
+ * expressly delimit covered effect classes; general management need not. Semantic exceptions
  * take precedence over ordinary initiative, independent of tool names.
  */
 export function projectPurposeDomainAct(draft, act) {
@@ -64,16 +67,21 @@ export function projectPurposeDomainAct(draft, act) {
     return projection("unresolved", "incomplete_act_classification");
   if (act.effect_classes.some((x) => draft.prohibited.includes(x)))
     return projection("prohibited", "semantic_prohibition");
-  const entrusted = new Set(draft.entrusted.map(pairKey));
-  if (
-    !act.domain_refs.every((domain_ref) =>
-      entrusted.has(pairKey({ domain_ref, purpose_ref: act.purpose_ref }))
-    )
-  )
-    return projection("outside_domain", "purpose_domain_not_entrusted");
+  const entrusted = new Map(draft.entrusted.map((p) => [pairKey(p), p]));
+  const powers = act.domain_refs.map((domain_ref) =>
+    entrusted.get(pairKey({ domain_ref, purpose_ref: act.purpose_ref }))
+  );
+  if (powers.some((p) => !p)) return projection("outside_domain", "purpose_domain_not_entrusted");
+  // Omission means general management in the entrusted pair. A specified
+  // list instead describes an express special power, not a list of tools.
+  const express = powers.filter((p) => Object.hasOwn(p, "included_classes"));
+  if (express.some((p) => !act.effect_classes.every((x) => p.included_classes.includes(x))))
+    return projection("outside_power", "effect_not_covered_by_express_power");
   if (act.effect_classes.some((x) => draft.reserved.includes(x)))
     return projection("commission_required", "semantic_reservation");
-  return projection("ordinary_candidate", "initiative_within_entrusted_domain");
+  return express.length
+    ? projection("express_candidate", "effect_within_express_power")
+    : projection("ordinary_candidate", "initiative_within_entrusted_domain");
 }
 
 /**
@@ -85,9 +93,20 @@ export function projectPurposeDomainAct(draft, act) {
 export function comparePurposeDomainDelegations(parent, child) {
   if (!validPurposeDomainDelegation(parent) || !validPurposeDomainDelegation(child))
     return projection("unresolved", "incomparable_delegation");
-  const pairs = new Set(parent.entrusted.map(pairKey));
+  const pairs = new Map(parent.entrusted.map((p) => [pairKey(p), p]));
   if (!child.entrusted.every((p) => pairs.has(pairKey(p))))
     return projection("widened", "purpose_domain_widened");
+  if (
+    child.entrusted.some((p) => {
+      const upper = pairs.get(pairKey(p));
+      return (
+        Object.hasOwn(upper, "included_classes") &&
+        (!Object.hasOwn(p, "included_classes") ||
+          !p.included_classes.every((x) => upper.included_classes.includes(x)))
+      );
+    })
+  )
+    return projection("widened", "express_power_widened");
   if (!parent.prohibited.every((x) => child.prohibited.includes(x)))
     return projection("widened", "prohibition_weakened");
   if (!parent.reserved.every((x) => child.reserved.includes(x) || child.prohibited.includes(x)))
