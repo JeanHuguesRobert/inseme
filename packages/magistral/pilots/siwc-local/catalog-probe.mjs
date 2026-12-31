@@ -1,13 +1,16 @@
 // Interactive personal catalog probe. No inference path, API keys, or daemon.
-import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
-import { mkdir, lstat, readFile, writeFile, rename } from 'node:fs/promises';
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { mkdir, lstat, writeFile, rename } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export function passphraseEncryption(passphrase, salt) {
-  const key = scryptSync(passphrase, salt, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+export const VAULT_KEY = 'openai_siwc_encryption_key';
+export const VAULT_REF = `jhn-vault:${VAULT_KEY}`;
+export function keyEncryption(value) {
+  const key = Buffer.from(value, 'base64url');
+  if (key.length !== 32 || key.toString('base64url') !== value) throw Error('invalid_vault_encryption_key');
   return {
-    id: 'cogentia-siwc-interactive-scrypt-aes-gcm-v1',
+    id: 'cogentia-siwc-vault-aes-gcm-v1',
     isAvailable: () => true,
     encrypt(plaintext) {
       const iv = randomBytes(12);
@@ -30,24 +33,14 @@ async function privateDir(path) {
   const info = await lstat(path);
   if (!info.isDirectory() || info.uid !== process.getuid() || (info.mode & 0o077)) throw Error('unsafe_state_directory');
 }
-async function ownerFile(path) {
-  const info = await lstat(path);
-  if (!info.isFile() || info.uid !== process.getuid() || (info.mode & 0o077)) throw Error('unsafe_state_file');
-  return readFile(path);
+// Use the already deployed instance-scoped lease. Only the encryption provider,
+// never the value, leaves the callback within this trusted process.
+export async function vaultEncryption(vault) {
+  return vault.withSecret(VAULT_REF, async value => keyEncryption(value));
 }
-async function readOrCreateSalt(dir) {
-  const path = join(dir, 'salt');
-  try { return await ownerFile(path); }
-  catch (error) { if (error.code !== 'ENOENT') throw error; }
-  // Do not silently replace the salt of existing encrypted credentials.
-  try { await lstat(join(dir, 'connection')); throw Error('salt_missing_existing_connection'); }
-  catch (error) { if (error.code !== 'ENOENT') throw error; }
-  try { await writeFile(path, randomBytes(32), { flag: 'wx', mode: 0o600 }); }
-  catch (error) { if (error.code !== 'EEXIST') throw error; }
-  return ownerFile(path);
-}
+
 function safeError(error) {
-  const raw = typeof error?.code === 'string' ? error.code : error?.message;
+  const raw = typeof error?.code === 'string' ? error.code : undefined;
   return typeof raw === 'string' && /^[a-zA-Z0-9_.-]{1,100}$/.test(raw) ? raw : 'probe_failed';
 }
 export async function catalogProbe({ createChatGPT, encryption, stateDir, connect = false, log = console.log }) {
@@ -88,13 +81,9 @@ async function main() {
   if (!['connect','catalog'].includes(mode) || !sdkDir || !stateDir) throw Error('invalid_probe_arguments');
   process.umask(0o077);
   await privateDir(stateDir);
-  const chunks = [];
-  for await (const chunk of process.stdin) chunks.push(chunk);
-  const passphrase = Buffer.concat(chunks).toString('utf8');
-  if (!passphrase) throw Error('missing_passphrase');
-  const salt = await readOrCreateSalt(stateDir);
-  if (salt.length !== 32) throw Error('invalid_salt');
-  const encryption = passphraseEncryption(passphrase, salt);
+  const {createSupabaseClient} = await import('../../../../apps/platform/scripts/lib/config.js');
+  const {createJhnVaultSecretLease} = await import('../../../../apps/platform/scripts/lib/vault-secret-lease.js');
+  const encryption = await vaultEncryption(createJhnVaultSecretLease({client:createSupabaseClient()}));
   const {createChatGPT} = await import(pathToFileURL(resolve(sdkDir, 'packages/local/dist/index.js')).href);
   const result = await catalogProbe({createChatGPT, encryption, stateDir, connect: mode === 'connect'});
   const observation = {...result, observed_at: new Date().toISOString()};

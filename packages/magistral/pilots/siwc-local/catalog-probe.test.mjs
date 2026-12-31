@@ -1,10 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
-import {passphraseEncryption, catalogProbe} from './catalog-probe.mjs';
+import {keyEncryption, vaultEncryption, VAULT_REF, catalogProbe} from './catalog-probe.mjs';
 
-test('encryption roundtrip, random nonce, wrong passphrase and tampering', () => {
-  const salt = randomBytes(32), a = passphraseEncryption('fixture alpha',salt), b = passphraseEncryption('fixture beta',salt);
+test('Vault-backed encryption roundtrip, random nonce, wrong key and tampering', async () => {
+  const secret = randomBytes(32).toString('base64url');
+  const a = await vaultEncryption({withSecret:async (ref, consume)=>{assert.equal(ref,VAULT_REF);return consume(secret)}});
+  const b = keyEncryption(randomBytes(32).toString('base64url'));
+  assert.throws(()=>keyEncryption('invalid'));
+  assert.ok(!JSON.stringify(a).includes(secret));
   const plain = 'synthetic OAuth data';
   const cipher = a.encrypt(plain);
   assert.equal(a.decrypt(cipher),plain);
@@ -29,4 +33,8 @@ test('no plan permission, damaged local store or catalogue denial never performs
   }
   const result=await catalogProbe({stateDir:'/fixture',connect:false,encryption:{},createChatGPT:()=>({getSession:async()=>({status:'connected',sharing:true}),listModels:async()=>{throw Object.assign(Error('private'),{code:'subscription_sharing_usage_limit_exceeded',status:429})}})});
   assert.equal(result.code,'subscription_sharing_usage_limit_exceeded');assert.equal(result.http_status,429);assert.equal(result.phase,'catalog');assert.equal(result.inference_requests,0);
+});
+
+test('unavailable Vault is not replaced by a local key', async () => {
+  await assert.rejects(vaultEncryption({withSecret:async()=>{throw Object.assign(Error('unavailable'),{code:'VAULT_LOOKUP_FAILED'})}}),{code:'VAULT_LOOKUP_FAILED'});
 });
