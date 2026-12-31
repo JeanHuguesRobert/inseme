@@ -43,6 +43,10 @@ export function createConsultationStore(database, serviceKey, fetcher = fetch) {
   }
   const rpc = (name, body) => call("rpc/" + name, null, body);
   return {
+    // Trusted publisher-side operations only. The public HTTP handler does not
+    // grant publication rights from a membership or the host service key.
+    manage: (instance, id, action, revision = null, definition = null) =>
+      rpc("consultation_manage", { p_instance:instance,p_id:id,p_action:action,p_revision:revision,p_definition:definition }),
     list: (instance) => call("consultations", {
       select: "id,slug,title,description,scope,participation,status,starts_at,ends_at,schema_version",
       instance_id: "eq." + instance, status: "in.(active,closed)", order: "created_at.desc",
