@@ -1,13 +1,15 @@
 -- #208 / #59: reconciled, read-only snapshot of Survey public.consultations.
 -- Source project opnotbjrbphwcezaqgim, 2026-12-30; zero historical responses.
--- The two original active definitions are retained; this does not change ingress,
--- replicate responses, activate federation, or invent authors/qualification.
+-- The two original Survey records belong to Corte, regardless of subject scope
+-- (Principal decision #59 8253614549). Keep original JSON/scope in this snapshot;
+-- Quasquara's effective scope is regional per the later #208 decision.
+-- This does not activate federation or replicate responses.
 -- This is instance data, not a universal Platform schema migration.
 -- Transactional and idempotent; refuse any conflicting identity or stored value.
 DO $import$
 DECLARE
   item jsonb; target uuid; wanted public.consultations%ROWTYPE;
-  existing public.consultations%ROWTYPE;
+  existing public.consultations%ROWTYPE; previous public.consultations%ROWTYPE;
 BEGIN
   FOR item IN SELECT value FROM jsonb_array_elements($survey$
 [
@@ -252,7 +254,7 @@ BEGIN
     "response_count": 0,
     "synced_response_count": 0,
     "last_synced_at": null,
-    "destination_slug": "lepp-national",
+    "destination_slug": "pertitellu-corte",
     "created_by": null,
     "sync_endpoint": null,
     "sync_api_key": null
@@ -446,11 +448,28 @@ $survey$::jsonb) LOOP
         AND subject_kind='collective' AND status<>'archived';
     SELECT * INTO wanted FROM jsonb_populate_record(NULL::public.consultations,
       jsonb_build_object('id',item->>'id','instance_id',target,'slug',item->>'slug',
-        'title',item->>'title','description',item->>'description','scope',item->>'scope',
+        'title',item->>'title','description',item->>'description','scope',
+        CASE WHEN item->>'slug'='quasquara-2024' THEN 'regional' ELSE item->>'scope' END,
         'participation','open','status',item->>'status','starts_at',item->>'starts_at',
         'ends_at',item->>'ends_at','created_at',item->>'created_at','schema',item->'schema',
         'schema_version',(item->'schema'->>'version')::integer,
         'source_ref','supabase:opnotbjrbphwcezaqgim/public.consultations/'||(item->>'id')));
+    -- One-time reconciliation of the exact former import, before any response
+    -- or association exists. Lock the row so a concurrent submission cannot
+    -- be lost. Do not weaken the ordinary published-definition invariant.
+    SELECT * INTO existing FROM public.consultations WHERE id=wanted.id FOR UPDATE;
+    IF FOUND AND to_jsonb(existing) IS DISTINCT FROM to_jsonb(wanted) THEN
+      previous := wanted;
+      previous.scope := item->>'scope';
+      IF item->>'slug'='democratie-locale-2024' THEN
+        SELECT id INTO STRICT previous.instance_id FROM public.instances WHERE canonical_slug='lepp-national';
+      END IF;
+      IF to_jsonb(existing) IS DISTINCT FROM to_jsonb(previous)
+        OR EXISTS(SELECT 1 FROM public.consultation_responses WHERE consultation_id=wanted.id)
+        OR EXISTS(SELECT 1 FROM public.consultation_imports WHERE source_consultation_id=wanted.id OR local_consultation_id=wanted.id)
+      THEN RAISE EXCEPTION 'historical consultation reconciliation conflict: %',wanted.id; END IF;
+      DELETE FROM public.consultations WHERE id=wanted.id;
+    END IF;
     INSERT INTO public.consultations(id,instance_id,slug,title,description,scope,participation,status,starts_at,ends_at,schema,source_ref,created_at)
       VALUES(wanted.id,wanted.instance_id,wanted.slug,wanted.title,wanted.description,wanted.scope,wanted.participation,wanted.status,wanted.starts_at,wanted.ends_at,wanted.schema,wanted.source_ref,wanted.created_at)
       ON CONFLICT DO NOTHING;

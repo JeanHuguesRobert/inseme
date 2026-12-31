@@ -11,7 +11,7 @@ import ConsultationLayout, {
 
 import { ShareCallToAction, ShareButton } from "@inseme/brique-kudocracy";
 import FilNewsFeed from "../../components/fil/FilNewsFeed";
-import { getDynamicConfig, getCommunityLabels } from "../../constants.js";
+import { getDynamicConfig } from "../../constants.js";
 import {
   getCommunityQuestionnaireModules,
   generateInitialFormState,
@@ -20,6 +20,7 @@ import {
   getConsultationBySlug,
   submitConsultationResponse,
   calculateResponseStats,
+  getFederatedConsultationStats,
   getOwnConsultationResponse,
   isConsultationOpen,
   validateResponses,
@@ -35,7 +36,11 @@ const CONSULTATION_SLUG = "quasquara-2024";
 
 export default function ConsultationQuasquara() {
   const config = getDynamicConfig();
-  const { cityName, movementName, communityName, communityType } = config;
+  // The subject of this historical questionnaire is Corte, even when it
+  // is hosted by the regional instance. Keep the questions comparable.
+  const { movementName } = config;
+  const cityName = "Corte";
+  const communityType = "municipality";
   const baseInitialState = generateInitialFormState(communityType);
   const [formData, setFormData] = useState({
     ...baseInitialState,
@@ -53,6 +58,7 @@ export default function ConsultationQuasquara() {
     commentaire: "",
   });
   const [aggregateStats, setAggregateStats] = useState(null);
+  const [federation, setFederation] = useState(null);
   const [submitted, setSubmitted] = useState(false);
   const [formLoading, setFormLoading] = useState(false);
   const [error, setError] = useState("");
@@ -62,7 +68,6 @@ export default function ConsultationQuasquara() {
   const [draftInfo, setDraftInfo] = useState(null);
   const [draftRestored, setDraftRestored] = useState(false);
 
-  const isCorte = String(cityName || "").toLowerCase() === "corte";
   const modules = getCommunityQuestionnaireModules(communityType);
 
   // Charger la consultation depuis Supabase
@@ -131,12 +136,18 @@ export default function ConsultationQuasquara() {
   const loadResponses = async () => {
     if (!consultation?.id) {
       setAggregateStats(null);
+      setFederation(null);
       return;
     }
     try {
       setAggregateStats(await calculateResponseStats(consultation.id));
     } catch {
       setAggregateStats(null);
+    }
+    try {
+      setFederation(await getFederatedConsultationStats(consultation.id));
+    } catch {
+      setFederation(null);
     }
   };
 
@@ -235,18 +246,14 @@ export default function ConsultationQuasquara() {
     <>
       <FilNewsFeed limit={5} />
       <div className="consultation-header">
-        <h1 className="page-title">
-          Consultation {getCommunityLabels().citizens} sur la démocratie locale
-        </h1>
+        <h1 className="page-title">Consultation citoyenne sur la démocratie locale à Corte</h1>
         <ShareButton
           consultation={{ slug: CONSULTATION_SLUG, title: "L'affaire de Quasquara" }}
-          scope="local"
+          scope={consultation?.scope || "local"}
           stats={{ totalResponses: aggregateStats?.totalResponses ?? 0 }}
         />
       </div>
-      <p className="section-description">
-        Une initiative {movementName} pour la {getCommunityLabels().name} de {communityName}
-      </p>
+      <p className="section-description">Une consultation sur Corte, publiée par {movementName}.</p>
 
       {/* Message de brouillon restauré */}
       {draftRestored && draftInfo && (
@@ -303,7 +310,7 @@ export default function ConsultationQuasquara() {
           </div>
           <ShareCallToAction
             consultation={{ slug: CONSULTATION_SLUG, title: "L'affaire de Quasquara" }}
-            scope="local"
+            scope={consultation?.scope || "local"}
             stats={{ totalResponses: aggregateStats?.totalResponses ?? 0 }}
             message={`Aidez-nous à recueillir plus d'avis ! ${aggregateStats?.totalResponses ?? 0} réponses jusqu'ici.`}
           />
@@ -446,7 +453,7 @@ export default function ConsultationQuasquara() {
         </div>
 
         <div className="bordered-section bordered-section-accent question-set">
-          <h2 className="section-title">Démocratie {getCommunityLabels().name}</h2>
+          <h2 className="section-title">Démocratie locale</h2>
 
           <div className="question-group">
             <label className="form-label">
@@ -626,24 +633,17 @@ export default function ConsultationQuasquara() {
               className="w-full"
             >
               <option value="">Sélectionnez votre quartier...</option>
-              {isCorte ? (
-                <>
-                  <option value="Centre-Ville / Haute-Ville">Centre-Ville / Haute-Ville</option>
-                  <option value="Chabrières / Gare">Chabrières / Gare</option>
-                  <option value="Porette / Lubertacce">Porette / Lubertacce</option>
-                  <option value="St Pancrace / Baliri">St Pancrace / Baliri</option>
-                  <option value="Borgu / Faubourg">Borgu / Faubourg</option>
-                  <option value="Hameaux (Restonica, Tavignanu)">
-                    Hameaux (Restonica, Tavignanu)
-                  </option>
-                </>
-              ) : (
-                <>
-                  <option value="Centre">Centre / Cœur de ville</option>
-                  <option value="Périphérie">Périphérie / Nouveaux quartiers</option>
-                  <option value="Hameaux">Hameaux / Écarts</option>
-                </>
-              )}
+              <>
+                <option value="Centre-Ville / Haute-Ville">Centre-Ville / Haute-Ville</option>
+                <option value="Chabrières / Gare">Chabrières / Gare</option>
+                <option value="Porette / Lubertacce">Porette / Lubertacce</option>
+                <option value="St Pancrace / Baliri">St Pancrace / Baliri</option>
+                <option value="Borgu / Faubourg">Borgu / Faubourg</option>
+                <option value="Hameaux (Restonica, Tavignanu)">
+                  Hameaux (Restonica, Tavignanu)
+                </option>
+                <option value="Hors Corte">Hors Corte</option>
+              </>
             </select>
           </div>
 
@@ -770,54 +770,90 @@ export default function ConsultationQuasquara() {
   );
 
   // Contenu des résultats
-  const resultsContent = stats ? (
-    <div className="space-y-12">
-      <PieChartSection
-        title="Connaissance de l'affaire de Quasquara"
-        data={stats.connaissanceData}
-      />
-
-      <BarChartSection data={stats.positionData} />
-
-      <BarChartSection title="Qui devrait décider ?" data={stats.decisionData} color="#3B4E6B" />
-
-      {stats.satisfactionMoyenne !== null && (
-        <ScoreSection
-          title="Satisfaction de la démocratie locale"
-          value={stats.satisfactionMoyenne}
-          description="Note moyenne"
+  const renderResults = (stats) =>
+    stats ? (
+      <div className="space-y-12">
+        <PieChartSection
+          title="Connaissance de l'affaire de Quasquara"
+          data={stats.connaissanceData}
         />
-      )}
 
-      {stats.declinMoyen !== null && (
-        <ScoreSection
-          title={`État de ${cityName}`}
-          value={stats.declinMoyen}
-          description="1 = En développement, 5 = En déclin"
+        <BarChartSection data={stats.positionData} />
+
+        <BarChartSection title="Qui devrait décider ?" data={stats.decisionData} color="#3B4E6B" />
+
+        {stats.satisfactionMoyenne !== null && (
+          <ScoreSection
+            title="Satisfaction de la démocratie locale"
+            value={stats.satisfactionMoyenne}
+            description="Note moyenne"
+          />
+        )}
+
+        {stats.declinMoyen !== null && (
+          <ScoreSection
+            title={`État de ${cityName}`}
+            value={stats.declinMoyen}
+            description="1 = En développement, 5 = En déclin"
+          />
+        )}
+
+        <PieChartSection title="Favorable aux référendums locaux ?" data={stats.referendumData} />
+
+        {stats.sujetsData.length > 0 && (
+          <BarChartSection
+            title="Sujets prioritaires pour les référendums"
+            data={stats.sujetsData}
+          />
+        )}
+
+        <PieChartSection
+          title="Les horaires des conseils municipaux"
+          data={stats.horaireConseilData}
         />
+
+        {/* Partage en fin de résultats */}
+        <ShareCallToAction
+          consultation={{ slug: CONSULTATION_SLUG, title: "L'affaire de Quasquara" }}
+          scope={consultation?.scope || "local"}
+          stats={{ totalResponses: stats.totalResponses }}
+          message="Plus il y a de réponses, plus les résultats sont représentatifs. Partagez !"
+        />
+      </div>
+    ) : (
+      <p>{aggregateStats ? "Aucune réponse enregistrée." : "Résultats indisponibles."}</p>
+    );
+
+  const resultsContent = (
+    <>
+      {renderResults(stats)}
+      {federation && (
+        <section className="space-y-4">
+          <h2 className="section-title">Résultats fédérés</h2>
+          <p>
+            {federation.totalResponses} réponses sur {federation.sources.length} questionnaires
+            associés (et non un nombre de personnes distinctes).
+          </p>
+          <table className="w-full text-left">
+            <thead>
+              <tr>
+                <th>Instance</th>
+                <th>Réponses</th>
+              </tr>
+            </thead>
+            <tbody>
+              {federation.sources.map((source) => (
+                <tr key={source.consultation_id}>
+                  <td>{source.display_name}</td>
+                  <td>{source.results.totalResponses}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {federation.totalResponses > 0 && renderResults(projectQuasquaraResults(federation))}
+        </section>
       )}
-
-      <PieChartSection title="Favorable aux référendums locaux ?" data={stats.referendumData} />
-
-      {stats.sujetsData.length > 0 && (
-        <BarChartSection title="Sujets prioritaires pour les référendums" data={stats.sujetsData} />
-      )}
-
-      <PieChartSection
-        title="Les horaires des conseils municipaux"
-        data={stats.horaireConseilData}
-      />
-
-      {/* Partage en fin de résultats */}
-      <ShareCallToAction
-        consultation={{ slug: CONSULTATION_SLUG, title: "L'affaire de Quasquara" }}
-        scope="local"
-        stats={{ totalResponses: stats.totalResponses }}
-        message="Plus il y a de réponses, plus les résultats sont représentatifs. Partagez !"
-      />
-    </div>
-  ) : (
-    <p>{aggregateStats ? "Aucune réponse enregistrée." : "Résultats indisponibles."}</p>
+    </>
   );
 
   return (

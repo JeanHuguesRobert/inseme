@@ -31,7 +31,7 @@ test("historical and generic forms submit, restore responses and display federat
         import Barometer from "../../packages/brique-communes/src/pages/ConsultationDemocratieLocale.jsx";
         import Catalogue from "./src/pages/consultations/ConsultationsHome.jsx";
         import { FixtureContext } from "./src/contexts/SupabaseContext.jsx";
-        const Page=location.hostname==="corte.fixture.invalid"?Quasquara:Barometer;
+        const Page=["corte.fixture.invalid","corse.fixture.invalid"].includes(location.hostname)?Quasquara:Barometer;
         function Fixture(){
           const [account,setAccount]=React.useState(new URLSearchParams(location.search).get("account"));
           window.setFixtureAccount=setAccount;
@@ -136,10 +136,12 @@ test("historical and generic forms submit, restore responses and display federat
     const schemas=[...legacy.matchAll(/'\{\s*"version"\s*:\s*1[\s\S]*?\}'::jsonb/g)]
       .map(([value])=>JSON.parse(value.slice(1,-8).replaceAll("''","'")));
     const cases=[
-      {host:"corte.fixture.invalid",instance:a,slug:"quasquara-2024",schema:schemas[0],button:"Envoyer votre réponse",score:"Satisfaction de la démocratie locale"},
+      {host:"corte.fixture.invalid",instance:a,slug:"quasquara-2024",schema:schemas[0],button:"Envoyer votre réponse",score:"Satisfaction de la démocratie locale",quasquara:true},
+      {host:"corse.fixture.invalid",instance:b,slug:"quasquara-2024",schema:schemas[0],button:"Envoyer votre réponse",score:"Satisfaction de la démocratie locale",quasquara:true,regional:true},
       {host:"national.fixture.invalid",instance:b,slug:"democratie-locale-2024",schema:schemas[1],button:"Envoyer votre contribution",score:"Satisfaction démocratie locale"},
     ];
     for(const c of cases) await db.query("insert into public.consultations(instance_id,slug,title,schema,status) values($1,$2,$2,$3,'active')",[c.instance,c.slug,c.schema]);
+    await scalar("select public.consultation_share_aggregates($1,(select id from public.consultations where instance_id=$1 and slug='quasquara-2024'),$2,(select id from public.consultations where instance_id=$2 and slug='quasquara-2024'),'active')",[b,a]);
     const genericSchema={version:1,sections:[{id:"s",title:"Votre avis",questions:[
       {id:"choice",type:"radio",label:"Votre choix",options:["Oui","Non"]},
       {id:"score",type:"scale",label:"Votre note",min:1,max:10},
@@ -194,7 +196,7 @@ test("historical and generic forms submit, restore responses and display federat
       });
       // Zero results must be shown as zero, not an endless loading state.
       await page.goto("https://"+c.host+"/?view=results");
-      try { await page.getByText(c.instance===a?"Aucune réponse enregistrée.":"Aucune réponse locale pour le moment.",{exact:true}).waitFor(); } catch(e) { console.error("BROWSER DEBUG",c.host, await page.locator("body").innerText(),pageErrors); throw e; }
+      try { await page.getByText(c.quasquara?"Aucune réponse enregistrée.":"Aucune réponse locale pour le moment.",{exact:true}).waitFor(); } catch(e) { console.error("BROWSER DEBUG",c.host, await page.locator("body").innerText(),pageErrors); throw e; }
       await page.getByRole("button",{name:"Participer à la consultation",exact:true}).click();
       const button=page.getByRole("button",{name:c.button,exact:true});
       await button.waitFor();
@@ -209,6 +211,10 @@ test("historical and generic forms submit, restore responses and display federat
       await button.click();
       await page.getByText(c.score,{exact:true}).first().waitFor();
       await page.getByText(c.generic?"4.0/10":"4.0/5",{exact:true}).first().waitFor();
+      if(c.regional){
+        await page.getByRole("heading",{name:"Résultats fédérés",exact:true}).waitFor();
+        await page.getByText("2 réponses sur 2 questionnaires associés (et non un nombre de personnes distinctes).",{exact:true}).waitFor();
+      }
       if(c.generic){
         await page.getByRole("heading",{name:"Résultats fédérés",exact:true}).waitFor();
         await page.getByText("6.0/10",{exact:true}).waitFor();
