@@ -447,7 +447,8 @@ function NasaAudiencePanel({ view }) {
         <h3 className="font-semibold">Audience des surfaces publiques</h3>
         <p className="mt-2 text-sm text-slate-400">
           Livres Vivants et autres surfaces inscrites, dont La NASA publique. Les périodes observées
-          peuvent différer ; ces requêtes ne sont pas des visiteurs uniques.
+          peuvent différer ; ces requêtes ne sont pas des visiteurs uniques. Les pages incluent les
+          sondes ; les anciens journaux sans catégorie restent non classés.
         </p>
         {view?.public_surfaces?.items?.length ? (
           <div className="mt-3 overflow-x-auto">
@@ -458,6 +459,12 @@ function NasaAudiencePanel({ view }) {
                   <th>Pages</th>
                   <th>PDF</th>
                   <th>EPUB</th>
+                  <th>GET 200</th>
+                  <th>206</th>
+                  <th>304</th>
+                  <th>HEAD</th>
+                  <th>Sondes</th>
+                  <th>Historique non classé</th>
                   <th>État / période UTC</th>
                 </tr>
               </thead>
@@ -481,6 +488,18 @@ function NasaAudiencePanel({ view }) {
                     <td className="tabular-nums pr-3">
                       {x.kind === "book" ? audienceNumber(x.counts?.epub) : "—"}
                     </td>
+                    {[
+                      x.traffic?.activities.get_complete,
+                      x.traffic?.activities.get_partial,
+                      x.traffic?.activities.get_not_modified,
+                      x.traffic?.activities.head,
+                      x.traffic?.agents.synthetic_probe,
+                      x.traffic?.agents.historical_unknown,
+                    ].map((v, i) => (
+                      <td key={i} className="tabular-nums pr-3">
+                        {audienceNumber(v)}
+                      </td>
+                    ))}
                     <td className="text-xs text-slate-400">
                       {x.state}
                       {x.observed_from ? ` · ${x.observed_from} — ${x.observed_until}` : ""}
@@ -489,6 +508,21 @@ function NasaAudiencePanel({ view }) {
                 ))}
               </tbody>
             </table>
+            {view.public_surfaces.items
+              .filter((x) => x.traffic)
+              .map((x) => (
+                <details key={x.id} className="mt-3">
+                  <summary>{x.id} — clients déclarés</summary>
+                  <dl className="grid grid-cols-2 gap-1 mt-2">
+                    {Object.entries(x.traffic.agents).map(([k, v]) => (
+                      <div key={k} className="flex justify-between gap-2">
+                        <dt>{k === "historical_unknown" ? "Historique non classé" : k}</dt>
+                        <dd>{audienceNumber(v)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </details>
+              ))}
           </div>
         ) : (
           <p className="mt-2 text-slate-400">Observation des surfaces non disponible.</p>

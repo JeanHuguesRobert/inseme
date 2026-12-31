@@ -403,6 +403,42 @@ export function projectNasaConvergence(value, now = new Date()) {
 }
 
 // Allowlisted, bounded projection of the existing ONA aggregate. No raw edge records.
+// Keep only the finite aggregate vocabulary emitted by ONA. Old snapshots have no traffic field.
+function projectAudienceTraffic(v) {
+  const activities = ["get_complete", "get_partial", "get_not_modified", "head", "other"];
+  const agents = [
+    "synthetic_probe",
+    "claimed_oai_searchbot",
+    "claimed_chatgpt_user",
+    "claimed_gptbot",
+    "claimed_googlebot",
+    "claimed_bingbot",
+    "claimed_other_crawler",
+    "unclassified",
+    "historical_unknown",
+  ];
+  if (!v || count(v.requests) === null) return null;
+  const clean = (x, keys) =>
+    x && keys.every((k) => count(x[k]) !== null)
+      ? Object.fromEntries(keys.map((k) => [k, x[k]]))
+      : null;
+  const a = clean(v.activities, activities),
+    g = clean(v.agents, agents),
+    t = clean(v.synthetic_activities, activities);
+  const sum = (x) => Object.values(x).reduce((a, b) => a + b, 0);
+  if (
+    !a ||
+    !g ||
+    !t ||
+    sum(a) !== v.requests ||
+    sum(g) !== v.requests ||
+    sum(t) !== g.synthetic_probe ||
+    activities.some((k) => t[k] > a[k])
+  )
+    return null;
+  return { requests: v.requests, activities: a, agents: g, synthetic_activities: t };
+}
+
 export function projectNasaAudience(value) {
   if (
     value?.schema !== "operium.nasa.corpus-traffic.v1" ||
@@ -516,7 +552,8 @@ export function projectNasaAudience(value) {
                 !/^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/.test(u.hostname) ||
                 (x.kind === "book"
                   ? u.pathname !== "/"
-                  : !/^\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(u.pathname))
+                  : u.pathname !== "/" &&
+                    !/^\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(u.pathname))
               )
                 return [];
               const keys = ["pages", "pdf", "epub"];
@@ -535,6 +572,7 @@ export function projectNasaAudience(value) {
                   observed_from: timestamp(x.observed_from),
                   observed_until: timestamp(x.observed_until),
                   history_durable: x.history_durable === true,
+                  traffic: x.state === "unavailable" ? null : projectAudienceTraffic(x.traffic),
                 },
               ];
             } catch {

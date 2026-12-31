@@ -398,7 +398,38 @@ test("Audience projection retains bounded aggregates, never raw request records"
           canonical_url: "https://cogentia.fractavolta.com/ops/dashboard",
           state: "observed",
           counts: { pages: 2, pdf: 0, epub: 0 },
+          traffic: {
+            requests: 2,
+            activities: { get_complete: 1, get_partial: 0, get_not_modified: 0, head: 1, other: 0 },
+            agents: {
+              synthetic_probe: 1,
+              claimed_oai_searchbot: 0,
+              claimed_chatgpt_user: 0,
+              claimed_gptbot: 0,
+              claimed_googlebot: 0,
+              claimed_bingbot: 0,
+              claimed_other_crawler: 0,
+              unclassified: 0,
+              historical_unknown: 1,
+              SECRET: 4,
+            },
+            synthetic_activities: {
+              get_complete: 0,
+              get_partial: 0,
+              get_not_modified: 0,
+              head: 1,
+              other: 0,
+            },
+          },
           raw_records: ["SECRET"],
+        },
+        {
+          id: "oleole-public",
+          kind: "surface",
+          canonical_url: "https://oleole.acorsica.org/",
+          state: "observed",
+          counts: { pages: 1, pdf: 0, epub: 0 },
+          traffic: { requests: 3 },
         },
         {
           id: "bad",
@@ -413,7 +444,10 @@ test("Audience projection retains bounded aggregates, never raw request records"
   };
   const view = projectNasaAudience(raw);
   assert.equal(view.totals.requests, 3);
-  assert.equal(view.public_surfaces.items.length, 1);
+  assert.equal(view.public_surfaces.items.length, 2);
+  assert.equal(view.public_surfaces.items[0].traffic.activities.head, 1);
+  assert.equal(view.public_surfaces.items[0].traffic.agents.historical_unknown, 1);
+  assert.equal(view.public_surfaces.items[1].traffic, null);
   assert.equal(view.public_surfaces.items[0].counts.pages, 2);
   assert.equal(view.public_surfaces.items[0].id, "nasa-public");
   assert.equal(view.days[0].requests, null);
