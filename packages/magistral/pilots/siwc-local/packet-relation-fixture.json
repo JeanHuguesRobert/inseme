@@ -1,0 +1,41 @@
+{
+  "protocol": "cogentia.packet_relation_proposal.v1",
+  "candidates": [
+    {
+      "reference": "JeanHuguesRobert/cogentia#400",
+      "title": "[CPKT][FBF] Model–Harness — reconcile inference capability documentation with Reality",
+      "status": "open",
+      "evidence": [
+        {
+          "ref": "https://github.com/JeanHuguesRobert/cogentia/issues/400",
+          "text": "## Resume by reference\nResume this issue in `JeanHuguesRobert/cogentia`. Read current main, AGENTS.shared.md, local AGENTS and triggered epistemics, engineering, effects and continuation policies. Review subsequent comments before work.\n\n## Principal mandate — 2026-12-30\nFix Bugs First before evolving Model–Harness architecture. Principal explicitly requested durable packet, start reconciliation, extend discovery as warranted, consult him on material doubts. Correct verified documentation and packet-state drift, preserve useful history, use existing canonical sources and observation paths. No new framework, registry, paid inference, routing activation or runtime configuration change implied.\n\n## Observed defects / first worklist\n- Operium `docs/magistral-coding-agent-routing.md` last revised 2026-10-27: historical edge topology, former model maps and live runbook coexist without sufficient temporal qualification. Reconcile with Operium #77/#87, live `/service-info`, #45 and current Guide owners. Preserve dated history, distinguish declared, active and tested.\n- Cogentia `research/agent_cli_gateway.md`: historical CLI/chat-completions adapter is not the whole action plane. Cross-reference current Magistral Judgment/Compute Fabrics and CPS, COP, ACP.\n- Inseme `packages/magistral/README.md`: older model-centric introduction alongside newer capability catalog. Reconcile without replacing the existing contract; provider_ref, intelligence_ref, execution_surface, delivery_mode, result_timing already exist.\n- Super ACP [#112](https://github.com/JeanHuguesRobert/inseme/issues/112), #107–111 and Cogentia #305: original issue text/status misleading versus Sep 26 implementation, Nov "
+        }
+      ]
+    },
+    {
+      "reference": "JeanHuguesRobert/inseme#210",
+      "title": "FBF — Traiter les alertes Dependabot et qualifier les corrections",
+      "status": "open",
+      "evidence": [
+        {
+          "ref": "https://github.com/JeanHuguesRobert/inseme/issues/210",
+          "text": "## Intention du Principal (31 décembre 2026)\n\n> todo: traiter les alertes Dependabot\n\nPaquet distinct issu du ménage [Cogentia #400](https://github.com/JeanHuguesRobert/cogentia/issues/400), conformément à l'Assisted ToDo [#341](https://github.com/JeanHuguesRobert/cogentia/issues/341). Le push Inseme `91d9c9a` a rapporté 183 alertes (2 critiques, 78 élevées, 70 modérées, 33 faibles). Ce décompte est une observation datée, pas encore un audit des alertes.\n\n## Travail à réaliser\n\n- [ ] Récupérer l'inventaire effectif des alertes ouvertes et les changements Dependabot déjà proposés ; vérifier les dépendances directes/transitives, versions et chemins concernés.\n- [ ] Prioriser selon gravité et exposition effective, en commençant par les deux alertes critiques observées ; distinguer runtime, build et développement.\n- [ ] Réutiliser les mises à jour existantes lorsqu'elles conviennent ; corriger par lots cohérents, sans mise à niveau majeure indiscriminée ni fermeture artificielle des alertes.\n- [ ] Qualifier les corrections (tests pertinents, lockfiles, compatibilité, absence de régression) et vérifier le nouvel état des alertes après publication/convergence.\n- [ ] Documenter les résidus, leurs causes et la prochaine action.\n\nDéclenchement : à préciser par le Principal dans le dispositif ToDo. Aucune correction de dépendance ni activation de traitement effectuée à la capture."
+        }
+      ]
+    },
+    {
+      "reference": "JeanHuguesRobert/inseme#112",
+      "title": "Super ACP (umbrella): a continuation-backed, capability-aware universal fallback node for Magistral",
+      "status": "open",
+      "evidence": [
+        {
+          "ref": "https://github.com/JeanHuguesRobert/inseme/issues/112",
+          "text": "# COGNITIVE PACKET — CONTINUATION — BY COPY (UMBRELLA)\n\n## Current state / resume first — 2026-12-30\n\nThe five September sub-issues reached their scoped experimental outcomes on\n[September 26](https://github.com/JeanHuguesRobert/inseme/issues/112#issuecomment-5847488606).\nThe historical implementation plan below is not a remaining-work checklist.\nThe [November 10 dispatch](https://github.com/JeanHuguesRobert/inseme/issues/112#issuecomment-6767578642)\nand the December 24 checkpoints supersede its original routing order.\n\nResume from [#111's current checkpoint](https://github.com/JeanHuguesRobert/inseme/issues/111#issuecomment-8030468407)\nand [Cogentia #305](https://github.com/JeanHuguesRobert/cogentia/issues/305#issuecomment-8030469071):\nrecover the outstanding real handler availability, multi-resolver ACP and\nconnected MCP qualification; derive private authorized observations from the\nexisting COP evidence, not the superseded prototype. Do not rebuild #107–110\nor reopen the disposed historical PR. The resident router's December 30\nservice-info did not advertise Super ACP; no live activation is asserted.\nKeep this umbrella open for its residual integration obligations.\nDocumentary FBF: [Cogentia #400](https://github.com/JeanHuguesRobert/cogentia/issues/400).\n\n## Historical packet (September 2026; retained for provenance)\n\n\n## Envelope\n\npacket_kind: continuation\ntransmission_mode: copy\nstatus: active\nself_describing: true\n\n### Protocol Header\n\nThis is an umbrella cognitive packet coordinating five sub-issues (each independently a self-describing `continuation` packet). Pattern: https://github.com/JeanHuguesRobert/cogentia/blob/main/research/cognitive_packets.md. Resumption "
+        }
+      ]
+    }
+  ],
+  "notices": [
+    "Qualification: candidats choisis à partir des Issues publiques effectivement lues; l'inclusion du parent connu teste le Jugement, pas le rappel de la découverte automatique."
+  ]
+}

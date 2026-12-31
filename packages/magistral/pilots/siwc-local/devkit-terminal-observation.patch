@@ -1,0 +1,76 @@
+diff --git a/packages/local/src/responses.ts b/packages/local/src/responses.ts
+index dd9f6f6..03dc565 100644
+--- a/packages/local/src/responses.ts
++++ b/packages/local/src/responses.ts
+@@ -3 +3,20 @@ import { apiError, ChatGPTError, isObject } from "./errors.js";
+-import type { StreamResponseOptions } from "./types.js";
++import type { ResponseTerminalObservation, StreamResponseOptions } from "./types.js";
++
++function tokenCount(value: unknown): number | null {
++  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
++}
++function identifier(value: unknown): string | null {
++  return typeof value === "string" && /^[a-zA-Z0-9._:-]{1,200}$/.test(value) ? value : null;
++}
++function terminalObservation(value: unknown, requestId: unknown): ResponseTerminalObservation {
++  const response = isObject(value) ? value : {};
++  const usage = isObject(response.usage) ? response.usage : null;
++  const input = isObject(usage?.input_tokens_details) ? usage.input_tokens_details : {};
++  const output = isObject(usage?.output_tokens_details) ? usage.output_tokens_details : {};
++  return { status: "completed", responseId: identifier(response.id), model: identifier(response.model),
++    requestId: identifier(requestId), usage: usage ? {
++      input_tokens: tokenCount(usage.input_tokens), output_tokens: tokenCount(usage.output_tokens),
++      total_tokens: tokenCount(usage.total_tokens), cached_tokens: tokenCount(input.cached_tokens),
++      reasoning_tokens: tokenCount(output.reasoning_tokens),
++    } : null };
++}
+@@ -57,0 +77 @@ export async function streamResponse(
++    let terminal: ResponseTerminalObservation | undefined;
+@@ -72,0 +93 @@ export async function streamResponse(
++        terminal = terminalObservation(event.response, result.request_id);
+@@ -78,0 +100 @@ export async function streamResponse(
++    if (terminal) options.onCompleted?.(terminal);
+diff --git a/packages/local/src/types.ts b/packages/local/src/types.ts
+index e80f3d2..2155d57 100644
+--- a/packages/local/src/types.ts
++++ b/packages/local/src/types.ts
+@@ -74,0 +75,15 @@ export interface ResponseInputMessage {
++/** Bounded terminal observation, independent of the application's text result. */
++export interface ResponseTerminalObservation {
++  status: "completed";
++  responseId: string | null;
++  model: string | null;
++  requestId: string | null;
++  usage: {
++    input_tokens: number | null;
++    output_tokens: number | null;
++    total_tokens: number | null;
++    cached_tokens: number | null;
++    reasoning_tokens: number | null;
++  } | null;
++}
++
+@@ -80,0 +96 @@ export interface StreamResponseOptions {
++  onCompleted?: (observation: ResponseTerminalObservation) => void;
+diff --git a/packages/local/test/responses.test.mjs b/packages/local/test/responses.test.mjs
+index 99f2555..923a44a 100644
+--- a/packages/local/test/responses.test.mjs
++++ b/packages/local/test/responses.test.mjs
+@@ -130,0 +131,17 @@ test('HTTP admission and validation errors keep safe diagnostics and are never r
++
++
++test('terminal observer preserves native token usage and identifiers without raw response fields', async (t) => {
++  const observations=[];
++  t.mock.method(globalThis,'fetch',async()=>sse(frame(delta('answer'))+frame({type:'response.completed',response:{status:'completed',id:'resp_fixture',model:'test-model',secret:'must-not-return',usage:{input_tokens:120,output_tokens:30,total_tokens:150,input_tokens_details:{cached_tokens:20},output_tokens_details:{reasoning_tokens:5}}}})));
++  assert.deepEqual(await request({onCompleted:o=>observations.push(o)}),{text:'answer'});
++  assert.deepEqual(observations,[{status:'completed',responseId:'resp_fixture',model:'test-model',requestId:'req_test',usage:{input_tokens:120,output_tokens:30,total_tokens:150,cached_tokens:20,reasoning_tokens:5}}]);
++});
++test('missing usage is unknown and truncated stream does not call terminal observer', async (t) => {
++  let calls=[];
++  t.mock.method(globalThis,'fetch',async()=>sse(frame(delta('answer'))+frame(completed)));
++  await request({onCompleted:o=>calls.push(o)});
++  assert.equal(calls[0].usage,null);
++  t.mock.method(globalThis,'fetch',async()=>sse(frame(delta('partial'))));
++  await assert.rejects(request({onCompleted:o=>calls.push(o)}),{code:'stream_interrupted'});
++  assert.equal(calls.length,1);
++});
