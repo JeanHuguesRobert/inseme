@@ -174,10 +174,95 @@ function NasaConvergencePanel({ fleet }) {
   );
 }
 
+function NasaCapabilityEpisodes({ view }) {
+  const labels = {
+    open: "Incident ouvert",
+    review_evidence: "Preuves à examiner",
+    recovery_observed: "Rétablissement observé",
+    positive_observed: "Effectivité observée",
+    not_attested: "Non attesté",
+  };
+  return (
+    <article className="rounded-xl border border-slate-700 bg-slate-900/60 p-5 space-y-4">
+      <h3 className="font-semibold">Effectivité des capacités — épisodes opérationnels</h3>
+      {!view || view.state === "projection_unavailable" ? (
+        <p className="text-amber-200">Projection indisponible.</p>
+      ) : (
+        <>
+          <p className="text-sm text-slate-400">
+            Couverture :{" "}
+            {view.coverage === "partial"
+              ? "partielle"
+              : view.coverage === "complete"
+                ? "complète"
+                : "inconnue"}{" "}
+            · Dernier cycle observateur : {view.observer_at || "inconnu"}
+            {view.observer_ok === false ? " · lecture en échec" : ""}.{" "}
+            {view.state === "not_observed" ? "Aucune preuve durable." : ""}
+          </p>
+          <div className="grid gap-3 sm:grid-cols-5">
+            <Metric label="Preuves" value={view.observation_count} />
+            <Metric label="Épisodes ouverts" value={view.open_count} />
+            <Metric label="Rétablis" value={view.recovered_count} />
+            <Metric label="Faits à examiner" value={view.review_count} />
+            <Metric label="Tests conformes" value={view.matched_expected_tests} />
+          </div>
+          <div className="divide-y divide-slate-800">
+            {view.scopes.map((g) => (
+              <div className="py-2 text-sm" key={JSON.stringify(g.scope)}>
+                <p>
+                  {g.scope.service} · {g.scope.profile} · {g.scope.capability} · {g.scope.policy} —{" "}
+                  {labels[g.operational_state]}
+                </p>
+                <p className="text-slate-400">
+                  Dernière preuve : {g.latest_fact_at || "inconnue"} · Dernière preuve positive :{" "}
+                  {g.latest_positive_at || "non attestée"}
+                </p>
+              </div>
+            ))}
+          </div>
+          {view.scope_count > view.scopes.length && (
+            <p className="text-sm">
+              Périmètres affichés : {view.scopes.length}/{view.scope_count}
+            </p>
+          )}
+          <div className="divide-y divide-slate-800">
+            {view.episodes.map((e) => (
+              <div className="py-2 text-sm" key={e.id}>
+                <p>
+                  {e.scope.profile} · {e.scope.capability} ·{" "}
+                  {e.state === "open" ? "Ouvert" : "Rétabli"} · {e.occurrences} occurrences
+                </p>
+                <p className="text-slate-400">
+                  {e.last_reason || "Motif inconnu"} · Dernier échec :{" "}
+                  {e.last_failure_at || "inconnu"}
+                  {e.recovered_at ? " · Rétablissement : " + e.recovered_at : ""} · Cause :
+                  résolution non attestée
+                </p>
+                <p className="break-all text-xs text-slate-400">
+                  {e.id}
+                  {e.previous_episode_id ? " · Récidive de " + e.previous_episode_id : ""}
+                </p>
+              </div>
+            ))}
+          </div>
+          {view.episode_count > view.episodes.length && (
+            <p className="text-sm">
+              Épisodes affichés : {view.episodes.length}/{view.episode_count}
+            </p>
+          )}
+        </>
+      )}
+    </article>
+  );
+}
+
 function NasaFbfPanel({ view }) {
   return (
     <section id="fbf" className="mt-8 scroll-mt-32 space-y-4" aria-label="Fix Bugs First">
-      <h2 className="text-2xl font-semibold">Fix Bugs First — Anomalies CI</h2>
+      <h2 className="text-2xl font-semibold">Fix Bugs First</h2>
+      <NasaCapabilityEpisodes view={view?.capabilities} />
+      <h3 className="text-xl font-semibold">Anomalies CI</h3>
       {!view ? (
         <p role="status" className="rounded-xl border border-amber-700/50 p-5 text-amber-200">
           Registre FBF indisponible ou non déployé. Aucun état de santé ne peut en être déduit.

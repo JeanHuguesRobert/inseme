@@ -512,3 +512,64 @@ test("NASA preserves expected-test attribution and unknown semantic observation"
   assert.equal(effect.effectiveness.latest_at, "2026-12-28T15:05:27.294Z");
   assert.equal(effect.effectiveness.measured_native_neurons, null);
 });
+
+test("FBF capability episodes retain partial coverage, proof dates and separate recovery", () => {
+  const value = {
+    schema: "operium.fbf-ci-view/v1",
+    anomalies: [],
+    scans: [],
+    jobs: [],
+    capabilities: {
+      schema: "operium.fbf-capability-view/v1",
+      state: "observed",
+      coverage: "partial",
+      observer_ok: true,
+      observer_at: "2026-12-31T21:15:00Z",
+      observation_count: 3,
+      open_count: 0,
+      recovered_count: 1,
+      scope_count: 1,
+      episode_count: 1,
+      scopes: [
+        {
+          scope: {
+            node: "resource://fracta2",
+            service: "guide",
+            profile: "fractavolta",
+            capability: "synthesis",
+            policy: "legacy-guide",
+          },
+          operational_state: "recovery_observed",
+          latest_fact_at: "2026-12-31T21:13:00Z",
+          secret: "do-not-disclose",
+        },
+      ],
+      episodes: [
+        {
+          id: "capability-episode:" + "a".repeat(64),
+          state: "recovered",
+          scope: { profile: "fractavolta" },
+          occurrences: 2,
+          last_failure_at: "2026-12-31T21:12:00Z",
+          recovered_at: "2026-12-31T21:13:00Z",
+          cause_resolution: "not_attested",
+          raw: "do-not-disclose",
+        },
+      ],
+    },
+  };
+  const p = projectNasaFbf(value).capabilities;
+  assert.equal(p.coverage, "partial");
+  assert.equal(p.open_count, 0);
+  assert.equal(p.episodes[0].cause_resolution, "not_attested");
+  assert.equal(p.episodes[0].recovered_at, "2026-12-31T21:13:00Z");
+  assert.equal(JSON.stringify(p).includes("do-not-disclose"), false);
+  assert.equal(projectNasaFbf({ ...value, capabilities: null }).capabilities, null);
+  assert.equal(
+    projectNasaFbf({
+      ...value,
+      capabilities: { schema: "operium.fbf-capability-view/v1", state: "projection_unavailable" },
+    }).capabilities.open_count,
+    null
+  );
+});

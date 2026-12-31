@@ -101,6 +101,77 @@ export function projectNasaComputeEvidence(soma, node) {
   };
 }
 
+function projectNasaCapabilities(v) {
+  if (
+    v?.schema !== "operium.fbf-capability-view/v1" ||
+    !["observed", "not_observed", "projection_unavailable"].includes(v.state)
+  )
+    return null;
+  const iso = (x) =>
+    typeof x === "string" && Number.isFinite(Date.parse(x)) ? bounded(x, 40) : null;
+  const token = (x) => (typeof x === "string" && /^[a-zA-Z0-9._:/@-]{1,160}$/.test(x) ? x : null);
+  const scope = (x) =>
+    Object.fromEntries(
+      ["node", "service", "profile", "capability", "policy"].map((k) => [k, token(x?.[k])])
+    );
+  const id = (x) =>
+    typeof x === "string" && /^capability-episode:[a-f0-9]{64}$/.test(x) ? x : null;
+  return {
+    state: v.state,
+    coverage: ["partial", "unknown", "complete"].includes(v.coverage) ? v.coverage : "unknown",
+    observer_at: iso(v.observer_at),
+    observer_ok: flag(v.observer_ok),
+    ...Object.fromEntries(
+      [
+        "observation_count",
+        "open_count",
+        "review_count",
+        "recovered_count",
+        "matched_expected_tests",
+        "scope_count",
+        "episode_count",
+      ].map((k) => [k, count(v[k])])
+    ),
+    scopes: (Array.isArray(v.scopes) ? v.scopes : [])
+      .slice(0, 50)
+      .filter(
+        (x) =>
+          x &&
+          [
+            "open",
+            "review_evidence",
+            "recovery_observed",
+            "positive_observed",
+            "not_attested",
+          ].includes(x.operational_state)
+      )
+      .map((x) => ({
+        scope: scope(x.scope),
+        operational_state: x.operational_state,
+        latest_fact_at: iso(x.latest_fact_at),
+        latest_positive_at: iso(x.latest_positive_at),
+        open_count: count(x.open_count),
+        review_count: count(x.review_count),
+        matched_expected_tests: count(x.matched_expected_tests),
+      })),
+    episodes: (Array.isArray(v.episodes) ? v.episodes : [])
+      .slice(0, 50)
+      .filter((x) => x && id(x.id) && ["open", "recovered"].includes(x.state))
+      .map((x) => ({
+        id: id(x.id),
+        scope: scope(x.scope),
+        state: x.state,
+        previous_episode_id: id(x.previous_episode_id),
+        opened_at: iso(x.opened_at),
+        last_failure_at: iso(x.last_failure_at),
+        last_reason: token(x.last_reason),
+        occurrences: count(x.occurrences),
+        recovered_at: iso(x.recovered_at),
+        cause_resolution: x.cause_resolution === "not_attested" ? "not_attested" : null,
+      })),
+  };
+}
+
 // Separate allowlisted projection: never expose raw logs, credentials or grants.
 export function projectNasaFbf(value) {
   if (
@@ -159,6 +230,7 @@ export function projectNasaFbf(value) {
     needs_review: count(value.needs_review),
     corrected: count(value.corrected),
     commissioned: null,
+    capabilities: projectNasaCapabilities(value.capabilities),
     anomalies,
     jobs: value.jobs
       .slice(0, 2)
