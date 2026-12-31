@@ -127,8 +127,8 @@ nouveau mandat, adhésion, Jumeau Personnel ou publication d'adresse.
 Le marqueur metadata.survey_import conserve le projet et l'identifiant
 source ainsi que les anciens rôle, visibilité et consentement comme
 faits historiques ; il ne constitue pas une preuve d'autorité ni un
-nouveau consentement. Les anciens profils publics restent consultables
-selon leur provenance dans les archives et contributions reprises.
+nouveau consentement. L'attribution publique antérieure doit rester restituable
+selon sa provenance dans les archives et contributions reprises.
 La nouvelle inscription publique suit le contrat #30
 (platform-public-v1, migration 20261230224537).
 
