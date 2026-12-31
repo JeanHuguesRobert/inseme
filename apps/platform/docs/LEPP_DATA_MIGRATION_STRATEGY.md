@@ -104,6 +104,53 @@ et leur salle ne relèvent pas de la présente parité civique. La table
 public.users source n'a pas de colonne email ; le lien Auth est donc
 nécessaire. Ces comptes et lignes ne sont pas encore importés.
 
+### Reprise effective des comptes historiques — 31 décembre 2026
+
+Les deux comptes personnels confirmés de Survey ont été repris dans JHN
+par une transaction SQL atomique, précédée d'une exécution intégrale
+annulée. La documentation Supabase
+[Migration des utilisateurs Auth](https://supabase.com/kb/troubleshooting/migrating-auth-users-between-projects)
+confirme la possibilité de conserver les empreintes des mots de passe
+sans réutiliser les clés de signature du projet source.
+
+La sélection porte exclusivement sur les deux comptes humains avec
+identité email confirmée, mot de passe bcrypt et profil historique.
+Le rapprochement de la cible avec la source a vérifié 2/2 correspondances
+exactes : UUID Auth et UUID de l'identité email, adresse confirmée,
+empreinte bcrypt, données de l'identité email, nom, dates, quartier,
+intérêts et avatar du profil. Les conflits d'identifiants, d'adresses
+et d'identités sont refusés avant écriture ; aucun compte existant
+n'est écrasé.
+
+Les deux profils techniques repris ont le rôle ordinaire user, sans
+nouveau mandat, adhésion, Jumeau Personnel ou publication d'adresse.
+Le marqueur metadata.survey_import conserve le projet et l'identifiant
+source ainsi que les anciens rôle, visibilité et consentement comme
+faits historiques ; il ne constitue pas une preuve d'autorité ni un
+nouveau consentement. Les anciens profils publics restent consultables
+selon leur provenance dans les archives et contributions reprises.
+La nouvelle inscription publique suit le contrat #30
+(platform-public-v1, migration 20261230224537).
+
+Les sessions, clés de signature, jetons de récupération et autorisations
+OAuth de l'ancien projet n'ont pas été transférés. Une identité Facebook
+historique reste dans la source ; la reprise porte sur la connexion
+email/mot de passe. Les onze comptes anonymes ne sont pas repris en tant
+qu'Usagers. Le troisième profil, acteur IA sans compte Auth, reste dans
+Survey : aucune référence à cet acteur n'a été retrouvée dans les
+Wiki, publications, groupes, appartenances, propositions, votes,
+commentaires, réactions ou abonnements. Pas de compte humain fictif
+ni de nouveau registre pour ce profil.
+
+La relecture après commit SQL vérifie deux comptes et profils repris,
+aucune session ni participation civique nouvelle, aucun rôle privilégié
+ni instance personnelle acquise. La tentative de recette HTTP Auth
+sur un compte synthétique a été arrêtée par un contrôle du fournisseur
+de l'outil ; les lignes et sessions de test ont été supprimées et leur
+absence vérifiée. La connexion réelle reste à qualifier, sans demander
+ni manipuler les mots de passe des personnes. Les secrets et les données
+nominatives n'ont pas été écrits dans Git. La source n'a pas été modifiée.
+
 ### Reprise et réconciliation
 
 1. Préserver une source récupérable à accès approprié et une provenance
