@@ -85,7 +85,53 @@ test("existing Kudocracy UI -> authenticated RPC -> real PostgreSQL COP append a
       )
     );
     await db.exec(await migration("_cop_event_log_envelope_columns.sql"));
+    const rootInstance = "00000000-0000-0000-0000-000000000001";
+    await query(
+      "insert into public.instances(id,deployment_kind,subject_kind,status) values($1,'personal','living_person','autonomous')",
+      [rootInstance]
+    );
+    // Start with a genuine historical row under the old append RPC.
+    const historical = await scalar(
+      "select to_jsonb(public.cop_event_append('fixture:history',p_payload=>$1::jsonb))",
+      [{ note: "historical" }]
+    );
     await db.exec(await migration("_add_cop_event_on_behalf_instance.sql"));
+    const historicalAfter = await scalar(
+      "select to_jsonb(e)-'on_behalf_of_instance_id' from public.cop_event_log e where id=$1",
+      [historical.id]
+    );
+    assert.deepEqual(historicalAfter, historical);
+    assert.equal(
+      await scalar("select on_behalf_of_instance_id from public.cop_event_log where id=$1", [
+        historical.id,
+      ]),
+      null
+    );
+    const legacy = await scalar("select to_jsonb(public.cop_event_append('fixture:legacy'))");
+    assert.equal(legacy.on_behalf_of_instance_id, rootInstance);
+    await assert.rejects(
+      scalar("select public.cop_event_append('fixture:null',p_on_behalf_of_instance_id=>null)"),
+      /check constraint/
+    );
+    await assert.rejects(
+      scalar(
+        "select public.cop_event_append('fixture:foreign',p_on_behalf_of_instance_id=>'ffffffff-ffff-ffff-ffff-ffffffffffff')"
+      ),
+      /foreign key/
+    );
+    await assert.rejects(
+      query("update public.cop_event_log set on_behalf_of_instance_id=$1 where id=$2", [
+        rootInstance,
+        historical.id,
+      ]),
+      /strictly append-only/
+    );
+    await db.exec("set role authenticated");
+    await assert.rejects(
+      scalar("select public.cop_event_append('fixture:unauthorized')"),
+      /permission denied/
+    );
+    await db.exec("reset role");
     await db.exec(await migration("_civic_scoped_kudocracy_history.sql"));
     await db.exec(await migration("_civic_kudocracy_public_read.sql"));
     await db.exec(await migration("_civic_kudocracy_proposal_creation.sql"));
@@ -247,7 +293,12 @@ test("existing Kudocracy UI -> authenticated RPC -> real PostgreSQL COP append a
       "select * from public.cop_event_log where event_type='kudocracy/proposal-version'"
     );
     assert.ok(event);
-    assert.equal(await scalar("select count(*)::int from public.cop_event_log"), 1);
+    assert.equal(
+      await scalar(
+        "select count(*)::int from public.cop_event_log where event_type='kudocracy/proposal-version'"
+      ),
+      1
+    );
     assert.equal(await scalar("select count(*)::int from public.propositions"), 1);
     assert.equal(await scalar("select count(*)::int from public.proposition_tags"), 1);
     assert.equal(event.on_behalf_of_instance_id, local);

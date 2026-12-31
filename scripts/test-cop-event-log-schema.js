@@ -71,8 +71,9 @@ if (fs.existsSync(onBehalfMig)) {
   console.log("\n[Test 3b] Verifying Represented Instance Migration (on_behalf_of_instance_id)...");
   const onBehalfSql = fs.readFileSync(onBehalfMig, "utf8");
   assert.ok(
-    onBehalfSql.includes("on_behalf_of_instance_id uuid NOT NULL"),
-    "Migration must add on_behalf_of_instance_id column"
+    onBehalfSql.includes("ADD COLUMN on_behalf_of_instance_id uuid") &&
+      onBehalfSql.includes("CHECK (on_behalf_of_instance_id IS NOT NULL) NOT VALID"),
+    "Migration must preserve unknown history and require representation on new events"
   );
   assert.ok(
     onBehalfSql.includes("REFERENCES public.instances(id)"),

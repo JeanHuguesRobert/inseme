@@ -1,4 +1,4 @@
--- Migration: record the represented instance on every durable COP event
+-- Migration: record the represented instance on new durable COP events
 -- Date: 2026-09-07
 --
 -- `public.cop_event_log` is owned by the JHN instance store.  This separate
@@ -9,16 +9,24 @@
 
 SET lock_timeout = '5s';
 
+-- #201 FBF: JHN has existing immutable events with no recorded represented
+-- instance. Adding a column WITH a default would silently ascribe them to
+-- JHN. Add it without a default, then set the default for future legacy
+-- direct-JHN writers only. NOT VALID preserves unknown history and enforces
+-- explicit/non-null represented instance on new inserts.
 ALTER TABLE public.cop_event_log
-  ADD COLUMN on_behalf_of_instance_id uuid NOT NULL
-    DEFAULT '00000000-0000-0000-0000-000000000001'::uuid
+  ADD COLUMN on_behalf_of_instance_id uuid
     REFERENCES public.instances(id) ON DELETE RESTRICT;
+ALTER TABLE public.cop_event_log
+  ALTER COLUMN on_behalf_of_instance_id SET DEFAULT '00000000-0000-0000-0000-000000000001'::uuid,
+  ADD CONSTRAINT cop_event_log_new_represented_instance_required
+    CHECK (on_behalf_of_instance_id IS NOT NULL) NOT VALID;
 
 CREATE INDEX IF NOT EXISTS idx_cop_event_log_on_behalf_created_at
   ON public.cop_event_log (on_behalf_of_instance_id, created_at DESC);
 
 COMMENT ON COLUMN public.cop_event_log.on_behalf_of_instance_id IS
-  'Instance represented by the event actor. Defaults to the JHN root for legacy and direct JHN events.';
+  'Instance represented by the event actor. NULL for pre-migration unknown attribution; defaults to the JHN root for new direct JHN events.';
 
 -- Replace the append helper rather than leave an obsolete overload: callers
 -- may omit the new final argument (the JHN root is then recorded), while a
@@ -106,7 +114,7 @@ $$;
 
 REVOKE ALL ON FUNCTION public.cop_event_append(
   text, text, text, text, text, jsonb, jsonb, text, text, text, text, uuid, uuid
-) FROM PUBLIC;
+) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.cop_event_append(
   text, text, text, text, text, jsonb, jsonb, text, text, text, text, uuid, uuid
 ) TO service_role;
