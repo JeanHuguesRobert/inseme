@@ -53,6 +53,10 @@ export function createConsultationStore(database, serviceKey, fetcher = fetch) {
     }),
     get: (instance, name) => rpc("consultation_scoped_get", { p_instance: instance, p_slug: name }),
     results: (instance, id) => rpc("consultation_scoped_results", { p_instance: instance, p_consultation: id }),
+    federatedResults: (instance,id) => rpc("consultation_federated_results", {p_instance:instance,p_consultation:id}),
+    shareAggregates: (sourceInstance,source,localInstance,local,status) =>
+      rpc("consultation_share_aggregates",{p_source_instance:sourceInstance,p_source:source,
+        p_local_instance:localInstance,p_local:local,p_status:status}),
     own: (instance, id, token) => rpc("consultation_open_response", { p_instance: instance, p_consultation: id, p_session: token }),
     accountResponse: (instance,id,account) => rpc("consultation_account_response", { p_instance:instance,p_consultation:id,p_account:account }),
     memberSubmit: (instance,id,version,account,attribution,responses) => rpc("consultation_member_submit", { p_instance:instance,p_consultation:id,p_version:version,p_account:account,p_attribution:attribution,p_responses:responses }),
@@ -124,6 +128,10 @@ export async function handleCivicConsultations(request, binding, store, identity
     if (parts[1] === "results" && request.method === "GET") {
       const results = await store.results(instance, consultation.id);
       return results ? json(results) : error("not_found", 404);
+    }
+    if (parts[1] === "federated-results" && request.method === "GET") {
+      const results = await store.federatedResults(instance,consultation.id);
+      return results ? json(results) : error("federation_not_configured",404);
     }
     if (!["response","submit"].includes(parts[1])) return error("not_found", 404);
     if (request.method !== "POST") return error("method_not_allowed", 405);

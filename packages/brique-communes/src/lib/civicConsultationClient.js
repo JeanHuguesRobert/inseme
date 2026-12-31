@@ -101,4 +101,12 @@ export async function hasAlreadyResponded(id, options) {
 export async function getConsultationStats(id) {
   return request(pathOf(id) + "/results");
 }
+export async function getFederatedConsultationStats(id) {
+  try {
+    return await request(pathOf(id) + "/federated-results");
+  } catch (e) {
+    if (e.status === 404) return null;
+    throw e;
+  }
+}
 export const calculateResponseStats = getConsultationStats;

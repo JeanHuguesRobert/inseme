@@ -16,6 +16,7 @@ import {
   getConsultationBySlug,
   submitConsultationResponse,
   getConsultationStats,
+  getFederatedConsultationStats,
   validateResponses,
   getOwnConsultationResponse,
   isConsultationOpen,
@@ -63,6 +64,7 @@ export default function ConsultationQuestionnaire({ slug = CONSULTATION_SLUG, se
 
   const [consultation, setConsultation] = useState(null);
   const [localStats, setLocalStats] = useState(null);
+  const [federation, setFederation] = useState({ status: "loading" });
   const [submitted, setSubmitted] = useState(false);
   const [formLoading, setFormLoading] = useState(false);
   const [error, setError] = useState("");
@@ -156,6 +158,20 @@ export default function ConsultationQuestionnaire({ slug = CONSULTATION_SLUG, se
     }
     loadStats();
   }, [consultation?.id, submitted]);
+
+  // The host returns only explicitly shared aggregates, not raw responses.
+  const refreshFederation = useCallback(async () => {
+    if (!consultation?.id) return;
+    try {
+      const data = await getFederatedConsultationStats(consultation.id);
+      setFederation(data ? { status: "available", data } : { status: "not_configured" });
+    } catch {
+      setFederation({ status: "unavailable" });
+    }
+  }, [consultation?.id]);
+  useEffect(() => {
+    refreshFederation();
+  }, [refreshFederation, submitted]);
 
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -560,8 +576,62 @@ export default function ConsultationQuestionnaire({ slug = CONSULTATION_SLUG, se
         </p>
       )}
 
-      {consultation?.scope === "national" && (
-        <p>La comparaison fédérée entre instances n’est pas encore disponible.</p>
+      {federation.status === "available" ? (
+        <section className="space-y-4">
+          <h2 className="section-title">Résultats fédérés</h2>
+          <p>
+            {federation.data.totalResponses} réponses sur {federation.data.sources.length}{" "}
+            questionnaires associés (et non un nombre de personnes distinctes).
+          </p>
+          <table className="w-full text-left">
+            <thead>
+              <tr>
+                <th>Instance</th>
+                <th>Réponses</th>
+              </tr>
+            </thead>
+            <tbody>
+              {federation.data.sources.map((source) => (
+                <tr key={source.consultation_id}>
+                  <td>
+                    {source.display_name} — {source.title}
+                  </td>
+                  <td>{source.results.totalResponses}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {consultation?.schema.sections
+            .flatMap((section) => section.questions)
+            .map((q) => {
+              const aggregate = federation.data.byField[q.id];
+              if (!aggregate) return null;
+              return q.type === "scale" && aggregate._average != null ? (
+                <ScoreSection
+                  key={q.id}
+                  title={q.label}
+                  value={aggregate._average}
+                  max={q.max ?? 5}
+                />
+              ) : (
+                <BarChartSection
+                  key={q.id}
+                  title={q.label}
+                  data={Object.entries(aggregate.values).map(([name, value]) => ({ name, value }))}
+                />
+              );
+            })}
+        </section>
+      ) : (
+        ["regional", "national"].includes(consultation?.scope) && (
+          <p>
+            {federation.status === "not_configured"
+              ? "Aucun autre questionnaire associé à ces résultats."
+              : federation.status === "loading"
+                ? "Chargement des résultats fédérés…"
+                : "Résultats fédérés indisponibles."}
+          </p>
+        )
       )}
 
       {/* Partage en fin de résultats */}
@@ -584,6 +654,7 @@ export default function ConsultationQuestionnaire({ slug = CONSULTATION_SLUG, se
       stats={localStats}
       onRefresh={async () => {
         if (!consultation?.id) return;
+        refreshFederation();
         try {
           setLocalStats(await getConsultationStats(consultation.id));
         } catch {

@@ -16,7 +16,7 @@ const pkg = root + "/packages";
 const a = "10000000-0000-4000-8000-000000000001";
 const b = "10000000-0000-4000-8000-000000000002";
 
-test("historical forms submit, display real aggregates and recover own responses in Chromium", async () => {
+test("historical and generic forms submit, restore responses and display federated aggregates in Chromium", async () => {
   const bundle = await esbuild.build({
     stdin: {
       contents: `
@@ -27,7 +27,7 @@ test("historical forms submit, display real aggregates and recover own responses
         import Barometer from "../../packages/brique-communes/src/pages/ConsultationDemocratieLocale.jsx";
         const Page=location.hostname==="corte.fixture.invalid"?Quasquara:Barometer;
         createRoot(document.getElementById("root")).render(
-          React.createElement(MemoryRouter,null,React.createElement(Page)));
+          React.createElement(MemoryRouter,null,React.createElement(Page,location.hostname==="generic.fixture.invalid"?{slug:"avis-2026"}:{})));
       `,
       resolveDir: app, sourcefile: "consultations.fixture.jsx",
     },
@@ -79,11 +79,13 @@ test("historical forms submit, display real aggregates and recover own responses
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM || "/usr/bin/chromium",
     args:["--no-sandbox","--disable-dev-shm-usage"]});
   try {
-    await db.exec("create role anon; create role authenticated; create role service_role bypassrls; create table public.instances(id uuid primary key);");
-    await db.query("insert into public.instances values ($1),($2)",[a,b]);
+    await db.exec("create role anon; create role authenticated; create role service_role bypassrls; create table public.instances(id uuid primary key,display_name text,deployment_kind text,subject_kind text,status text,metadata jsonb); grant select on public.instances to service_role;");
+    await db.query("insert into public.instances values ($1,'Corte','civic','collective','active','{}'),($2,'National','civic','collective','active','{}')",[a,b]);
     const dir=new URL("../supabase/migrations/",import.meta.url);
-    const migration=(await readdir(dir)).find(x=>x.endsWith("_civic_scoped_consultations.sql"));
-    await db.exec(await readFile(new URL(migration,dir),"utf8"));
+    for(const suffix of ["_civic_scoped_consultations.sql","_civic_consultation_lifecycle.sql","_civic_consultation_federation.sql"]){
+      const migration=(await readdir(dir)).find(x=>x.endsWith(suffix));
+      await db.exec(await readFile(new URL(migration,dir),"utf8"));
+    }
     const legacy=await readFile(new URL("../supabase/migrations_legacy/old_applied/20251204_consolidated_schema.sql",import.meta.url),"utf8");
     const schemas=[...legacy.matchAll(/'\{\s*"version"\s*:\s*1[\s\S]*?\}'::jsonb/g)]
       .map(([value])=>JSON.parse(value.slice(1,-8).replaceAll("''","'")));
@@ -92,10 +94,29 @@ test("historical forms submit, display real aggregates and recover own responses
       {host:"national.fixture.invalid",instance:b,slug:"democratie-locale-2024",schema:schemas[1],button:"Envoyer votre contribution",score:"Satisfaction démocratie locale"},
     ];
     for(const c of cases) await db.query("insert into public.consultations(instance_id,slug,title,schema,status) values($1,$2,$2,$3,'active')",[c.instance,c.slug,c.schema]);
+    const genericSchema={version:1,sections:[{id:"s",title:"Votre avis",questions:[
+      {id:"choice",type:"radio",label:"Votre choix",options:["Oui","Non"]},
+      {id:"score",type:"scale",label:"Votre note",min:1,max:10},
+      {id:"contact",type:"checkbox",label:"Acceptez-vous un contact ?"},
+      {id:"email",type:"email",label:"Votre email",conditionalOn:"contact",required:false}
+    ]}]};
+    const publish=async(instance,scope)=>{
+      const id=await scalar("select gen_random_uuid()");
+      const draft=await scalar("select public.consultation_manage($1,$2,'create',null,$3)",[instance,id,{slug:"avis-2026",title:"Avis 2026",scope,schema:genericSchema}]);
+      assert.equal(await scalar("select public.consultation_scoped_get($1,'avis-2026')",[instance]),null);
+      await scalar("select public.consultation_manage($1,$2,'publish',$3)",[instance,id,draft.revision]);
+      return id;
+    };
+    const source=await publish(b,"national"),local=await publish(a,"local");
+    await scalar("select public.consultation_share_aggregates($1,$2,$3,$4,'active')",[b,source,a,local]);
+    await scalar("select public.consultation_open_submit($1,$2,1,gen_random_uuid(),$3)",[a,local,{choice:"Oui",score:8}]);
+    cases.push({host:"generic.fixture.invalid",instance:b,slug:"avis-2026",schema:genericSchema,button:"Envoyer votre contribution",score:"Votre note",generic:true});
+
     await db.exec("set role service_role");
     const store={
       get:(i,s)=>scalar("select public.consultation_scoped_get($1,$2)",[i,s]),
       results:(i,q)=>scalar("select public.consultation_scoped_results($1,$2)",[i,q]),
+      federatedResults:(i,q)=>scalar("select public.consultation_federated_results($1,$2)",[i,q]),
       own:(i,q,t)=>scalar("select public.consultation_open_response($1,$2,$3)",[i,q,t]),
       submit:(i,q,v,t,r)=>scalar("select public.consultation_open_submit($1,$2,$3,$4,$5)",[i,q,v,t,r]),
     };
@@ -132,9 +153,14 @@ test("historical forms submit, display real aggregates and recover own responses
         }
       }
       await button.click();
-      await page.getByText(c.score,{exact:true}).waitFor();
-      await page.getByText("4.0/5",{exact:true}).first().waitFor();
-      assert.equal(await scalar("select count(*)::int from public.consultation_responses where instance_id=$1",[c.instance]),1);
+      await page.getByText(c.score,{exact:true}).first().waitFor();
+      await page.getByText(c.generic?"4.0/10":"4.0/5",{exact:true}).first().waitFor();
+      if(c.generic){
+        await page.getByRole("heading",{name:"Résultats fédérés",exact:true}).waitFor();
+        await page.getByText("6.0/10",{exact:true}).waitFor();
+        assert.equal(await page.getByText("2 réponses sur 2 questionnaires associés (et non un nombre de personnes distinctes).",{exact:true}).count(),1);
+      }
+      assert.equal(await scalar("select count(*)::int from public.consultation_responses r join public.consultations c on c.id=r.consultation_id where r.instance_id=$1 and c.slug=$2",[c.instance,c.slug]),1);
       await page.goto("https://"+c.host+"/");
       await page.getByRole("button",{name:"Vous avez déjà participé",exact:true}).waitFor();
       assert.equal(await page.locator('input[name="'+c.schema.sections[0].questions[0].id+'"]').first().isChecked(),true);
