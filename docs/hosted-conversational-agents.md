@@ -1,7 +1,22 @@
 ---
 title: Hosted Conversational Agents for Personal Twins
-document_kind: operational
-document_role: architecture
+document_kind: architecture
+document_role: operational
+author: unknown
+affiliation: unknown
+license: unknown
+status: working-paper
+last_modified_at: '2026-12-31'
+provenance:
+  origin_type: repository
+  origin_repository: JeanHuguesRobert/inseme
+  origin_ref: fda3927
+  origin_date: '2026-11-21'
+  derived_from: []
+review:
+  status: unreviewed
+  reviewed_by: []
+update_policy: UP-DEFAULT-REVIEWED
 visibility: public
 lifecycle_state: active
 language: en
@@ -71,7 +86,7 @@ node --env-file=.env apps/platform/scripts/hosted-conversational-agents.js \
 The target slugs are *parameters*, not hardcoded logic. Do not place
 credentials or ChatGPT account IDs into this script or public manifests.
 
-## Next: identity-specific MCP connection
+## Identity-specific MCP connection — current reading (2026-12-31)
 
 Connection through a ChatGPT plugin requires an independently authenticated
 human Principal, verified OAuth subject-to-Principal binding, and a scoped
@@ -80,7 +95,4 @@ COP decision resolving the correct Twin. The existing JHN bearer token is
 user OAuth access. The plugin must be evaluated on a real Free account, with
 account-holder consent, before claiming that user self-service works.
 
-Remaining stages: multi-Principal OAuth auth server / discovery, authenticated
-per-Twin MCP tools, reusable ChatGPT plugin publication, and real Free-account
-installation + governed private read Reality Test. None is provisioned by this
-bootstrap.
+The November bootstrap did not provision these stages. Since then, Cogentia has implemented verified OAuth subject/client binding and per-instance admission in its existing MCP core; see [#368](https://github.com/JeanHuguesRobert/cogentia/issues/368), [#325](https://github.com/JeanHuguesRobert/cogentia/issues/325) and the 30 December [coordination evidence](https://github.com/JeanHuguesRobert/cogentia/issues/368#issuecomment-8236698523). Synthetic tests cover separate logical agent identities on the same Twin, admission/revocation and governed result return. The public provider discovery and real ChatGPT/Claude enrollment remain separate qualification obligations. Do not treat successful fixture tests as evidence that these hosted participants have installed a plugin or performed a real task. Reuse the current identity/admission path, not a second registry.

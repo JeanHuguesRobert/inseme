@@ -6,6 +6,12 @@ license: CC BY-SA 4.0
 last_stamped_at: 2026-06-01T00:00:00.000Z
 language: en
 date: '2026-09-15'
+last_modified_at: '2026-12-31'
+document_role: source
+document_kind: roadmap
+visibility: public
+lifecycle_state: working
+title: COP ecosystem roadmap
 update_policy: UP-DEFAULT-REVIEWED
 status: working-paper
 review:
@@ -40,7 +46,11 @@ All roadmap items follow these principles:
 
 ---
 
-## Current Status (v0.x)
+## Reading contract — 2026-12-31
+
+The September roadmap below is a historical baseline, not a current backlog. COP evolves through existing specifications, actual implementations and Reality Tests; implementation feedback can correct the specification. Consult [ImplementationProfiles](ImplementationProfiles.md), [COP Core](README.md), [Mandated Agent Security](COP_MANDATED_AGENT_SECURITY.md) and the owning packets. The existing reference primitives now include SQLite event commitments, governed claims and result receipts, native resource accounting and agent composition. Current work on sufficient mandates, durable re-entry and connected result delivery belongs respectively to [Cogentia #285](https://github.com/JeanHuguesRobert/cogentia/issues/285), [#336](https://github.com/JeanHuguesRobert/cogentia/issues/336) and [#305](https://github.com/JeanHuguesRobert/cogentia/issues/305). Do not restart their implementations from this roadmap. A protocol specification, an implemented profile and a qualified operational service have distinct maturity.
+
+## September baseline (v0.x)
 
 ### Specification
 
@@ -52,7 +62,7 @@ All roadmap items follow these principles:
 - JSON-LD semantic layer: **defined**
 - Integrity and ledger model: **defined**
 
-At this stage, COP is **architecturally complete**.
+The September baseline recorded these abstractions as specified; subsequent feedback has extended and corrected them. Architectural completeness was not demonstrated.
 
 ---
 
@@ -80,7 +90,7 @@ Alternative kernels are expected and encouraged.
 
 ---
 
-## Short-Term Roadmap (v0.x)
+## Original short-term roadmap (v0.x)
 
 ### 1. Specification hardening
 

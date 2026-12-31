@@ -2,7 +2,21 @@
 title: "Direct MCP Judgment Result Delivery — COP continuation integration profile"
 date: "2026-11-13"
 status: "working-paper — implementation contract"
-document_role: "research"
+document_role: operational
+author: unknown
+affiliation: unknown
+language: en
+last_modified_at: '2026-12-31'
+provenance:
+  origin_type: repository
+  origin_repository: JeanHuguesRobert/inseme
+  origin_ref: unknown
+  origin_date: '2026-11-13'
+  derived_from: []
+review:
+  status: unreviewed
+  reviewed_by: []
+update_policy: UP-DEFAULT-REVIEWED
 document_kind: "integration-profile"
 visibility: "public"
 lifecycle_state: "active"
@@ -13,6 +27,12 @@ license: "CC BY-SA 4.0"
 
 **Canonical ownership:** Inseme #113 owns recognition and acceptance; #85 owns ExecutionBinding/ExecutionReceipt; #121 owns parallel claims; #165 owns generic consumption; #161–164 own accounting; Cogentia #330 owns conversational-browser integration; Cogentia #291 owns navigation.
 
+## Current reading contract — 2026-12-31
+
+The proposed interface in §2 became the existing `cogentia_continuation_result_submit` handler, using the same normalized receipt commit for admitted legacy and OAuth callers ([current source](https://github.com/JeanHuguesRobert/cogentia/blob/main/scripts/lib/cogentia-mcp-core.js)). Inseme [b975813](https://github.com/JeanHuguesRobert/inseme/commit/b97581301b4504a9eee2de9d3db1e770bbe93a36) adds a trusted synchronous authority recheck inside the existing receipt transaction. This is not an alternate authority or second store. The [24 December #305 checkpoint](https://github.com/JeanHuguesRobert/cogentia/issues/305#issuecomment-8030469071) records governed returns through the existing placement, claims, and COPScheduler. Real connected multi-resolver delivery and availability remain open there, not the November implementation checklist. A receipt, acceptance, resolution and consumer delivery remain distinct.
+
+On 31 December, the existing isolated tests for SQLite result receipts, logical agent composition and hosted conversational bootstrap passed 16/16; the Cogentia MCP result/host/runtime, OAuth context and ACP process-loss suites passed 20 with one opt-in webhook test skipped. They do not prove an external provider connection or actual user enrollment. See [FBF #400](https://github.com/JeanHuguesRobert/cogentia/issues/400).
+
 ## 1. FBF finding: don't mint a second result protocol
 
 The existing #113 semantics already specify:
@@ -22,7 +42,7 @@ The direct MCP delivery path must be another **normalized COP event/trace ingres
 
 Only the *transport* differs from the existing GitHub-comment ingestion/reconciliation proof. The same generic recognizer should consume resulting COP events.
 
-## 2. Proposed compatibility interface (not yet implemented)
+## 2. Original proposed interface (historical shape)
 
 An authorized MCP tool for a conversational processor may expose a discoverable descriptive name such as `continuation.result.submit`. The name is provisional, not a new normative COP entity or a promise of live exposure. In the implementation, prefer existing result-ingress and Event primitives.
 

@@ -4,7 +4,7 @@ subtitle: "Canonical data model, invariants, and interfaces for durable cognitio
 author: "Jean Hugues Noël Robert, baron Mariani"
 affiliation: "Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Corsica"
 date: "2026-07-12"
-last_modified_at: "2026-09-08"
+last_modified_at: "2026-12-31"
 version: "0.3"
 status: "stable — active"
 license: "CC BY-SA 4.0"
@@ -27,10 +27,12 @@ provenance:
   origin_date: "2026-07-12"
   derived_from: []
 review:
-  status: "verified"
-  reviewed_by:
-    - "Jean Hugues Noël Robert"
-  reviewed_at: "2026-09-08"
+  status: unreviewed
+  reviewed_by: []
+  previous_review:
+    status: verified
+    reviewed_by: ["Jean Hugues Noël Robert"]
+    reviewed_at: "2026-09-08"
 ---
 
 # COP Core — Cognitive Orchestration Protocol
@@ -41,7 +43,7 @@ review:
 It defines the **canonical data model, invariants, and interfaces** required to build durable,
 replayable, and interoperable cognitive systems (handlers, workflows, human-in-the-loop processes).
 
-This package intentionally contains **no executable logic**.
+COP Core is the abstract specification; the `cop-core` repository package now also contains executable reference primitives in `src/` (event persistence, SQLite store, claims, Mandates, resource accounting and result receipts). These implementations illustrate and test the protocol; they are not normative by virtue of their location. See [ImplementationProfiles](ImplementationProfiles.md) for the distinction, including the 30 December decision on specification notation and JavaScript implementation.
 
 COP is a **protocol**, not a framework, SDK, runtime, or product.
 
@@ -148,7 +150,7 @@ material, applicable mandate or authority source, and causal predecessor events.
 
 These invariants are normative and MUST be preserved by all implementations.
 
-See **`invariants.md`** for the formal definition.
+See [Invariants.md](Invariants.md) for the formal definition.
 
 ---
 
@@ -269,7 +271,7 @@ COP is intended for:
 
 ## Status
 
-COP is currently in **v0.3**:
+This README documents the **v0.3 specification baseline**, not a uniform version or qualification level of every runtime and package:
 
 - the core model is stable,
 - schemas are versioned,
@@ -329,7 +331,7 @@ every topic currently present and reports only failed topics. Both are
 read-only **methods**; opening the ordinary writable SQLite store can run
 normal schema migrations, so independently auditing an operational database
 should eventually use a dedicated read-only connection and a consistent
-snapshot. Neither method is wired to the production service yet.
+snapshot. The preceding paragraph records the 14 November baseline. These methods are now used by Cogentia operational reconciliation scripts, including [settle-public-legacy-judgment](https://github.com/JeanHuguesRobert/cogentia/blob/main/scripts/ops/settle-public-legacy-judgment.mjs). This is not a claim of continuous external attestation.
 
 Tampering with or deleting an event while preserving the old commitments is
 detectable. **An attacker with write access to both the events and the stored
@@ -337,9 +339,6 @@ head can forge an entirely new chain, delete its suffix, or delete an entire
 topic.** A complete rewrite of all event rows and all commitment rows may be
 internally consistent and is *not* detectable from this same database alone.
 
-To enforce the doctrine *the Principal cannot rewrite history*, the next
-indispensable security boundary is a **periodic externally witnessed and
-signed checkpoint** of the journal (global sequence/root or Merkle root,
-checkpoint monotonicity, independent retention and verification). Offline
+For independently verifiable detection of complete local rewrites, an externally witnessed checkpoint is a possible further assurance mechanism. The [14 November decision](https://github.com/JeanHuguesRobert/inseme/issues/113#issuecomment-6875345238) explicitly defers external attestation/anti-rollback; it is not a prerequisite for ordinary COP use. See the [historical continuity doctrine](../../docs/mandates-fractalog-historical-continuity.md). Offline
 spool arrivals and concurrency also require an explicit choice of the
 canonical order. Never claim absolute inalterability from local hash chaining.
