@@ -25,17 +25,31 @@ test("qualified participation reuses the actual situated membership and account,
         $$ select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $$;
       create function auth.uid() returns uuid language sql stable as $$ select (auth.jwt()->>'sub')::uuid $$;
       grant usage on schema auth to authenticated,anon;
-      create table auth.users(id uuid primary key);
-      create table public.instances(id uuid primary key, deployment_kind text,subject_kind text,status text,metadata jsonb);
+      create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,
+        is_anonymous boolean,deleted_at timestamptz,banned_until timestamptz);
+      create table public.users(id uuid primary key,email text,role text default 'user');
+      create table public.instances(id uuid primary key, deployment_kind text,subject_kind text,status text,metadata jsonb,
+        principal_id uuid,canonical_slug text,subject_root_ref text,subject_ref text);
+      create table public.instance_config(instance_id uuid,key text,value text,is_public boolean,is_secret boolean);
       grant select on public.instances to authenticated,service_role;
-      insert into auth.users values ('${x}'),('${y}');
-      insert into public.instances values ('${a}','civic','collective','active','{}'),('${b}','civic','collective','active','{}');
+      insert into auth.users(id,email,email_confirmed_at,is_anonymous)
+        values ('${x}','fixture@example.invalid',now(),false),('${y}','other@example.invalid',now(),false);
+      insert into public.users(id,email) select id,email from auth.users;
+      insert into public.instances(id,deployment_kind,subject_kind,status,metadata) values ('${a}','civic','collective','active','{}'),('${b}','civic','collective','active','{}');
     `);
-    for(const suffix of ["_civic_situated_memberships.sql","_exclude_shared_guest_from_civic_memberships.sql","_civic_scoped_consultations.sql","_civic_consultation_situated_participation.sql"]){
+    for(const suffix of ["_civic_situated_memberships.sql","_civic_personal_twin_link.sql","_exclude_shared_guest_from_civic_memberships.sql","_civic_scoped_consultations.sql","_civic_consultation_situated_participation.sql","_civic_public_participation.sql","_civic_consultation_public_enrollment.sql"]){
       const filename=(await readdir(dir)).find(n=>n.endsWith(suffix));
       await db.exec(await readFile(new URL(filename,dir),"utf8"));
     }
     await query("insert into public.civic_memberships(instance_id,account_id,declared_name) values($1,$2,'A'),($3,$4,'B')",[a,x,b,y]);
+    const enrollment=async(id,instance,email,name,action="publish")=>{
+      await db.exec("reset role; set role authenticated");
+      try{
+        await query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({sub:id,email})]);
+        if(action==="publish") await query("select public.civic_set_public_participation($1,'publish',$2,$3,'platform-public-v1')",[instance,name,email]);
+        else await query("select public.civic_set_public_participation($1,'withdraw')",[instance]);
+      }finally{await db.exec("reset role");}
+    };
     const schema={version:1,qualification:"active_situated_membership",sections:[{id:"s",questions:[{id:"choice",type:"radio",options:["Oui","Non"]}]}]};
     const id=await scalar("insert into public.consultations(instance_id,slug,title,status,participation,schema) values($1,'member','Member','active','qualified',$2) returning id",[a,schema]);
     const unknown=await scalar("insert into public.consultations(instance_id,slug,title,status,participation,schema) values($1,'other','Other','active','qualified',$2) returning id",[a,{...schema,qualification:"unspecified"}]);
@@ -79,6 +93,9 @@ test("qualified participation reuses the actual situated membership and account,
     assert.equal((await call("member/submit",delegated,payload)).status,401);
     assert.equal((await call("member/submit",guest,payload)).status,401);
     assert.equal((await call("member/submit",tb,payload)).status,403);
+    assert.equal((await call("member/submit",ta,payload)).status,403);
+    await enrollment(x,a,"fixture@example.invalid","A");
+    await enrollment(y,b,"other@example.invalid","B");
     const first=await call("member/submit",ta,payload);
     assert.equal(first.status,200);
     const receipt=await first.json();
@@ -93,6 +110,15 @@ test("qualified participation reuses the actual situated membership and account,
     assert.equal(aggregate.anonymousResponses,0);
     assert.ok(!JSON.stringify(aggregate).includes(x));
     assert.ok(!JSON.stringify(aggregate).includes("membership:"));
+    // Withdrawal, not only membership status, invalidates a previously
+    // observed attribution. The commit boundary reuses the #30 predicate.
+    await enrollment(x,a,"fixture@example.invalid","A","withdraw");
+    assert.equal((await call("member/submit",ta,payload)).status,403);
+    await db.exec("set role service_role");
+    await assert.rejects(query("select public.consultation_member_submit($1,$2,1,$3,$4,$5)",[a,id,x,row.attribution,payload.responses]),/situated_membership_required/);
+    await db.exec("reset role");
+    assert.equal((await call("member/response",ta,{})).status,200);
+    await enrollment(x,a,"fixture@example.invalid","A");
     await query("update public.civic_memberships set status='revoked' where account_id=$1",[x]);
     assert.equal((await call("member/submit",ta,payload)).status,403);
     assert.equal((await call("member/response",ta,{})).status,200);
