@@ -63,11 +63,13 @@ if (fs.existsSync(envelopeMig)) {
 }
 
 // 3b. Verify represented instance attribution migration
-const onBehalfMig = path.join(
-  process.cwd(),
-  "apps/platform/supabase/migrations/20260907045153_add_cop_event_on_behalf_instance.sql"
-);
-if (fs.existsSync(onBehalfMig)) {
+const migrationDir = path.join(process.cwd(), "apps/platform/supabase/migrations");
+const onBehalfFiles = fs
+  .readdirSync(migrationDir)
+  .filter((name) => name.endsWith("_add_cop_event_on_behalf_instance.sql"));
+assert.equal(onBehalfFiles.length, 1, "Represented-instance migration must be unique");
+const onBehalfMig = path.join(migrationDir, onBehalfFiles[0]);
+{
   console.log("\n[Test 3b] Verifying Represented Instance Migration (on_behalf_of_instance_id)...");
   const onBehalfSql = fs.readFileSync(onBehalfMig, "utf8");
   assert.ok(
