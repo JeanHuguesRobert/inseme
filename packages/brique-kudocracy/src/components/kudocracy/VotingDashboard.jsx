@@ -19,7 +19,12 @@ import {
 const COLORS = ["#4CAF50", "#F44336", "#9CA3AF", "#9333EA"];
 import { countVoteOrientations } from "../../lib/vote-observation.js";
 
+import HistoricalPropositions, { isCivicKudocracy } from "./HistoricalPropositions.jsx";
+
 export default function VotingDashboard() {
+  return isCivicKudocracy() ? <HistoricalPropositions /> : <LegacyVotingDashboard />;
+}
+function LegacyVotingDashboard() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
 

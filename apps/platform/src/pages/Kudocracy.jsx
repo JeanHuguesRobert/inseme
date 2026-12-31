@@ -16,7 +16,12 @@ const PropositionList = lazy(
   () => import("@inseme/brique-kudocracy/components/kudocracy/PropositionList")
 );
 
+import HistoricalPropositions, { isCivicKudocracy } from "../../../../packages/brique-kudocracy/src/components/kudocracy/HistoricalPropositions.jsx";
+
 export default function Kudocracy() {
+  return isCivicKudocracy() ? <HistoricalPropositions /> : <LegacyKudocracy />;
+}
+function LegacyKudocracy() {
   // const { supabase } = useSupabase();
   const [activeTab, setActiveTab] = useState("browse");
   const { currentUser, userStatus } = useCurrentUser();

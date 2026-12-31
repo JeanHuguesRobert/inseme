@@ -4,7 +4,12 @@ import React, { useState, useEffect, useMemo } from "react";
 import PropositionCard from "./PropositionCard";
 import { useCurrentUser, getSupabase } from "@inseme/cop-host";
 
+import HistoricalPropositions, { isCivicKudocracy } from "./HistoricalPropositions.jsx";
+
 export default function PropositionList() {
+  return isCivicKudocracy() ? <HistoricalPropositions /> : <LegacyPropositionList />;
+}
+function LegacyPropositionList() {
   const { currentUser } = useCurrentUser();
   const [propositions, setPropositions] = useState([]);
   const [tags, setTags] = useState([]);

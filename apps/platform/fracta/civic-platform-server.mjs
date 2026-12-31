@@ -13,6 +13,7 @@ import { observeCivicStartup } from "./civic-source-observation.mjs";
 export { observeCivicStartup } from "./civic-source-observation.mjs";
 import { handlePublicCorteWiki } from "./pertitellu-wiki.mjs";
 import { createCivicOpheliaClient, handleCivicOphelia, isOpheliaPath } from "./civic-ophelia.mjs";
+import { createKudocracyStore, handleCivicKudocracy, isKudocracyPath } from "./civic-kudocracy.mjs";
 import { readFile } from "node:fs/promises";
 import { CIVIC_ORIGINS } from "../../../packages/cop-host/src/lib/instanceResolver.js";
 
@@ -126,7 +127,7 @@ export async function handleCivicPlatformRequest(
   const health = ["/health", "/api/health", "/api/pertitellu/health"].includes(url.pathname);
   // Only legacy feature routing still depends on the currently enrolled
   // public sites. Identity and health are already generic registry lookups.
-  if (!expected && !health && url.pathname !== "/api/instance" && !isConsultationPath(url.pathname))
+  if (!expected && !health && url.pathname !== "/api/instance" && !isConsultationPath(url.pathname) && !isKudocracyPath(url.pathname))
     return Response.json({ error: "unknown_civic_host" }, { status: 404 });
   if (url.pathname === "/api/civic/portfolio") {
     // No implicit storage or credentials from the host. #32/#207 supply
@@ -149,6 +150,15 @@ export async function handleCivicPlatformRequest(
     } catch {
       return Response.json({ success: false, error: "civic_binding_unavailable" },
         { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+  }
+  if (isKudocracyPath(url.pathname)) {
+    try {
+      const binding = await readCivicBinding(host, database, fetcher);
+      if (!binding) return Response.json({ error: "unknown_civic_host" }, { status: 404 });
+      return handleCivicKudocracy(request, binding, database.kudocracy);
+    } catch {
+      return Response.json({ error: "civic_binding_unavailable" }, { status: 503 });
     }
   }
   if (isConsultationPath(url.pathname)) {
@@ -210,6 +220,8 @@ export const civicPlatformHttpService = {
     "/api/civic/portfolio",
     "/wiki",
     "/api/consultations",
+    "/api/propositions",
+    "/api/tally",
     "/api/ophelia",
     "/api/chat-stream",
   ],
@@ -241,6 +253,11 @@ export async function startCivicPlatformServer() {
     );
   } catch {
     console.error("Consultation store configuration unavailable");
+  }
+  try {
+    database.kudocracy = createKudocracyStore(database, process.env.SUPABASE_SERVICE_ROLE_KEY);
+  } catch {
+    console.error("Kudocracy store configuration unavailable");
   }
   const port = Number(process.env.PERTITELLU_PORT || "8893");
   return createServer(async (req, res) => {

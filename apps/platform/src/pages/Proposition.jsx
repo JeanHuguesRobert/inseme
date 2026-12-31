@@ -11,7 +11,13 @@ import { useVoteRecommendation } from "../hooks/useVoteRecommendation.js";
 import { VoteButton } from "@inseme/brique-kudocracy";
 import SubscribeButton from "../components/common/SubscribeButton.jsx";
 
+import HistoricalPropositions, { isCivicKudocracy } from "../../../../packages/brique-kudocracy/src/components/kudocracy/HistoricalPropositions.jsx";
+
 export default function Proposition() {
+  const { id } = useParams();
+  return isCivicKudocracy() ? <HistoricalPropositions id={id} /> : <LegacyProposition />;
+}
+function LegacyProposition() {
   // const { supabase } = useSupabase();
   const { id } = useParams();
   const [proposition, setProposition] = useState(null);
