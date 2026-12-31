@@ -6,7 +6,7 @@ import { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { CONSULTATIONS } from "./index";
 import { getDynamicConfig, CONSULTATION_SCOPES } from "../../constants.js";
-import { getInstance } from "../../lib/supabase.js";
+import { getInstance, getConfig } from "../../lib/supabase.js";
 import { useSupabase } from "../../contexts/SupabaseContext.jsx";
 import { extractPetitionsFromConsultation } from "@inseme/kudocracy";
 import { PetitionLinks } from "../../components/common/PetitionLink";
@@ -48,6 +48,7 @@ export default function ConsultationsHome() {
   const config = getDynamicConfig();
   const instance = getInstance();
   const civic = instance?.source === "civic-origin";
+  const livingBookUrl = civic ? getConfig("living_book_url", null, instance.instanceId) : null;
   const cityName = civic ? instance.displayName : config.cityName;
   const movementName = civic ? instance.displayName : config.movementName;
   const communityName = civic ? instance.displayName : config.communityName;
@@ -215,6 +216,12 @@ export default function ConsultationsHome() {
             <p>
               <Link to="/profile">Votre profil citoyen</Link> ·{" "}
               <Link to="/users">Annuaire public des usagers</Link>
+              {livingBookUrl && (
+                <>
+                  {" "}
+                  · <a href={livingBookUrl}>Livre Vivant</a>
+                </>
+              )}
               {instance.subdomain === "pertitellu-corte" && (
                 <>
                   {" "}

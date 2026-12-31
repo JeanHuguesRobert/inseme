@@ -59,7 +59,8 @@ BEGIN
     ('subdomain','corsica2038'),
     ('deployment_kind','civic'),
     ('application_profile','civic-platform'),
-    ('bot_name','Ophélia')
+    ('bot_name','Ophélia'),
+    ('living_book_url','https://2038.baronsmariani.org/index.html')
   ) AS t(key,new_value)
   LOOP
     SELECT * INTO existing FROM public.instance_config
