@@ -83,7 +83,9 @@ BEGIN
     (national_id,'subdomain','lepp-national',NULL),
     (national_id,'deployment_kind','civic',NULL),
     (national_id,'application_profile','civic-platform',NULL),
-    (national_id,'bot_name','Ophélia',NULL)
+    (national_id,'bot_name','Ophélia',NULL),
+    (national_id,'living_book_url','https://capable.acorsica.org/',NULL),
+    (national_id,'living_book_label','Capable — Livre Vivant',NULL)
   ) AS t(instance_id,key,new_value,old_value)
   LOOP
     SELECT * INTO existing FROM public.instance_config

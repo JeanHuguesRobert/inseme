@@ -49,6 +49,9 @@ export default function ConsultationsHome() {
   const instance = getInstance();
   const civic = instance?.source === "civic-origin";
   const livingBookUrl = civic ? getConfig("living_book_url", null, instance.instanceId) : null;
+  const livingBookLabel = civic
+    ? getConfig("living_book_label", "Livre Vivant", instance.instanceId)
+    : null;
   const cityName = civic ? instance.displayName : config.cityName;
   const movementName = civic ? instance.displayName : config.movementName;
   const communityName = civic ? instance.displayName : config.communityName;
@@ -219,7 +222,7 @@ export default function ConsultationsHome() {
               {livingBookUrl && (
                 <>
                   {" "}
-                  · <a href={livingBookUrl}>Livre Vivant</a>
+                  · <a href={livingBookUrl}>{livingBookLabel}</a>
                 </>
               )}
               {instance.subdomain === "pertitellu-corte" && (

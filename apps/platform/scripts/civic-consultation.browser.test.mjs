@@ -75,7 +75,12 @@ test("historical and generic forms submit, restore responses and display federat
           export const COLORS=["#123456","#abcdef"];
           export const CONSULTATION_SCOPES={local:{color:"#123456",icon:"L",label:"Locale"},regional:{color:"#123456",icon:"R",label:"Régionale"},national:{color:"#123456",icon:"N",label:"Nationale"}};
           export const getInstance=()=>({source:"civic-origin",displayName:"Fixture",subdomain:"fixture"});
-          export const getConfig=(key,defaultValue)=>key==="living_book_url" && new URLSearchParams(location.search).has("book") ? "https://2038.baronsmariani.org/index.html" : defaultValue;
+          export const getConfig=(key,defaultValue)=>{
+            const book=new URLSearchParams(location.search).get("book");
+            if(key==="living_book_url" && book) return book==="capable"?"https://capable.acorsica.org/":"https://2038.baronsmariani.org/index.html";
+            if(key==="living_book_label" && book==="capable") return "Capable — Livre Vivant";
+            return defaultValue;
+          };
           export const getCommunityLabels=()=>({citizens:"citoyenne",name:"démocratie locale"});
           export const getDynamicConfig=()=>({cityName:"Corte",communityName:"Corte",
             communityType:"municipality",movementName:"Pertitellu",cityTagline:"Corte",
@@ -270,6 +275,8 @@ test("historical and generic forms submit, restore responses and display federat
     assert.equal(await page.getByRole("link",{name:"Livre Vivant",exact:true}).count(),0);
     await page.goto(origin+"/catalogue?account="+x+"&book=1");
     assert.equal(await page.getByRole("link",{name:"Livre Vivant",exact:true}).getAttribute("href"),"https://2038.baronsmariani.org/index.html");
+    await page.goto(origin+"/catalogue?account="+x+"&book=capable");
+    assert.equal(await page.getByRole("link",{name:"Capable — Livre Vivant",exact:true}).getAttribute("href"),"https://capable.acorsica.org/");
     const card=page.locator("article").filter({hasText:"Avis réservé"});
     await card.getByRole("link",{name:/Voir les résultats/}).waitFor();
     await page.evaluate(id=>window.setFixtureAccount(id),y);
