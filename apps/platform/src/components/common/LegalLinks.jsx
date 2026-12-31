@@ -1,7 +1,8 @@
 // src/components/common/LegalLinks.jsx
 
-import { LegalPage as UILegalPage, MarkdownViewer } from "@inseme/ui";
+import { LegalPage as UILegalPage } from "@inseme/ui";
 import { LEGAL_PATHS } from "@inseme/kudocracy";
+import civicParticipationTerms from "../../../public/docs/civic-public-participation-v1.md?raw";
 
 /**
  * Composant pour afficher un fichier Markdown depuis /docs/
@@ -55,15 +56,14 @@ export default function LegalLinks() {
 export function LegalPage({ type, civic = false }) {
   const isPrivacy = type === "privacy";
   const title = isPrivacy ? "Politique de confidentialité" : "Conditions d'utilisation";
-  const url = civic
-    ? "/docs/civic-public-participation-v1.md"
-    : isPrivacy
-      ? LEGAL_PATHS.PRIVACY_POLICY
-      : LEGAL_PATHS.TERMS_OF_USE;
+  const url = isPrivacy ? LEGAL_PATHS.PRIVACY_POLICY : LEGAL_PATHS.TERMS_OF_USE;
+  // The shared civic release serves compiled assets, not arbitrary Markdown.
+  // Keep the accepted, versioned terms available within that same release.
+  const legalContent = civic ? { content: civicParticipationTerms } : { url };
 
   return (
     <div className="min-h-screen bg-slate-50 py-12">
-      <UILegalPage title={title} url={url} />
+      <UILegalPage title={title} {...legalContent} />
       <div className="mt-8 text-center pb-12">
         <a
           href="/contact"
