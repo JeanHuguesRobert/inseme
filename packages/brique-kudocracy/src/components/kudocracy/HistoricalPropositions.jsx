@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import CreateProposition from "./CreateProposition.jsx";
+import { PetitionLinkSimple } from "../common/PetitionLink.jsx";
+import { validatePetitionUrl } from "@inseme/kudocracy";
 import { getInstance } from "@inseme/cop-host";
 
 export function isCivicKudocracy() {
@@ -8,6 +11,7 @@ export function isCivicKudocracy() {
 
 export default function HistoricalPropositions({ id = null }) {
   const instanceId = getInstance()?.instanceId;
+  const [activeTab, setActiveTab] = useState("browse");
   const [state, setState] = useState(null);
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState("");
@@ -55,80 +59,129 @@ export default function HistoricalPropositions({ id = null }) {
     <main className="container mx-auto p-4 space-y-4">
       <h1 className="text-2xl font-bold">Kudocracy — Propositions</h1>
       <p>
-        Archives de Survey : les votes historiques sont conservés. Les nouveaux votes et les
+        Les propositions et votes historiques de Survey sont conservés. Les nouveaux votes et les
         délégations ne sont pas encore ouverts.
       </p>
-      {id && (
-        <Link className="underline" to="/propositions">
-          Toutes les propositions
-        </Link>
+      {!id && (
+        <nav aria-label="Kudocracy" className="flex flex-wrap gap-4">
+          {[
+            ["browse", "Propositions"],
+            ["create", "Formuler une proposition"],
+            ["delegations", "Vos délégations"],
+            ["activity", "Votre activité"],
+          ].map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={activeTab === value}
+              className={activeTab === value ? "font-bold underline" : "underline"}
+              onClick={() => {
+                setActiveTab(value);
+                if (value === "browse") setRetry((r) => r + 1);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
       )}
-      {!observed ? (
-        <p role="status">Chargement…</p>
-      ) : observed.error ? (
-        <div role="alert">
-          Consultation des propositions indisponible.{" "}
-          <button className="underline" onClick={() => setRetry((r) => r + 1)}>
-            Réessayer
-          </button>
-        </div>
-      ) : observed.missing ? (
-        <p>Proposition introuvable dans cette instance.</p>
+      {!id && activeTab === "create" ? (
+        <CreateProposition />
+      ) : !id && activeTab === "delegations" ? (
+        <p role="status">Création et révocation des délégations en cours de rétablissement.</p>
+      ) : !id && activeTab === "activity" ? (
+        <p role="status">Le tableau de bord des actes actuels est en cours de rétablissement.</p>
       ) : (
         <>
-          {!id && (
-            <div className="flex flex-wrap gap-3">
-              <label>
-                Rechercher{" "}
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  className="border p-2"
-                />
-              </label>
-              <label>
-                Sujet{" "}
-                <select value={tag} onChange={(e) => setTag(e.target.value)} className="border p-2">
-                  <option value="">Tous</option>
-                  {tags.map(([id, name]) => (
-                    <option key={id} value={id}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+          {id && (
+            <Link className="underline" to="/propositions">
+              Toutes les propositions
+            </Link>
+          )}
+          {!observed ? (
+            <p role="status">Chargement…</p>
+          ) : observed.error ? (
+            <div role="alert">
+              Consultation des propositions indisponible.{" "}
+              <button className="underline" onClick={() => setRetry((r) => r + 1)}>
+                Réessayer
+              </button>
             </div>
+          ) : observed.missing ? (
+            <p>Proposition introuvable dans cette instance.</p>
+          ) : (
+            <>
+              {!id && (
+                <div className="flex flex-wrap gap-3">
+                  <label>
+                    Rechercher{" "}
+                    <input
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      className="border p-2"
+                    />
+                  </label>
+                  <label>
+                    Sujet{" "}
+                    <select
+                      value={tag}
+                      onChange={(e) => setTag(e.target.value)}
+                      className="border p-2"
+                    >
+                      <option value="">Tous</option>
+                      {tags.map(([id, name]) => (
+                        <option key={id} value={id}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              )}
+              {filtered.length === 0 && (
+                <p>
+                  {rows.length
+                    ? "Aucun résultat."
+                    : "Aucune proposition publique dans cette instance."}
+                </p>
+              )}
+              {filtered.map((p) => (
+                <article key={p.id} className="border rounded p-4 space-y-2">
+                  <h2 className="text-xl font-semibold">
+                    {id ? (
+                      p.title
+                    ) : (
+                      <Link className="underline" to={"/propositions/" + p.id}>
+                        {p.title}
+                      </Link>
+                    )}
+                  </h2>
+                  <p className="whitespace-pre-wrap">{p.description}</p>
+                  <p>{p.tags.map((t) => t.name).join(" · ")}</p>
+                  {p.petition_url && validatePetitionUrl(p.petition_url).valid && (
+                    <PetitionLinkSimple url={p.petition_url} />
+                  )}
+                  {p.tally.basis === "historical_direct_rows" ? (
+                    <>
+                      <p>
+                        Décompte historique direct : {p.tally.approve} pour, {p.tally.disapprove}{" "}
+                        contre, {p.tally.blank} neutre, {p.tally.falseChoice} faux dilemme.
+                      </p>
+                      <p className="text-sm">
+                        Délégations non évaluées. Ce décompte n’est pas un nouveau scrutin.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p>Proposition de {p.author_name}. Vote non ouvert.</p>
+                      <p className="break-all text-sm">Version : {p.version_ref}</p>
+                    </>
+                  )}
+                  {id && <p className="text-sm break-all">Source : {p.source_ref}</p>}
+                </article>
+              ))}
+            </>
           )}
-          {filtered.length === 0 && (
-            <p>
-              {rows.length
-                ? "Aucun résultat."
-                : "Aucune proposition historique publique dans cette instance."}
-            </p>
-          )}
-          {filtered.map((p) => (
-            <article key={p.id} className="border rounded p-4 space-y-2">
-              <h2 className="text-xl font-semibold">
-                {id ? (
-                  p.title
-                ) : (
-                  <Link className="underline" to={"/propositions/" + p.id}>
-                    {p.title}
-                  </Link>
-                )}
-              </h2>
-              <p className="whitespace-pre-wrap">{p.description}</p>
-              <p>{p.tags.map((t) => t.name).join(" · ")}</p>
-              <p>
-                Décompte historique direct : {p.tally.approve} pour, {p.tally.disapprove} contre,{" "}
-                {p.tally.blank} neutre, {p.tally.falseChoice} faux dilemme.
-              </p>
-              <p className="text-sm">
-                Délégations non évaluées. Ce décompte n’est pas un nouveau scrutin.
-              </p>
-              {id && <p className="text-sm break-all">Source : {p.source_ref}</p>}
-            </article>
-          ))}
         </>
       )}
     </main>

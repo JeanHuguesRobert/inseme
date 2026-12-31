@@ -55,7 +55,7 @@ export async function handleCivicKudocracy(request, binding, store) {
           row.tally?.instance_id !== binding.instanceId ||
           row.tally?.proposition_id !== row.id ||
           row.tally?.authoritative !== false ||
-          row.historical_status !== "active"
+          (row.status ?? row.historical_status) !== "active"
       )
     )
       throw new Error("invalid_kudocracy_projection");
