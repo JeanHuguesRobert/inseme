@@ -1,4 +1,5 @@
 ---
+last_modified_at: '2026-12-31'
 title: Lien avec C.O.R.S.I.C.A. et l’Institut Mariani
 author: Jean Hugues Noël Robert, baron Mariani
 affiliation: Institut Mariani / C.O.R.S.I.C.A.
@@ -83,6 +84,10 @@ Ils ne valent ni fusion institutionnelle, ni portage juridique, ni financement, 
 ou électoral.
 
 > L’interconnexion documentaire ne vaut pas confusion institutionnelle.
+
+## Infrastructure mutualisée et communs logiciels
+
+Clarification du 31 décembre 2026 : C.O.R.S.I.C.A., à travers son Institut Mariani, soutient le développement de logiciels open source et gère une infrastructure numérique mutualisée qui met en œuvre ces logiciels. Fracta2 est son serveur principal actuel ; l'architecture demeure distribuable. L'utilisation effective alimente la recherche et l'amélioration des communs. La mutualisation technique ne transfère pas automatiquement les responsabilités éditoriales et ne conditionne pas l'accès au code. Voir la [clarification transversale](https://github.com/JeanHuguesRobert/JeanHuguesRobert/blob/main/research/acorsica-et-corpus.md).
 
 ## Référence transversale
 
