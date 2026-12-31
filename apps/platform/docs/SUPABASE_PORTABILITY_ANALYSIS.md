@@ -3,7 +3,7 @@ title: Analyse des dépendances Supabase et stratégie de portabilité
 author: Jean Hugues Noël Robert, baron Mariani
 affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Corsica
 date: '2026-09-15'
-last_modified_at: '2026-09-15'
+last_modified_at: '2026-12-31'
 version: '0.1'
 status: working-paper
 license: CC BY-SA 4.0
@@ -23,6 +23,8 @@ review:
 ---
 
 # Analyse des dépendances Supabase et stratégie de portabilité
+
+**Contexte historique (2025) — actualisation du 31 décembre 2026.** Les tableaux de coûts, recommandations et mentions du stack « actuel » ci-dessous décrivent Survey à l'époque. Supabase reste utilisé ; Fracta2/Caddy remplace Netlify dans notre chemin de publication courant. Ne pas reprendre les anciens quotas ou estimations comme données actuelles. Voir [publication et calcul auxiliaire](JHN_PUBLICATION_AND_AUXILIARY_COMPUTE.md).
 
 > **Projet:** Survey (Plateforme civique pour Corte) **Date:** 4 décembre 2025 **Objectif:** Étudier
 > les dépendances à Supabase, identifier les alternatives, et planifier une stratégie de portabilité

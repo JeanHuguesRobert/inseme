@@ -3,7 +3,7 @@ title: Configuration Vault (`instance_config`)
 author: Jean Hugues Noël Robert, baron Mariani
 affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Corsica
 date: '2026-09-15'
-last_modified_at: '2026-09-15'
+last_modified_at: '2026-12-31'
 version: '0.1'
 status: working-paper
 license: CC BY-SA 4.0
@@ -24,7 +24,7 @@ review:
 
 # Configuration Vault (`instance_config`)
 
-**Status:** canonical (2026-07)  
+**Status:** canonical vault principle (2026-07); hosting update (2026-12-31). The minimum bootstrap / instance-specific vault principle remains; the Netlify examples below describe the historical and optional adapters. Current server execution uses Fracta2 and the existing runtime-specific secret configuration, not a required Netlify environment. See [current publication](JHN_PUBLICATION_AND_AUXILIARY_COMPUTE.md).
 **Scope:** every Inseme / platform Supabase instance (Pertitellu, JHN, future personal or civic)
 
 ---

@@ -3,7 +3,7 @@ title: 'Guide Rapide : Provisionner une Instance'
 author: Jean Hugues Noël Robert, baron Mariani
 affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Corsica
 date: '2026-09-15'
-last_modified_at: '2026-09-15'
+last_modified_at: '2026-12-31'
 version: '0.1'
 status: working-paper
 license: CC BY-SA 4.0
@@ -23,6 +23,8 @@ review:
 ---
 
 # Guide Rapide : Provisionner une Instance
+
+**Actualisation du 31 décembre 2026 :** les étapes ci-dessous correspondent au provisioning historique. Fracta2/Caddy est le chemin courant ; un projet Supabase dédié est une option d'émancipation, non un prérequis pour chaque instance hébergée. Voir [la matrice de parité](../docs/LEPP_SURVEY_TO_INSEME_PARITY.md) et [le chemin de publication](../docs/JHN_PUBLICATION_AND_AUXILIARY_COMPUTE.md). Ne pas exécuter les exemples Netlify comme procédure de production.
 
 > **Instance personnelle JHN (priorité dogfooding)** : voir le runbook dédié
 > [`docs/RUNBOOK_JHN_PERSONAL_INSTANCE.md`](../docs/RUNBOOK_JHN_PERSONAL_INSTANCE.md)

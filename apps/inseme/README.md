@@ -55,7 +55,7 @@ Inseme permet aux participants de s'engager sans barrières bureaucratiques :
 - **Frontend** : [React](https://reactjs.org/) + [Vite](https://vitejs.dev/) +
   [Tailwind CSS](https://tailwindcss.com/)
 - **Backend Realtime** : [Supabase](https://supabase.com/) (PostgreSQL, Realtime, Auth)
-- **AI Agent** : OpenAI GPT-4o orchestré via **Netlify Edge Functions** (Deno).
+- **AI Agent** : intégration historique OpenAI via des handlers Deno (Netlify Edge Functions). Ces adaptateurs restent dans le dépôt ; le serveur principal actuel est Fracta2. La qualification effective des parcours Agora reste distincte.
 - **Media** : [Jitsi Meet SDK](https://jitsi.org/) pour la vidéo temps réel.
 - **Stockage Hybride** : Cloudflare R2 & Supabase Storage pour les archives vocales et rapports.
 

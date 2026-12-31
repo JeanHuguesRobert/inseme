@@ -3,7 +3,7 @@ title: 📋 Système Citoyen de Contrôle des Actes Municipaux
 author: Jean Hugues Noël Robert, baron Mariani
 affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Corsica
 date: '2026-09-15'
-last_modified_at: '2026-09-15'
+last_modified_at: '2026-12-31'
 version: '0.1'
 status: working-paper
 license: CC BY-SA 4.0
@@ -23,6 +23,8 @@ review:
 ---
 
 # 📋 Système Citoyen de Contrôle des Actes Municipaux
+
+**Actualisation du 31 décembre 2026.** Le backend Netlify décrit ci-dessous est historique. La reprise des capacités civiques relève de [la migration Survey → Platform V2](LEPP_SURVEY_TO_INSEME_PARITY.md) et des runtimes existants sur Fracta2 ; la présence d'un handler historique ne démontre ni sa disponibilité actuelle ni sa qualification. Ne pas créer de compte Netlify pour exécuter ce guide.
 
 ## Documentation Technique v1.0
 

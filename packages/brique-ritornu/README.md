@@ -3,7 +3,7 @@ title: '@inseme/brique-ritornu'
 author: Jean Hugues Noël Robert, baron Mariani
 affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Corsica
 date: '2026-09-15'
-last_modified_at: '2026-09-15'
+last_modified_at: '2026-12-31'
 version: '0.1'
 status: working-paper
 license: CC BY-SA 4.0
@@ -59,7 +59,7 @@ source personnelle (URL publique | export | copie)
 
 ## Stockage plateforme (pas de disque « local » workstation)
 
-Inseme s’exécute sur **Netlify (functions / edge)** + **Supabase**. Ritornu n’utilise donc **pas**
+Le profil historique d'Inseme utilise des adaptateurs **Netlify (functions / edge)** et **Supabase**. Le serveur principal actuel est Fracta2/Caddy ; les contraintes d'un handler éphémère ne doivent pas être généralisées au runtime résident. Ritornu n'utilise **pas**
 `~/.local/share/…` comme stockage de production.
 
 | Backend         | Usage                                                      |

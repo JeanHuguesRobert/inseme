@@ -3,7 +3,7 @@ title: 'Déploiement Instance : Université de Corse Pasquale Paoli'
 author: Jean Hugues Noël Robert, baron Mariani
 affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Corsica
 date: '2026-09-15'
-last_modified_at: '2026-09-15'
+last_modified_at: '2026-12-31'
 version: '0.1'
 status: working-paper
 license: CC BY-SA 4.0
@@ -23,6 +23,8 @@ review:
 ---
 
 # Déploiement Instance : Université de Corse Pasquale Paoli
+
+**Plan historique — actualisation du 31 décembre 2026.** Le scénario `universita.lepp.fr` / Netlify ci-dessous n'est pas le chemin de publication courant. Fracta2/Caddy est le serveur principal, avec hébergement mutualisé possible ; toute reprise de ce projet doit partir du [modèle actuel Platform V2](LEPP_SURVEY_TO_INSEME_PARITY.md). Ce document ne constate pas un déploiement universitaire effectif.
 
 **Objectif** : Déployer la première instance "secondaire" d'Ophélia pour la communauté universitaire
 de Corte.

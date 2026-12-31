@@ -25,7 +25,9 @@ pnpm build:jhn
 
 No Netlify deployment, GitHub Actions run, or external publishing step is required for ordinary JHN publication.
 
-## Netlify is still an instrument
+## Netlify is an optional instrument, not a current dependency
+
+Principal clarification (2026-12-31): Fracta2 is our principal server in Super Agile and Lean Mode. The ordinary publication and development path does not use Netlify. Retained profiles are not proof of an active external deployment. See the [shared engineering placement decision](https://github.com/JeanHuguesRobert/cogentia/blob/main/instructions/AGENTS.policy-engineering.md#super-agile--forward-only-development-live-reality-tests).
 
 Netlify is deliberately **not** removed from the project. Its configuration remains a reusable execution profile for auxiliary work: remote builds, disposable previews, experiments, compatibility checks, or other compute-intensive tasks where an external runner is useful.
 

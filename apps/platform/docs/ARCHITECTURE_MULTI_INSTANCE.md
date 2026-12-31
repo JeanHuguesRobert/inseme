@@ -3,7 +3,7 @@ title: Architecture Multi-Instance Ophélia, Work In Progress (WIP)
 author: Jean Hugues Noël Robert, baron Mariani
 affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Corsica
 date: '2026-09-15'
-last_modified_at: '2026-09-15'
+last_modified_at: '2026-12-31'
 version: '0.1'
 status: working-paper
 license: CC BY-SA 4.0
@@ -23,6 +23,8 @@ review:
 ---
 
 # Architecture Multi-Instance Ophélia, Work In Progress (WIP)
+
+**Actualisation du 31 décembre 2026.** Les exemples de déploiement Netlify et DNS ci-dessous décrivent une architecture historique. Le serveur principal actuel est Fracta2/Caddy ; l'hébergement mutualisé de plusieurs instances dans un projet Supabase est prévu. Pour les choix et parcours civiques actuels, voir [la matrice Survey → Inseme V2](LEPP_SURVEY_TO_INSEME_PARITY.md) et [Provisional Twins](../../../docs/provisional-twins-multi-instance.md). Ne pas appliquer les commandes de provisionnement Netlify comme procédure courante.
 
 ## Vue d'ensemble
 

@@ -2,7 +2,7 @@
 title: Inseme
 author: unknown
 date: '2026-06-22'
-last_modified_at: '2026-12-30'
+last_modified_at: '2026-12-31'
 document_role: source
 document_kind: documentation
 visibility: public
@@ -84,7 +84,7 @@ rather than supporting a party, candidate, or electoral campaign.
   games, music, a local gazette, and a venue-specific Ophélia experience.
 
 All three applications use React and Vite. Supabase supplies PostgreSQL, authentication, realtime,
-and storage; Netlify functions and edge functions provide deployment and server-side integration.
+and storage. Fracta2 is the current principal application server, with Caddy and existing Operium-managed runtimes. Netlify function and edge-function adapters remain available for historical compatibility and optional execution profiles, not as the ordinary production deployment path.
 
 ### Briques
 
@@ -161,7 +161,7 @@ maturity across every surface.
 
 - **Node.js >=24** (the root `.node-version` selects the Node 24 baseline; the main CI and Fracta2 also use Node 26);
 - **pnpm 12.26.0** (declared by the root `packageManager` field);
-- Netlify CLI for local function/edge-function backends;
+- Netlify CLI only for optional local compatibility work on the retained function/edge-function adapters;
 - Supabase CLI only when working on local database migrations or services.
 
 ### Install
@@ -200,7 +200,7 @@ pnpm platform:dev
 pnpm inseme:dev
 pnpm cyrnea:dev
 
-# Netlify-backed local environments
+# Optional Netlify-backed local compatibility environments (not production deployment)
 pnpm platform:backend
 pnpm inseme:backend
 pnpm cyrnea:backend

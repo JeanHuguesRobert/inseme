@@ -3,7 +3,7 @@ title: 🚀 Guide de Provisioning d'Instance
 author: Jean Hugues Noël Robert, baron Mariani
 affiliation: Institut Mariani / C.O.R.S.I.C.A., 1 cours Paoli, F-20250 Corte, Corsica
 date: '2026-09-15'
-last_modified_at: '2026-09-15'
+last_modified_at: '2026-12-31'
 version: '0.1'
 status: working-paper
 license: CC BY-SA 4.0
@@ -23,6 +23,8 @@ review:
 ---
 
 # 🚀 Guide de Provisioning d'Instance
+
+**Procédure historique — actualisation du 31 décembre 2026.** Ne pas exécuter les anciens prérequis Netlify, DNS `lepp.fr` ni la création systématique d'un projet Supabase par instance. Le chemin actuel est Fracta2/Caddy avec hébergement initial mutualisé et identité située. Reprendre par [le plan de migration](LEPP_SURVEY_TO_INSEME_PARITY.md) et [Provisional Twins](../../../docs/provisional-twins-multi-instance.md). Les commandes ci-dessous restent une référence historique, à qualifier avant réutilisation.
 
 Ce guide documente la procédure pour déployer une nouvelle instance (ex: ville, université, association) sur la plateforme multi-instance Ophélia.
 

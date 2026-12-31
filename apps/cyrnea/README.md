@@ -103,7 +103,7 @@ Cyrnea est une **Progressive Web App (PWA)** moderne construite sur une architec
 
 - Node.js 20+
 - Pnpm
-- Un compte Supabase et Netlify (pour le déploiement)
+- Un accès Supabase adapté à l'instance ; Netlify uniquement pour les anciens adaptateurs ou un profil auxiliaire explicitement choisi (le serveur principal actuel est Fracta2).
 - Clés API pour les modèles IA (OpenAI, Anthropic, etc.) configurées dans le Vault.
 
 ### Setup Rapide (DX amélioré)

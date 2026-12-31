@@ -102,7 +102,7 @@ et d’autres lignes pour `corte` / `*.lepp.fr`.
 
 - [ ] Accès GitHub `JeanHuguesRobert/inseme`
 - [ ] Accès Supabase (org C.O.R.S.I.C.A. ou perso)
-- [ ] Accès Netlify (team qui hébergera le site **JHN**, pas forcément le site lepp.fr)
+- [ ] Accès au chemin de publication Fracta2 / Caddy existant (Operium)
 - [ ] Accès DNS `baronsmariani.org` (Cloudflare ou registrar)
 
 ### B. Supabase JHN
@@ -402,7 +402,9 @@ supabase db query --linked "UPDATE public.users SET role = 'admin' WHERE email =
 
 ---
 
-## Phase 3 — Site Netlify (inseme, pas lepp.fr)
+## Phase 3 — Site Netlify (historique, ne pas exécuter pour JHN)
+
+Cette phase et les exemples DNS Netlify qui suivent documentent l'ancien déploiement. Pour une publication courante, utiliser [le chemin Fracta2](JHN_PUBLICATION_AND_AUXILIARY_COMPUTE.md). Ne pas créer de nouveau site Netlify ni y rattacher le domaine JHN au titre de ce runbook.
 
 ### 3.1 Créer un **nouveau** site
 
