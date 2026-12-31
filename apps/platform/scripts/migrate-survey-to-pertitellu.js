@@ -214,7 +214,8 @@ export function prepareSocialImport(source, destinations, actors, visibility) {
     if (!record.instance_id) issues.push("unresolved_destination");
     const column = actorColumn[table] || "user_id";
     const actor = actors.get(row[column]);
-    if (typeof actor !== "string" || !actor) issues.push("unresolved_actor");
+    if (!actors.has(row[column]) || (actor !== null && (typeof actor !== "string" || !actor)))
+      issues.push("unresolved_actor");
     let published;
     if (table === "groups" || table === "posts") {
       published = visibility.get(key);
@@ -227,11 +228,12 @@ export function prepareSocialImport(source, destinations, actors, visibility) {
     }
     if (issues.length) return;
     const target = { ...structuredClone(row), instance_id: record.instance_id, [column]: actor };
-    if (table === "group_members" && target.metadata) {
+    if (table === "group_members") {
+      target.metadata = target.metadata || {};
       // Preserve source role/status verbatim in source; never activate them
       // simply because the historical actor and group have been reconciled.
       delete target.metadata.role;
-      delete target.metadata.status;
+      target.metadata.status = "historical";
     }
     if (table === "groups" || table === "posts") {
       target.visibility = published;

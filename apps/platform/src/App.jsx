@@ -24,6 +24,7 @@ import PostEdit from "./pages/PostEdit";
 import PostLocationPicker from "./pages/PostLocationPicker";
 import UserProfile from "./pages/UserProfile";
 import CivicProfile from "./pages/CivicProfile";
+import CivicSocial, { CivicSocialDevelopment } from "./pages/CivicSocial";
 import CivicUsers from "./pages/CivicUsers";
 import { useSupabase } from "./contexts/SupabaseContext.jsx";
 import UserPage from "./pages/UserPage";
@@ -256,8 +257,14 @@ export function App({ instance } = {}) {
         <Route path="/survey-mode-emploi" element={<SurveyModeEmploi />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="/browser/*" element={<PublicBrowser />} />
-        <Route path="/gazette" element={<Gazette />} />
-        <Route path="/gazette/:name" element={<Gazette />} />
+        <Route
+          path="/gazette"
+          element={civic ? <CivicSocial instance={instance} mode="gazette" /> : <Gazette />}
+        />
+        <Route
+          path="/gazette/:name"
+          element={civic ? <CivicSocial instance={instance} mode="gazette" /> : <Gazette />}
+        />
         <Route path="/agenda" element={<Agenda />} />
         <Route path="/incidents" element={<Incidents />} />
         <Route path="/incidents/new" element={<IncidentEditor />} />
@@ -267,9 +274,7 @@ export function App({ instance } = {}) {
           path="/social"
           element={
             <FeatureRoute feature={FEATURES.SOCIAL}>
-              <LazyRoute>
-                <Social />
-              </LazyRoute>
+              <LazyRoute>{civic ? <CivicSocial instance={instance} /> : <Social />}</LazyRoute>
             </FeatureRoute>
           }
         />
@@ -281,7 +286,12 @@ export function App({ instance } = {}) {
         <Route path="/dashboard" element={<HomeDashboard />} />
         <Route path="/user-dashboard" element={<UserDashboard />} />
         <Route path="/global-dashboard" element={<GlobalDashboard />} />
-        <Route path="/social-dashboard" element={<SocialDashboard />} />
+        <Route
+          path="/social-dashboard"
+          element={
+            civic ? <CivicSocialDevelopment title="Tableau de bord social" /> : <SocialDashboard />
+          }
+        />
         <Route path="/voting-dashboard" element={<VotingDashboard />} />
         <Route path="/data-collector" element={<DataCollector />} />
         <Route path="/user-profile" element={profilePage} />
@@ -342,20 +352,45 @@ export function App({ instance } = {}) {
             </LazyRoute>
           }
         />
-        <Route path="/subscriptions" element={<SubscriptionFeed />} />
-        <Route path="/groups/new" element={<GroupCreate />} />
+        <Route
+          path="/subscriptions"
+          element={civic ? <CivicSocialDevelopment title="Abonnements" /> : <SubscriptionFeed />}
+        />
+        {civic && (
+          <Route path="/groups" element={<CivicSocial instance={instance} mode="groups" />} />
+        )}
+        <Route
+          path="/groups/new"
+          element={civic ? <CivicSocialDevelopment title="Créer un groupe" /> : <GroupCreate />}
+        />
         <Route
           path="/groups/:id"
           element={
             <LazyRoute>
-              <GroupPage />
+              {civic ? <CivicSocial instance={instance} mode="group" /> : <GroupPage />}
             </LazyRoute>
           }
         />
-        <Route path="/groups/:id/edit" element={<GroupEdit />} />
-        <Route path="/posts/new" element={<PostCreate />} />
-        <Route path="/posts/:id" element={<PostPage />} />
-        <Route path="/posts/:id/edit" element={<PostEdit />} />
+        <Route
+          path="/groups/:id/edit"
+          element={civic ? <CivicSocialDevelopment title="Modifier le groupe" /> : <GroupEdit />}
+        />
+        <Route
+          path="/posts/new"
+          element={
+            civic ? <CivicSocialDevelopment title="Créer une publication" /> : <PostCreate />
+          }
+        />
+        <Route
+          path="/posts/:id"
+          element={civic ? <CivicSocial instance={instance} mode="post" /> : <PostPage />}
+        />
+        <Route
+          path="/posts/:id/edit"
+          element={
+            civic ? <CivicSocialDevelopment title="Modifier la publication" /> : <PostEdit />
+          }
+        />
         <Route path="/posts/location-picker" element={<PostLocationPicker />} />
         <Route
           path="/oauth/facebook/deletion-instructions"

@@ -7,7 +7,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Consume the origin-resolved bootstrap contract, not another list of named
 // deployments. The SQL operation independently verifies the actual instance.
-function situatedInstance(instance) {
+export function situatedInstance(instance) {
   const metadata = instance?.metadata;
   const id = instance?.instanceId;
   let canonical;

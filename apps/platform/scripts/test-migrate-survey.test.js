@@ -189,7 +189,7 @@ test("social import preserves graph, missing targets and original metadata witho
   assert.equal(by.get("reactions:r").instance_id, PERTITELLU_INSTANCE_ID);
   assert.equal(by.get("group_members:g:u").source.metadata.role, "admin");
   assert.equal(by.get("group_members:g:u").target.metadata.role, undefined);
-  assert.equal(by.get("group_members:g:u").target.metadata.status, undefined);
+  assert.equal(by.get("group_members:g:u").target.metadata.status, "historical");
   assert.equal(by.get("content_subscriptions:orphan").target, null);
   assert(by.get("content_subscriptions:orphan").issues.includes("missing_historical_target"));
   assert.equal(source.groups[0].metadata.type, undefined);

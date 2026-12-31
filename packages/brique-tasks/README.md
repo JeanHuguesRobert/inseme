@@ -131,7 +131,7 @@ a separate mission engine.
 
 ### Situated public read slice
 
-The ordered migration `20261229225406_civic_scoped_groups_posts.sql` restores the original generic
+The ordered migration `20261231074817_civic_scoped_groups_posts.sql` restores the original generic
 groups/posts representations with explicit instance references and a composite group foreign key. It
 is not a second social, campaign or task store; coordinate reuse with #207 (social/groups). Full
 metadata is retained. The public Tasks projection is explicit: a public row's content and metadata
@@ -166,7 +166,7 @@ engine is needed.
 
 ### Situated creation slice
 
-The ordered migration `20261230223102_civic_tasks_creation.sql` builds on the restored generic
+The ordered migration `20261231074823_civic_tasks_creation.sql` builds on the restored generic
 groups/posts contract and the situated membership of #30. It restores the historical generic
 `group_members` relation for #209/#207 reuse. Creating a mission or project atomically creates the
 original organizer/admin membership. A task is created by a member of its project. These are
