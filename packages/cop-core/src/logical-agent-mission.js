@@ -17,7 +17,8 @@ const fail = (status, extra = {}) => ({ ok: false, status, called_provider: fals
 
 /** Resolve an evidence-bound attempt of the same logical mission. The initial
  * legacy settlement and its one native successor are immutable. A further
- * attempt is admitted only after a fully observed rejected proposal, with an
+ * attempt is admitted after an accounted rejected proposal or a valid abstention
+ * with materially revised semantic input, with an
  * independent trusted provider-specific receipt verifier. No general retry,
  * arbitrary attempt identifier, or extra authority is supplied by this API. */
 export function resolveLogicalMissionAttempt({
@@ -86,92 +87,124 @@ export function resolveLogicalMissionAttempt({
     prior_settlement_ref: s.event_id,
     prior_reservation_ref: r.event_id,
   });
-  const first = makeAttempt(reservation, settlement);
+  let attempt = makeAttempt(reservation, settlement);
   const events = store.listTopic(packet_ref);
   const invocations = events.filter(
     (e) => e.payload?.kind === "CapabilityInvocation" && e.payload.input?.mission_id === mission_id
   );
   const matches = (e, a) => hashPayload(e.payload.input?.mission_attempt) === hashPayload(a);
-  const firstKey = base + ":" + first.attempt_ref;
-  if (prior_settlement_ref === settlement.event_id) {
-    if (invocations.length > 1 || invocations.some((e) => !matches(e, first))) return denied();
-    return { ok: true, attempt: first, idempotency_key: firstKey };
+  let index = 0;
+  // Walk the actual settled chain. The migration retry of an invalid choice
+  // remains bounded; a valid abstention is a different disposition and may
+  // be reconsidered only on a trusted materially revised semantic projection.
+  while (attempt.prior_settlement_ref !== prior_settlement_ref) {
+    const key = base + ":" + attempt.attempt_ref;
+    const r = reserve(key),
+      s = settle(key);
+    const invocation = invocations[index],
+      inv = invocation?.payload;
+    if (
+      typeof verifyRejectedProposal !== "function" ||
+      !accounted(r, s, key) ||
+      !invocation ||
+      !matches(invocation, attempt)
+    )
+      return denied();
+    const chain = events.filter((e) => e.payload?.act_id === inv.act_id);
+    const trace = chain[2]?.payload;
+    if (
+      inv.input?.purpose !== "bounded_capability_proposal" ||
+      !Array.isArray(inv.input?.model_request?.tools) ||
+      !inv.input.model_request.tools.length ||
+      chain.map((e) => e.payload.kind).join(",") !== "CapabilityInvocation,Act,Trace,Imputation"
+    )
+      return denied();
+    const failed =
+      index === 0 &&
+      chain[1].payload.outcome === "failed" &&
+      trace?.outcome === "failed" &&
+      typeof trace.effect?.error === "string";
+    const choice = trace?.effect?.choice;
+    const abstained =
+      chain[1].payload.outcome === "ok" &&
+      trace?.outcome === "ok" &&
+      choice?.finish_reason === "stop" &&
+      !choice.message?.tool_calls?.length &&
+      typeof choice.message?.content === "string" &&
+      !!choice.message.content.trim();
+    if (!failed && !abstained) return denied();
+    const journalKey =
+      "cop:governed-dispatch:" + hashPayload({ topic_id: packet_ref, idempotency_key: key });
+    const prepared = store.eventByIdempotency(journalKey + ":prepared"),
+      intent = store.eventByIdempotency(journalKey + ":intent"),
+      observed = store.eventByIdempotency(journalKey + ":result");
+    const bound = (e, phase) =>
+      e?.topic.id === packet_ref &&
+      e.payload?.profile === "cop.governed-dispatch/v1" &&
+      e.payload.phase === phase &&
+      e.payload.binding_hash === prepared?.payload?.binding_hash &&
+      e.payload.reservation_id === r.payload.reservation.reservation_id;
+    if (
+      !bound(prepared, "prepared") ||
+      !bound(intent, "dispatch_intent") ||
+      !bound(observed, "provider_observed") ||
+      prepared.payload.governed_act_id !== inv.act_id ||
+      intent.causation_id !== prepared.event_id ||
+      observed.causation_id !== intent.event_id ||
+      observed.topic.seq >= invocation.topic.seq ||
+      observed.payload.observation?.outcome !== trace.outcome
+    )
+      return denied();
+    const observation = observed.payload.observation;
+    if (
+      failed
+        ? observation.error !== trace.effect.error ||
+          observation.effect?.error !== trace.effect.error
+        : hashPayload(observation.effect?.choice) !== hashPayload(choice) ||
+          observation.effect?.native_receipt_ref !== trace.effect.native_receipt_ref
+    )
+      return denied();
+    let proof;
+    try {
+      proof = verifyRejectedProposal({
+        packet_ref,
+        mission_id,
+        invocation,
+        trace: chain[2],
+        observation: observed,
+      });
+    } catch {
+      return denied();
+    }
+    if (
+      proof?.ok !== true ||
+      typeof proof.receipt_ref !== "string" ||
+      !proof.receipt_ref.startsWith("cop:event:") ||
+      !store.eventById(proof.receipt_ref.slice(10))
+    )
+      return denied();
+    if (
+      abstained &&
+      (proof.disposition !== "semantic_reconsideration" ||
+        typeof proof.reviewed_effect_hash !== "string" ||
+        !/^sha256:[a-f0-9]{64}$/.test(proof.reviewed_effect_hash) ||
+        proof.receipt_ref !== trace.effect.native_receipt_ref ||
+        attempt.reviewed_effect_hash === proof.reviewed_effect_hash)
+    )
+      return denied();
+    attempt = {
+      ...makeAttempt(r, s),
+      ...(failed
+        ? { prior_rejected_act_ref: inv.act_id }
+        : {
+            prior_abstained_act_ref: inv.act_id,
+            reviewed_effect_hash: proof.reviewed_effect_hash,
+          }),
+      prior_native_receipt_ref: proof.receipt_ref,
+    };
+    index++;
   }
-  // Exactly one further attempt, not an unbounded retry chain. Validate the
-  // previous attempt's accounted terminal result and causal dispatch facts.
-  const r = reserve(firstKey),
-    s = settle(firstKey);
-  if (
-    typeof verifyRejectedProposal !== "function" ||
-    !accounted(r, s, firstKey) ||
-    s.event_id !== prior_settlement_ref
-  )
-    return denied();
-  const previous = invocations.filter((e) => matches(e, first));
-  if (previous.length !== 1) return denied();
-  const invocation = previous[0],
-    inv = invocation.payload;
-  const chain = events.filter((e) => e.payload?.act_id === inv.act_id);
-  const trace = chain[2]?.payload;
-  if (
-    inv.input?.purpose !== "bounded_capability_proposal" ||
-    !Array.isArray(inv.input?.model_request?.tools) ||
-    !inv.input.model_request.tools.length ||
-    chain.map((e) => e.payload.kind).join(",") !== "CapabilityInvocation,Act,Trace,Imputation" ||
-    chain[1].payload.outcome !== "failed" ||
-    trace?.outcome !== "failed" ||
-    typeof trace.effect?.error !== "string"
-  )
-    return denied();
-  const journalKey =
-    "cop:governed-dispatch:" + hashPayload({ topic_id: packet_ref, idempotency_key: firstKey });
-  const prepared = store.eventByIdempotency(journalKey + ":prepared"),
-    intent = store.eventByIdempotency(journalKey + ":intent"),
-    observed = store.eventByIdempotency(journalKey + ":result");
-  const bound = (e, phase) =>
-    e?.topic.id === packet_ref &&
-    e.payload?.profile === "cop.governed-dispatch/v1" &&
-    e.payload.phase === phase &&
-    e.payload.binding_hash === prepared?.payload?.binding_hash &&
-    e.payload.reservation_id === r.payload.reservation.reservation_id;
-  if (
-    !bound(prepared, "prepared") ||
-    !bound(intent, "dispatch_intent") ||
-    !bound(observed, "provider_observed") ||
-    prepared.payload.governed_act_id !== inv.act_id ||
-    intent.causation_id !== prepared.event_id ||
-    observed.causation_id !== intent.event_id ||
-    observed.topic.seq >= invocation.topic.seq ||
-    observed.payload.observation?.outcome !== "failed" ||
-    observed.payload.observation.error !== trace.effect.error ||
-    observed.payload.observation.effect?.error !== trace.effect.error
-  )
-    return denied();
-  let proof;
-  try {
-    proof = verifyRejectedProposal({
-      packet_ref,
-      mission_id,
-      invocation,
-      trace: chain[2],
-      observation: observed,
-    });
-  } catch {
-    return denied();
-  }
-  if (
-    proof?.ok !== true ||
-    typeof proof.receipt_ref !== "string" ||
-    !proof.receipt_ref.startsWith("cop:event:") ||
-    !store.eventById(proof.receipt_ref.slice(10))
-  )
-    return denied();
-  const attempt = {
-    ...makeAttempt(r, s),
-    prior_rejected_act_ref: inv.act_id,
-    prior_native_receipt_ref: proof.receipt_ref,
-  };
-  if (invocations.length > 2 || invocations.some((e) => !matches(e, first) && !matches(e, attempt)))
+  if (invocations.length > index + 1 || invocations.slice(index).some((e) => !matches(e, attempt)))
     return denied();
   return { ok: true, attempt, idempotency_key: base + ":" + attempt.attempt_ref };
 }
