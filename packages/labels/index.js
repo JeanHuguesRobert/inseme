@@ -1,7 +1,7 @@
 // Reusable label identities and Boolean selectors.
 // A label is a domain entity; filters compare only its stable identifier.
 
-const ID_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N}_.:/ -]*$/u;
+const ID_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N}\p{M}_.:/ '’-]*$/u;
 
 export function normalizeLabelId(label) {
   const raw = typeof label === "string" ? label : label?.id;

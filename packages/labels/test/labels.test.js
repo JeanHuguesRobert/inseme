@@ -123,3 +123,13 @@ test("quoted multiword IDs and literal historical reserved labels round-trip", (
   assert.throws(() => parseLabelSelector('#"missing quote'), TypeError);
   assert.throws(() => parseLabelSelector('#"a!"'), TypeError);
 });
+
+test("French apostrophes are supported without silently merging spellings", () => {
+  const a = "état d’urgence",
+    b = "état d'urgence";
+  const tree = parseLabelSelector('#"état d’urgence" OR #"état d\'urgence"');
+  assert.equal(matchesLabels([a], tree), true);
+  assert.equal(matchesLabels([b], tree), true);
+  assert.equal(matchesLabels([a], { all: [b] }), false);
+  assert.deepEqual(parseLabelSelector(formatLabelSelector(tree)), tree);
+});
