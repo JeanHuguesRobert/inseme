@@ -155,11 +155,17 @@ export class COPScheduler {
     const resumeAfter = continuation.conditions?.resumeAfter;
     if (resumeAfter) {
       const targetTime = new Date(resumeAfter).getTime();
-      const delay = Math.max(0, targetTime - Date.now());
-
-      entry.timeoutId = setTimeout(() => {
-        this._evaluateTimeBased(); // will pick it up and resume
-      }, delay);
+      const arm = () => {
+        const delay = Math.max(0, targetTime - Date.now());
+        entry.timeoutId = setTimeout(() => {
+          if (this.pending.get(continuation.continuationId) !== entry) return;
+          // A monotonic timer can fire before the wall-clock deadline.
+          // Rearm rather than losing the precise wake-up until the next scan.
+          if (Date.now() < targetTime) return arm();
+          return this._evaluateTimeBased();
+        }, delay);
+      };
+      arm();
     }
 
     this.pending.set(continuation.continuationId, entry);
@@ -209,8 +215,8 @@ export class COPScheduler {
             }
           : {};
         // Matching event arrived → resume
-        const dispatch=await this._performResumption(cont,event,reason,payload);
-        if(!dispatch.deferred)this.pending.delete(id);
+        const dispatch = await this._performResumption(cont, event, reason, payload);
+        if (!dispatch.deferred) this.pending.delete(id);
       }
     }
   }
@@ -232,8 +238,8 @@ export class COPScheduler {
       }
 
       if (reason) {
-        const dispatch=await this._performResumption(cont,null,reason);
-        if(dispatch.deferred)continue;
+        const dispatch = await this._performResumption(cont, null, reason);
+        if (dispatch.deferred) continue;
         const entry = this.pending.get(id);
         if (entry?.timeoutId) clearTimeout(entry.timeoutId);
         this.pending.delete(id);
@@ -282,12 +288,19 @@ export class COPScheduler {
     // some external event arrived. The host may use existing COP temperature
     // and mandate projections; execution still needs its normal claims and
     // effect-bound checks at the actual dispatch boundary.
-    if(this.admissionResolver){
-      const admission=await this.admissionResolver(finalContinuation,{
-        triggeringEvent,reason:resumeReason,payload});
-      if(admission!==true&&admission?.admitted!==true){
-        return {continuation:finalContinuation,deferred:true,
-          status:'deferred',reason:admission?.reason||'work_not_admitted'};
+    if (this.admissionResolver) {
+      const admission = await this.admissionResolver(finalContinuation, {
+        triggeringEvent,
+        reason: resumeReason,
+        payload,
+      });
+      if (admission !== true && admission?.admitted !== true) {
+        return {
+          continuation: finalContinuation,
+          deferred: true,
+          status: "deferred",
+          reason: admission?.reason || "work_not_admitted",
+        };
       }
     }
 
@@ -382,19 +395,31 @@ export class COPScheduler {
         // may have committed since the first projection. In the durable COP
         // EventStore coordinator even the claim is atomically temperature-
         // gated. Provider-side effects still need their own claim/epoch check.
-        if(this.admissionResolver){
-          const admitted=await this.admissionResolver(finalContinuation,{
-            triggeringEvent,reason:resumeReason,payload,
-            phase:'pre_execution',packetClaim,packetClaimPlacement});
-          if(admitted!==true&&admitted?.admitted!==true){
-            if(packetClaim&&typeof packetClaimCoordinator?.release==='function'){
-              const released=await packetClaimCoordinator.release({
-                packetRef:packetClaim.packet_ref,claimId:packetClaim.claim_id,
-                handlerRef:packetClaim.handler_ref,epoch:packetClaim.epoch});
-              if(!released?.ok)throw Error('cold_claim_release_failed');
+        if (this.admissionResolver) {
+          const admitted = await this.admissionResolver(finalContinuation, {
+            triggeringEvent,
+            reason: resumeReason,
+            payload,
+            phase: "pre_execution",
+            packetClaim,
+            packetClaimPlacement,
+          });
+          if (admitted !== true && admitted?.admitted !== true) {
+            if (packetClaim && typeof packetClaimCoordinator?.release === "function") {
+              const released = await packetClaimCoordinator.release({
+                packetRef: packetClaim.packet_ref,
+                claimId: packetClaim.claim_id,
+                handlerRef: packetClaim.handler_ref,
+                epoch: packetClaim.epoch,
+              });
+              if (!released?.ok) throw Error("cold_claim_release_failed");
             }
-            return {continuation:finalContinuation,deferred:true,
-              status:'deferred',reason:admitted?.reason||'work_not_admitted_after_claim'};
+            return {
+              continuation: finalContinuation,
+              deferred: true,
+              status: "deferred",
+              reason: admitted?.reason || "work_not_admitted_after_claim",
+            };
           }
         }
         await effectiveBus.publish(resumeMsg);
@@ -405,9 +430,7 @@ export class COPScheduler {
           triggeringEvent,
           reason: resumeReason,
           payload,
-          executionContext: packetClaim
-            ? { packetClaim, packetClaimPlacement }
-            : {},
+          executionContext: packetClaim ? { packetClaim, packetClaimPlacement } : {},
         });
 
         if (packetClaim) {
@@ -451,7 +474,7 @@ export class COPScheduler {
       }
     }
 
-    if(!this.handlerResolver)await effectiveBus.publish(resumeMsg);
+    if (!this.handlerResolver) await effectiveBus.publish(resumeMsg);
     console.log(`[COPScheduler] Resumed ${finalContinuation.continuationId} (${resumeReason})`);
     return { continuation: finalContinuation, resumeMessage: resumeMsg, execution };
   }
