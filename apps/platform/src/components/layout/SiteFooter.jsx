@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { APP_VERSION, DEPLOY_DATE, VOLUNTEER_URL } from "../../constants.js";
-import { getSupabase } from "../../lib/supabase.js";
+import { getSupabase, getInstance } from "../../lib/supabase.js";
 import { useCurrentUser } from "@inseme/cop-host";
 import { getUserRole, ROLE_ADMIN } from "@inseme/cop-host";
 import { getDisplayName } from "@inseme/cop-host";
@@ -47,6 +47,9 @@ export default function SiteFooter({
   const suppressAutoCloseTimeoutRef = useRef(null);
 
   const navigate = useNavigate();
+  const instance = getInstance();
+  const serverWiki =
+    instance?.source === "civic-origin" && instance.subdomain === "pertitellu-corte";
 
   // Handler pour le bouton Oral (Café Ophélia)
   const handleOralClick = async (e) => {
@@ -685,7 +688,7 @@ export default function SiteFooter({
               Propositions
             </Link>
             {showWiki && (
-              <Link to="/wiki" style={styles.link}>
+              <Link to="/wiki" reloadDocument={serverWiki} style={styles.link}>
                 Wiki
               </Link>
             )}

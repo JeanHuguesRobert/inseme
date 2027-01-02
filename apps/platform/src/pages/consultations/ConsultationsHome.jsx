@@ -25,9 +25,9 @@ import "./ConsultationsHome.css";
 /**
  * Carte d'accès rapide vers une fonctionnalité
  */
-function QuickAccessCard({ to, icon, title, description }) {
+function QuickAccessCard({ to, icon, title, description, reloadDocument = false }) {
   return (
-    <Link to={to} className="quick-access-card">
+    <Link to={to} reloadDocument={reloadDocument} className="quick-access-card">
       <span className="quick-access-icon">{icon}</span>
       <span className="quick-access-title">{title}</span>
       <span className="quick-access-desc">{description}</span>
@@ -375,9 +375,14 @@ export default function ConsultationsHome() {
             />
             <QuickAccessCard
               to="/wiki"
+              reloadDocument={civic && instance.subdomain === "pertitellu-corte"}
               icon="📖"
               title="Wiki"
-              description="Base de connaissances collaborative"
+              description={
+                civic && instance.subdomain === "pertitellu-corte"
+                  ? "Documents publics — lecture seule"
+                  : "Base de connaissances collaborative"
+              }
             />
             <QuickAccessCard
               to="/social"
